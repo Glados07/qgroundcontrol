@@ -245,7 +245,7 @@ QML 通过 `QGroundControl.corePlugin` 访问产品对象：
 | `gimbalAzimuthProvider` | 当前 MAVLink 云台的有效方位角与姿态 |
 | `uniRcChannelController` | 传输状态、CH1～CH16 和独立 `linkStatus` |
 
-飞行页中，**主辅视图选择**决定地图和视频的显示位置，**相机选择器**决定右侧操作面板，**活动 MAVLink 云台**由 Vehicle 的 GimbalController 管理。三者各有职责；本地媒体按 Video 1 / A8、Video 2 / Rouke 的产品绑定取帧。
+飞行页中，**主辅视图选择**决定地图和视频的显示位置，视频进入主画面时同步选择对应的右侧相机栏；**相机选择器**仍允许手动切换操作面板。**活动 MAVLink 云台**由 Vehicle 的 GimbalController 管理，本地媒体按 Video 1 / A8、Video 2 / Rouke 的产品绑定取帧。
 
 ---
 
@@ -461,7 +461,11 @@ H.265 的输入格式与候选恢复由 `AndroidH265DecoderFallback` 保存逐�
 
 #### 3.2.5 PIP 布局与交互实现
 
-`FlyView.qml` 将地图、Video 1、Video 2 交给 `DualPipView.item1/item2/item3`。`_itemKey()` 用 `map/video1/video2` 标识内容，`_initializeLayout()` 读取 `MainFlyWindowView`，`_reconcileLayout()` 在可用项变化时保留有效主画面与辅槽。
+`FlyView.qml` 将地图、Video 1、Video 2 交给 `DualPipView.item1/item2/item3`。`_itemKey()` 用 `map/video1/video2` 标识内容，`_initializeLayout()` 读取 `MainFlyWindowView`，`_reconcileLayout()` 在可用项变化时保留有效主画面与辅槽。只读属性 `mainViewKey` 发布当前主画面身份，初始化恢复与后续交换使用同一个入口。
+
+**主画面与相机栏联动**：`DualPipView.mainViewKey` → `FlyView._cameraMainViewKey` → `FlyViewTopRightColumnLayout._mainViewKey`，通过原生 widget layer 的 QML 上下文传递。`syncCameraToMainView()` 在主画面变化、模块启用状态变化和组件初始化时执行：Video 1 选择 A8 Mini 栏，Video 2 选择 Rouke 栏，地图/任务主画面保留当前选择。对应模块未启用时沿用可用模块回退，不自动启用模块；SDK 在线状态仍只决定控件是否可操作。
+
+用户可以继续通过相机选择器手动切栏，下一次主画面或模块启用状态变化时再按上述规则同步。自动与手动选择都调用 `selectCamera()`：实际切换前关闭原面板临时菜单和设置弹层，再更换 Loader；旧面板保持其 Manager 绑定完成连续变倍等操作的清理。相机栏选择不修改视频源或录像会话，辅窗收起、缩放及独立窗口操作也不改变主画面身份。
 
 点击辅窗后，`_activateSlot()` 把该内容置为 fullState，再把原主画面放回同一辅槽；`_applyLayout()` 统一更新各项 pipState。adapter 负责内容在上下辅槽及独立窗口之间的绑定，`_showWindow()` 和窗口关闭回调完成弹出/回收。`_setPipIsExpanded()` 将展开状态保存到 `IsPIPVisible`。
 
@@ -471,7 +475,7 @@ H.265 的输入格式与候选恢复由 `AndroidH265DecoderFallback` 保存逐�
 
 | 修改目标 | 主要文件（相对 `custom/src/`） |
 |---|---|
-| 主辅画面布局与交互 | `FlightDisplay/FlyView.qml`、`DualPipView.qml` |
+| 主辅画面布局、主画面身份与相机栏联动 | `FlightDisplay/FlyView.qml`、`DualPipView.qml`、`FlyViewTopRightColumnLayout.qml` |
 | 第二路显示项、PipState 和窗口 | `FlightDisplay/FlyViewSecondaryVideo.qml`、`FlightDisplayViewSecondaryVideo.qml` |
 | 第二路生命周期与主路接线 | `VideoManager/DualVideoManager.h/.cc`、`CustomPlugin.cc` |
 | 视频配置 | `Settings/VideoCustomSettings.h/.cc`、`VideoCustom.SettingsGroup.json`；`UI/AppSettings/VideoSettings.qml`；`Gimbal/GimbalVideoStreamSupport.h/.cc` |
@@ -502,7 +506,7 @@ A8 对应 Video 1。右侧相机栏提供目标倍率显示、短按步进、长
 | 目标计算 | `A8MiniZoomPolicy`、`ZoomStepPolicy` | 根据卡录能力与步长生成合法档位、精确终点和按压时间对应的目标 |
 | 传输协议 | `SiyiSdk`、`SiyiProtocol` | 管理 UDP 端点和查询，编码命令、校验帧并将有效回复转换为业务信号 |
 
-`CustomPlugin` 创建 Manager 并连接主路视频对象。飞行页的 `FlyViewTopRightColumnLayout.qml` 通过选择器加载 A8 或 Rouke 面板，每个 Loader 实例固定绑定其对应 Manager。两路一级栏共用双列宽度、矢量图标、录制反馈和 SD 状态组件；可用高度不足时由外层滚动区域容纳，按钮保持最小触控尺寸。
+`CustomPlugin` 创建 Manager 并连接主路视频对象。飞行页的 `FlyViewTopRightColumnLayout.qml` 根据主画面联动或手动选择加载 A8 或 Rouke 面板，联动路径见 3.2.5；每个 Loader 实例固定绑定其对应 Manager。两路一级栏共用双列宽度、矢量图标、录制反馈和 SD 状态组件；可用高度不足时由外层滚动区域容纳，按钮保持最小触控尺寸。
 
 相机栏采用浅灰白背景，主要图标与文字使用深蓝灰 `#152733`，标题、标签和数值通过中粗或加粗字重保持清晰，面板边框和分隔线使用浅灰色。`CameraPayloadSelector`、`CameraControlButton`、`CameraControlIcon` 和 `CameraStorageStatus` 统一选择器、动作图标及状态反馈；`CameraControlToolTip` 为一级栏提供白底深色文字提示，同时注册到自定义资源及 `Custom.FlightDisplay` 模块。A8 的变倍、拍照、录像控件使用同一配色。默认动作保留纯图标，选中和焦点使用深青色，按下显示浅青底色；录制中显示红色，SD 状态点以绿/红表示已确认可用/其余状态。离线动作灰显，控件是否可操作仍由各 Manager 的连接与能力状态决定。
 
@@ -592,7 +596,7 @@ UniRC 的 `startUniRcZoom()`、`stopUniRcZoom()`、`cancelUniRcZoom()` 使用相
 |---|---|
 | `CustomPlugin.cc` | `_ensureGimbalControlManager()`、主路视频对象与本地媒体回调的连接 |
 | `UI/AppSettings/GimbalControlSettingsGroup.qml`；`Gimbal/GimbalControlSettings.h/.cc`、`GimbalControl.SettingsGroup.json` | 应用设置入口、Fact 定义、默认值及持久化 |
-| `FlightDisplay/FlyViewTopRightColumnLayout.qml`、`CameraPayloadSelector.qml` | 面板选择、Manager 绑定和整栏滚动 |
+| `FlightDisplay/FlyViewTopRightColumnLayout.qml`、`CameraPayloadSelector.qml` | 主画面联动、手动面板选择、Manager 绑定和整栏滚动 |
 | `FlightDisplay/GimbalCameraControl.qml`、`GimbalZoomControl.qml` | 双列主栏、手势捕获、目标/实测倍率、录制状态展示 |
 | `FlightDisplay/CameraControlIcon.qml`、`CameraStorageStatus.qml` | 共享矢量图标及 SD 状态表示 |
 | `Gimbal/GimbalControlManager.h/.cc` | 从构造函数查看连接关系；按 `_pollSdk()`、`_sendZoomStep()`、`_startZoomWithPressDuration()`、`_handleCurrentZoom()` 追踪完整控制流程 |
@@ -1651,8 +1655,8 @@ ctest --test-dir build/rouke-mavlink-test -C Release --output-on-failure
 | UniRC | `check_unirc_protocol`、`check_unirc_link_status`、`check_unirc_serial_port` | 帧解析、动作策略、图传数据有效期和串口行为 |
 | 视频恢复与路由 | `check_a8_rtsp_recovery_policy`、`check_android_h265_decoder_route_policy` | 恢复条件、重试和候选选择规则 |
 | 硬解格式适配 | [AndroidHardwareAdapterIntegration](custom/test/VideoManager/VideoReceiver/GStreamer/AndroidHardwareAdapterIntegration/README.md) 独立工程 | 真实 GStreamer parser / decodebin 与生产适配器的输入输出契约 |
-| 相机栏及设置 | `custom/test/FlightDisplay/CameraControlPreviewTest.py`、`RoukeCameraControlTest.py` | 生产 QML 资源、在线/离线、动作分发、双列布局、弹窗和滚动 |
-| PIP、罗盘及图传界面 | `DualPipResizeTest.py`、`GimbalCompassTest.py`、`GimbalModeUiTest.py`、`UniRcLinkIndicatorTest.py` | 布局、状态绑定和显示条件；分别位于 `custom/test/FlightDisplay/`、`Gimbal/`、`UI/` |
+| 相机栏及设置 | `custom/test/FlightDisplay/CameraControlPreviewTest.py`、`RoukeCameraControlTest.py` | 生产 QML 资源、主画面联动与手动选择、在线/离线、动作分发、双列布局、弹窗和滚动 |
+| PIP、罗盘及图传界面 | `DualPipResizeTest.py`、`GimbalCompassTest.py`、`GimbalModeUiTest.py`、`UniRcLinkIndicatorTest.py` | 布局、主画面身份、状态绑定和显示条件；分别位于 `custom/test/FlightDisplay/`、`Gimbal/`、`UI/` |
 | 设置页适配 | [FlyViewSettingsLayout](custom/test/UI/FlyViewSettingsLayout/README.md) | 多尺寸、主题、字号、Fact 写回及通道布局 |
 
 `check_*` 目标负责构建并运行该专项；也可先构建测试程序，再使用 CTest 筛选。例如：

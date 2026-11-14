@@ -1,9 +1,11 @@
-"""Render and exercise production A8/Rouke selectors, rails and settings.
+"""Exercise production PIP selection, A8/Rouke selectors, rails and settings.
 
 Application services, telemetry and unrelated terrain/photo fallback use test
 doubles. The overridden column loads at its native QRC base URL; custom module
 exports come from the production CMake declaration. This models the effective
 URL override without executing the C++ interceptor or compiled QML cache.
+The PIP integration uses production DualPipView/PipState, FlyView's actual
+main-view bridge, and in-memory settings with mock map/video contents.
 Screenshots are real Qt Quick component previews, not full QGC runs.
 """
 import argparse
@@ -18,7 +20,7 @@ sys.dont_write_bytecode = True
 
 import RoukeCameraControlTest as rouke
 from RoukeCameraControlTest import ROOT, STUBS, ui, PySide6
-from PySide6.QtCore import (QObject, Property, Signal, Slot, QResource, QUrl,
+from PySide6.QtCore import (QObject, Property, Signal, Slot, QResource, QUrl, QMetaObject,
                            QPoint, QPointF, Qt, QTranslator, QDateTime)
 from PySide6.QtGui import QGuiApplication, QFontDatabase
 from PySide6.QtQml import qmlRegisterSingletonInstance, qmlRegisterType
@@ -76,8 +78,21 @@ class Core(QObject):
     def __init__(self, a8, payload):
         super().__init__()
         self.managers = {"gimbalControlManager": a8, "roukeControlManager": payload}
+        self.settings = {}
 
     corePlugin = Property("QVariantMap", lambda self: self.managers, constant=True)
+
+    @Slot(str, str, result=str)
+    def loadGlobalSetting(self, key, default): return self.settings.get(key, default)
+
+    @Slot(str, bool, result=bool)
+    def loadBoolGlobalSetting(self, key, default): return self.settings.get(key, default)
+
+    @Slot(str, str)
+    def saveGlobalSetting(self, key, value): self.settings[key] = value
+
+    @Slot(str, bool)
+    def saveBoolGlobalSetting(self, key, value): self.settings[key] = value
 
 
 class PreviewStyle(ui.Style):
@@ -145,6 +160,7 @@ def main():
     parser.add_argument("--output", default=str(ROOT / "debug/camera-icons-preview"))
     parser.add_argument("--translation")
     parser.add_argument("--mobile-only", action="store_true", help="Run just constrained mobile/offline cases")
+    parser.add_argument("--pip-only", action="store_true", help="Run only main-view camera selection integration")
     args = parser.parse_args()
     output = Path(args.output).resolve()
     output.mkdir(parents=True, exist_ok=True)
@@ -159,6 +175,9 @@ def main():
     assets = ElementTree.SubElement(tree, "qresource", prefix="/")
     for name in ("camera", "thermometer", "layers", "view-carousel"):
         ElementTree.SubElement(assets, "file", alias=f"InstrumentValueIcons/{name}.svg").text = str(ROOT / f"resources/InstrumentValueIcons/{name}.svg")
+    for name in ("PiP", "pipHide", "pipResize"):
+        ElementTree.SubElement(assets, "file", alias=f"qmlimages/{name}.svg").text = str(ROOT / f"src/FlightMap/Images/{name}.svg")
+    ElementTree.SubElement(assets, "file", alias="res/buttonRight.svg").text = str(ROOT / "resources/buttonRight.svg")
     icons = output / "native-icons.qrc"
     ElementTree.ElementTree(tree).write(icons, encoding="utf-8")
     subprocess.run([str(rcc), "--binary", str(icons), "-o", str(output / "native-icons.rcc")], check=True)
@@ -184,7 +203,7 @@ def main():
     palette.write_text((STUBS / "QGCPalette.qml").read_text(encoding="utf-8").replace(
         "QtObject {", 'QtObject {\n    property color colorGreen: "#00e04b"\n    property color colorRed: "#f32836"'), encoding="utf-8")
     ui.register_qml("QGroundControl.Palette", "QGCPalette", palette)
-    for name in ("QGCLabel", "QGCColoredImage", "DeadMouseArea"):
+    for name in ("QGCLabel", "QGCColoredImage", "DeadMouseArea", "PipState"):
         ui.register_qml("QGroundControl.Controls", name, ROOT / f"src/QmlControls/{name}.qml")
     qmlRegisterType(QQuickItem, "QGroundControl.Controls", 1, 0, "TerrainProgress")
     qmlRegisterType(QQuickItem, "QGroundControl.FlightDisplay", 1, 0, "PhotoVideoControl")
@@ -201,14 +220,52 @@ def main():
     view.rootContext().setContextProperty("globals", {"activeVehicle": None})
     view.rootContext().setContextProperty("_rightPanelWidth", 0)
     harness = output / "preview.qml"
+    fly_source = (ROOT / "custom/src/FlightDisplay/FlyView.qml").read_text(encoding="utf-8")
+    main_view_binding = re.search(r"readonly property string _cameraMainViewKey:\s*([^\n]+)", fly_source)
+    assert main_view_binding, "FlyView must bridge the committed PIP main view to the camera column"
     harness.write_text('''
 import QtQuick
+import QGroundControl.Controls
+import Custom.FlightDisplay as CustomFlightDisplay
 Rectangle {
     objectName: "previewStage"
     width: 380; height: 660
     color: "#14222c"
     property bool settingsStage: false
     property bool mobileStage: false
+    property bool pipTestStage: false
+    property bool columnActive: true
+    property bool includeVideo1: true
+    property bool includeVideo2: true
+    readonly property string _cameraMainViewKey: __MAIN_VIEW_BINDING__
+    Item {
+        anchors.fill: parent
+        visible: parent.pipTestStage
+        component PipContent: Rectangle {
+            property alias pipState: state
+            property alias pipView: state.pipView
+            PipState { id: state }
+        }
+        PipContent { id: mapControl; objectName: "testMap"; color: "#14222c"; pipView: _pipView.item1PipView }
+        PipContent { id: videoControl; objectName: "testVideo1"; color: "#19333c"; pipView: _pipView.item2PipView }
+        PipContent { id: secondaryVideoControl; objectName: "testVideo2"; color: "#26323a"; pipView: _pipView.item3PipView }
+        CustomFlightDisplay.DualPipView {
+            id: _pipView
+            objectName: "productionPip"
+            anchors.left: parent.left; anchors.bottom: parent.bottom
+            anchors.margins: 12
+            item1: mapControl
+            item2: parent.parent.includeVideo1 ? videoControl : null
+            item3: parent.parent.includeVideo2 ? secondaryVideoControl : null
+            currentItemSettingsKey: "MainFlyWindowView"
+            z: 1
+        }
+    }
+    function activateRouke() {
+        if (_pipView._lowerItem === secondaryVideoControl) _pipView._activateSlot(1)
+        else if (_pipView._upperItem === secondaryVideoControl) _pipView._activateSlot(2)
+    }
+    function detachRouke() { secondaryVideoControl.pipState.state = secondaryVideoControl.pipState.windowState }
     Text {
         anchors.top: parent.top; anchors.topMargin: 24
         anchors.horizontalCenter: parent.horizontalCenter
@@ -218,7 +275,8 @@ Rectangle {
     Loader {
         id: controls
         objectName: "productionColumn"
-        x: parent.settingsStage || parent.mobileStage ? parent.width - width - 20 : (parent.width - width) / 2
+        x: parent.settingsStage || parent.mobileStage || parent.pipTestStage ? parent.width - width - 20 : (parent.width - width) / 2
+        active: parent.columnActive
         anchors.top: parent.top
         anchors.topMargin: parent.mobileStage ? 48 : 66
         anchors.bottom: parent.mobileStage ? compassReserve.top : undefined
@@ -236,7 +294,7 @@ Rectangle {
         Text { anchors.centerIn: parent; text: "COMPASS SPACE"; color: "#a9bbc5"; font.pixelSize: 11 }
     }
 }
-''', encoding="utf-8")
+'''.replace("__MAIN_VIEW_BINDING__", main_view_binding.group(1)), encoding="utf-8")
     view.setResizeMode(QQuickView.SizeRootObjectToView)
     view.resize(380, 660)
     view.setSource(QUrl.fromLocalFile(str(harness)))
@@ -382,6 +440,145 @@ Rectangle {
         assert manager.actions == before + ["photo"], "Release dispatches exactly one photo"
         assert surface.property("color").alpha() == 0, "Release restores the transparent resting state"
         assert view.grabWindow().save(str(output / (prefix + "-photo-released.png")))
+
+    if not args.mobile_only:
+        # Exercise production PIP/PipState and the native column together. The
+        # bridge above is taken from FlyView, so a missing/renamed binding does
+        # not silently pass through direct writes to the column's selection.
+        host.setProperty("pipTestStage", True)
+        view.resize(1200, 800)
+        QTest.qWait(100)
+        pip = named("productionPip")
+
+        def select_main(key):
+            expected = {"map": "testMap", "video1": "testVideo1", "video2": "testVideo2"}[key]
+            content = named(expected)
+            assert pip.property("_fullItem") != content, (key, "Test must click a PIP thumbnail")
+            point = content.mapToScene(QPointF(content.width() / 2, content.height() / 2)).toPoint()
+            QTest.mouseClick(view, Qt.LeftButton, Qt.NoModifier, point)
+            QTest.qWait(100)
+            assert pip.property("mainViewKey") == key
+            assert host.property("_cameraMainViewKey") == key
+            assert column.property("_mainViewKey") == key
+
+        assert pip.property("mainViewKey") == "map"
+        click("selectRouke")
+        assert column.property("_selectedCamera") == 1
+        select_main("video1")
+        assert column.property("_selectedCamera") == 0
+        click("selectRouke")
+        a8.update(sdCardStatusKnown=True, sdCardInserted=True)
+        assert column.property("_selectedCamera") == 1, "Ordinary telemetry must preserve a manual selection"
+        select_main("map")
+        assert column.property("_selectedCamera") == 1, "Mission main view must retain the selected panel"
+        select_main("video1")
+        assert column.property("_selectedCamera") == 0
+
+        # A8 continuous zoom is cancelled through the old manager even if a
+        # different view becomes main while its mouse grab is still active.
+        zoom = named("zoomInButton")
+        point = zoom.mapToScene(QPointF(zoom.width() / 2, zoom.height() / 2)).toPoint()
+        cancelled = a8.actions.count("cancelZoom")
+        payload_before = list(payload.actions)
+        QTest.mousePress(view, Qt.LeftButton, Qt.NoModifier, point)
+        QTest.qWait(500)
+        assert QMetaObject.invokeMethod(host, "activateRouke", Qt.DirectConnection)
+        QTest.qWait(100)
+        QTest.mouseRelease(view, Qt.LeftButton, Qt.NoModifier, point)
+        assert pip.property("mainViewKey") == "video2" and column.property("_selectedCamera") == 1
+        assert a8.actions.count("cancelZoom") > cancelled
+        assert payload.actions == payload_before, "Switching views must not send a Rouke camera action"
+
+        # The Loader can be constructed after PIP initialization/restoration.
+        # Its default A8 index must immediately follow an already-main Video 2.
+        host.setProperty("columnActive", False)
+        QTest.qWait(80)
+        host.setProperty("columnActive", True)
+        QTest.qWait(150)
+        column = named("productionColumn").property("item")
+        assert column.property("_selectedCamera") == 1
+        click("settingsButton")
+        popup = named("settingsPopup")
+        assert popup.property("visible")
+        select_main("video1")
+        assert column.property("_selectedCamera") == 0
+        assert not isValid(popup) or not popup.property("visible"), "Automatic panel switch must close the settings popup"
+
+        # Detaching/returning a thumbnail and hiding PIP do not change main.
+        assert QMetaObject.invokeMethod(host, "detachRouke", Qt.DirectConnection)
+        QTest.qWait(80)
+        assert pip.property("mainViewKey") == "video1" and column.property("_selectedCamera") == 0
+        for window in QGuiApplication.topLevelWindows():
+            if window != view and window.isVisible():
+                window.close()
+        QTest.qWait(80)
+        pip.setProperty("show", False)
+        QTest.qWait(30)
+        assert column.property("_selectedCamera") == 0
+        pip.setProperty("show", True)
+
+        payload.update(enabled=False)
+        select_main("video2")
+        assert column.property("_selectedCamera") == 0, "A disabled module must not be selected"
+        payload.update(enabled=True)
+        assert column.property("_selectedCamera") == 1, "Enabling the main video's module must select it"
+        a8.update(enabled=False)
+        select_main("video1")
+        assert column.property("_selectedCamera") == 1
+        a8.update(enabled=True)
+        assert column.property("_selectedCamera") == 0
+        select_main("video2")
+        warnings_before_removal = len(warnings)
+        host.setProperty("includeVideo2", False)
+        QTest.qWait(100)
+        # The existing PipState restoration emits eight transient anchor
+        # warnings after a detached view later becomes main and is removed.
+        # Reproduced against the unmodified DualPipView. Limit this allowance
+        # to this transition and verify its final hierarchy; all other stages
+        # retain the normal strict QML-warning check.
+        removal_warnings = warnings[warnings_before_removal:]
+        assert len(removal_warnings) in (0, 8), removal_warnings
+        assert all(message.endswith("QML PipContent: Cannot anchor to an item that isn't a parent or sibling.")
+                   for message in removal_warnings), removal_warnings
+        del warnings[warnings_before_removal:]
+        assert pip.property("mainViewKey") == "map"
+        assert pip.property("_fullItem") == named("testMap")
+        assert named("testMap").parentItem() == pip.parentItem()
+        assert column.property("_selectedCamera") == 1, "Video removal falls back to map without changing the panel"
+        host.setProperty("includeVideo2", True)
+        QTest.qWait(100)
+        assert pip.property("mainViewKey") == "map" and column.property("_selectedCamera") == 1
+        # Recreate the entire host with a persisted Video 2 main-view choice,
+        # exercising the real PIP initialization and column creation order.
+        core.settings["MainFlyWindowView"] = "video2"
+        view.setSource(QUrl())
+        QTest.qWait(80)
+        view.setSource(QUrl.fromLocalFile(str(harness)))
+        QTest.qWait(200)
+        assert view.status() != QQuickView.Error, "\n".join(warnings)
+        host = view.rootObject()
+        column = named("productionColumn").property("item")
+        pip = named("productionPip")
+        assert pip.property("mainViewKey") == "video2"
+        assert column.property("_selectedCamera") == 1, "Restored Video 2 must initialize the Rouke panel"
+        host.setProperty("pipTestStage", True)
+        select_main("map")
+        assert column.property("_selectedCamera") == 1
+        click("selectA8")
+        # Reset only fixture state for the existing action/visual scenarios.
+        a8.update(sdCardStatusKnown=False, sdCardInserted=False)
+        a8.actions.clear()
+        payload.actions.clear()
+        host.setProperty("pipTestStage", False)
+        view.resize(380, 660)
+        QTest.qWait(100)
+        if args.pip_only:
+            view.setSource(QUrl())
+            QTest.qWait(60)
+            rouke.assert_no_qml_warnings(warnings)
+            print("PASS: production PIP/native camera column integration, video switches/map preservation, manual override, restored main view, disabled modules, loss/reappearance, detach/hide, zoom and popup cleanup; no unexpected QML warnings")
+            view.close()
+            return
 
     if not args.mobile_only:
         assert_equal_panel_widths("videoButton")
@@ -810,7 +1007,7 @@ Rectangle {
     QTest.qWait(60)
     rouke.assert_no_qml_warnings(warnings)
     scope = "mobile cases only" if args.mobile_only else "desktop actions/settings and mobile cases"
-    print(f"PASS: native QRC module entry, {scope}, dual columns at 731x411/800x480 and 100/150%, compass bounds, wheel/touch scrolling, offline grey disabled actions/no dispatch, disconnected recording STOP, bundled semibold glyphs; no QML warnings")
+    print(f"PASS: native QRC module entry, PIP/main-view camera selection, {scope}, dual columns at 731x411/800x480 and 100/150%, compass bounds, wheel/touch scrolling, offline grey disabled actions/no dispatch, disconnected recording STOP, bundled semibold glyphs; no unexpected QML warnings")
     view.close()
 
 

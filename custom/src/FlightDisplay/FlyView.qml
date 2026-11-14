@@ -48,6 +48,8 @@ Item {
                                          : null
     property bool _mainWindowIsMap: mapControl.pipState.state
                                     === mapControl.pipState.fullState
+    // Forward the PIP selection through the native widget-layer context.
+    readonly property string _cameraMainViewKey: _pipView.mainViewKey
     property bool _isFullWindowItemDark: !_mainWindowIsMap
                                          || mapControl.isSatelliteMap
     property var _activeVehicle: QGroundControl.multiVehicleManager.activeVehicle
@@ -212,8 +214,8 @@ Item {
             parentToolInsets: widgetLayer.totalToolInsets
             rightTopReserve: _rightPanelWidth
             mapControl: _mapControl
-            // Video 1 is A8 Mini; Video 2 is Rouke. Camera-panel selection is
-            // independent of which video actually occupies the main view.
+            // Compass eligibility follows the actual A8 main view, including
+            // when the user manually selects another camera control panel.
             a8VideoIsMain: QGroundControl.videoManager.hasVideo
                            && videoControl.pipState.state === videoControl.pipState.fullState
                            && !viewer3DWindow.isOpen

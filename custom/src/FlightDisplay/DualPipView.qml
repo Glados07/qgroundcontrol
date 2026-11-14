@@ -31,6 +31,8 @@ Item {
     readonly property alias item1PipView: item1PipAdapter
     readonly property alias item2PipView: item2PipAdapter
     readonly property alias item3PipView: item3PipAdapter
+    // Stable content identity for consumers of the main-view selection.
+    readonly property string mainViewKey: _fullItem ? _itemKey(_fullItem) : ""
 
     readonly property string _pipExpandedSettingsKey: "IsPIPVisible"
     property var _fullItem: null
