@@ -59,6 +59,7 @@ class Manager(QObject):
     localMediaError = Property(str, lambda self: self.values["localMediaError"], notify=changed)
     cameraParameters = Property("QVariantMap", lambda self: self.values["cameraParameters"], notify=changed)
     cameraParameterVerification = Property("QVariantMap", lambda self: self.values["cameraParameterVerification"], notify=changed)
+    timeSyncStates = Property("QVariantMap", lambda self: self.values["timeSyncStates"], notify=changed)
     pendingParameter = Property(str, lambda self: self.values["pendingParameter"], notify=changed)
 
     def __init__(self):
@@ -71,7 +72,7 @@ class Manager(QObject):
                            recordingKnown=False, localRecording=False,
                            localRecordingPending=False, photoCount=0, localPhotoCount=0,
                            viewKnown=False, viewType=4, lastError="", localMediaError="",
-                           cameraParameters={}, cameraParameterVerification={}, pendingParameter="")
+                           cameraParameters={}, cameraParameterVerification={}, pendingParameter="", timeSyncStates={})
         self.actions = []
         # The Controller's event-driven queue is covered by C++ tests. These
         # counters detect accidental network work tied to a popup lifecycle.
@@ -136,6 +137,14 @@ class Manager(QObject):
     def requestCameraParameter(self, key):
         self.actions.append(("get", key))
         self.update(pending=True, pendingParameter=key)
+        return True
+
+    @Slot(str, result=bool)
+    def synchronizeTime(self, target):
+        self.actions.append(("time-sync", target))
+        states = dict(self.values["timeSyncStates"])
+        states[target] = {"status": "pending", "time": "2026-11-14 09:30:10 UTC+08:00", "message": ""}
+        self.update(timeSyncStates=states)
         return True
 
     def accept_write(self, key):
@@ -279,6 +288,12 @@ Rectangle {
         return item
 
     def click_item(item):
+        if item.objectName() in ("cameraTab", "rangeTab", "timeTab"):
+            navigation = named("settingsNavigationScroll")
+            p = item.mapToItem(navigation.property("contentItem"), QPointF())
+            navigation.setProperty("contentY", max(0, min(p.y() - 3,
+                                     navigation.property("contentHeight") - navigation.height())))
+            QTest.qWait(40)
         assert item.isEnabled(), item.objectName() or item.property("text")
         p = item.mapToScene(QPointF(item.width() / 2, item.height() / 2))
         assert 0 <= p.x() < view.width() and 0 <= p.y() < view.height(), (item.objectName(), p)
@@ -704,6 +719,48 @@ Rectangle {
     assert not root.isVisible() and not popup.property("visible")
     manager.update(enabled=True)
 
+    # Time sync uses two independent endpoint actions, including an AI box
+    # when the payload has not responded. Page lifecycle never sends a sync.
+    time_scroll = named("timeSettingsScroll")
+    before_time_sync = list(manager.actions)
+    manager.update(controlAvailable=False, sdkResponding=False)
+    click_item(named("settingsButton"))
+    click_item(named("timeTab"))
+    assert popup.property("selectedPage") == 2
+    assert not named("cameraSettingsScroll").isVisible()
+    assert not named("rangeSettingsScroll").isVisible()
+    assert time_scroll.isVisible()
+    assert not named("syncTime_osdk").isEnabled() and not named("syncTime_psdk").isEnabled()
+    assert manager.actions == before_time_sync
+    manager.update(controlAvailable=True)
+    assert named("syncTime_osdk").isEnabled() and named("syncTime_psdk").isEnabled()
+    scroll_to(time_scroll, named("syncTime_osdk"))
+    click_item(named("syncTime_osdk"))
+    assert manager.actions[-1] == ("time-sync", "osdk")
+    assert not named("syncTime_osdk").isEnabled() and named("syncTime_psdk").isEnabled()
+    scroll_to(time_scroll, named("syncTime_psdk"))
+    click_item(named("syncTime_psdk"))
+    assert manager.actions[-1] == ("time-sync", "psdk")
+    assert not named("syncTime_osdk").isEnabled() and not named("syncTime_psdk").isEnabled()
+    states = dict(manager.values["timeSyncStates"])
+    states["osdk"] = dict(states["osdk"], status="success", message="Time synchronized.")
+    manager.update(timeSyncStates=states)
+    assert named("syncTime_osdk").isEnabled() and not named("syncTime_psdk").isEnabled()
+    assert named("timeSyncStatus_osdk").property("text") == "Time synchronized."
+    assert "2026-11-14 09:30:10" in named("timeSyncSent_osdk").property("text")
+    states["psdk"] = dict(states["psdk"], status="timeout", message="No response. Try again.")
+    manager.update(timeSyncStates=states)
+    assert named("syncTime_psdk").isEnabled()
+    actions_after_sync = list(manager.actions)
+    invoke(root, "closeTransientUi")
+    QTest.qWait(150)
+    click_item(named("settingsButton"))
+    QTest.qWait(1100)
+    assert manager.actions == actions_after_sync, "Reopening and clock ticks must never send time sync"
+    assert named("timeSyncStatus_osdk").property("text") == "Time synchronized."
+    invoke(root, "closeTransientUi")
+    manager.update(sdkResponding=True)
+
     translator = QTranslator()
     if args.translation:
         assert translator.load(args.translation)
@@ -754,24 +811,37 @@ Rectangle {
         QTest.qWait(160)
         assert_popup_layout(popup)
         assert abs(named("cameraTab").height() - named("rangeTab").height()) < 1, "Page tabs must align"
-        for name in ("cameraTab", "rangeTab"):
+        for name in ("cameraTab", "rangeTab", "timeTab"):
             content = named(name).property("contentItem")
             labels = [item for item in [content, *ui.descendants(content)]
                       if item.metaObject().indexOfProperty("paintedWidth") >= 0 and item.isVisible()]
-            assert labels, ("Tab must retain its label", name)
+            assert labels or popup.property("iconOnlyNavigation"), ("Tab must retain its label except in icon-only narrow mode", name)
             for label in labels:
                 assert label.property("paintedWidth") <= label.width() + 1, (
                     "Tab text must fit horizontally", name, width, scale)
                 assert label.property("paintedHeight") <= label.height() + 1, (
                     "Tab text must fit vertically", name, width, scale)
-        for tab_name, flick in (("cameraTab", camera_scroll), ("rangeTab", range_scroll)):
+        for tab_name, flick in (("cameraTab", camera_scroll), ("rangeTab", range_scroll), ("timeTab", time_scroll)):
             click_item(named(tab_name))
             if tab_name == "cameraTab":
                 named("editor_focusValue").setProperty("text", "2147483647")
                 assert_input_fits(named("editor_focusValue"))
-            else:
+            elif tab_name == "rangeTab":
                 assert_input_fits(named("editor_distanceThreshold"))
             view.grabWindow().save(str(output / f"rouke-{tab_name}-{width}x{height}-{scale}.png"))
+            if tab_name == "timeTab":
+                scroll_to(time_scroll, named("syncTime_psdk"))
+                for target in ("osdk", "psdk"):
+                    scroll_to(time_scroll, named("syncTime_" + target))
+                    action = named("syncTime_" + target)
+                    position = action.mapToItem(time_scroll, QPointF())
+                    assert position.y() >= -1 and position.y() + action.height() <= time_scroll.height() + 1
+                    assert action.width() >= 36 * scale and action.height() >= 36 * scale
+                    for status_name in ("timeSyncStatus_", "timeSyncSent_"):
+                        status = named(status_name + target)
+                        assert status.property("paintedWidth") <= status.width() + 1
+                        assert status.property("paintedHeight") <= status.height() + 1
+                view.grabWindow().save(str(output / f"rouke-time-sync-{width}x{height}-{scale}.png"))
             assert flick.height() > 80 * scale, (
                 "Parameter viewport must remain usable", width, height, scale, flick.height())
             assert flick.property("contentHeight") > 0
@@ -809,7 +879,7 @@ Rectangle {
     QTest.qWait(30)
     assert_no_qml_warnings(warnings)
     print("PASS: camera actions, cache-only page lifecycle, offline GET-only probe, SET/readback states, separate ISO report/setting domains, retained drafts, explicit parameter dispatch, default-Off trigger, "
-          "range validation, explicit input codes/ranges, confirmed refresh hiding and recovery, set-only hints, scrolling, compact top-aligned popup/low-anchor fallback, popup lifecycle, resize/font layouts, bundled semibold glyphs; no QML warnings")
+          "range validation, explicit input codes/ranges, confirmed refresh hiding and recovery, set-only hints, independent time-sync actions/status, scrolling, compact top-aligned popup/low-anchor fallback, popup lifecycle, resize/font layouts, bundled semibold glyphs; no QML warnings")
     view.close()
 
 

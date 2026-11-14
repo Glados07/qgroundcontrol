@@ -45,11 +45,16 @@ bool validateEnvelope(const QJsonObject &message, QString *error)
 
 } // namespace
 
-QByteArray RoukeProtocol::encodeRequest(const QString &command, const QJsonObject &data, QString *error)
+QByteArray RoukeProtocol::encodeRequest(const QString &command, const QJsonObject &data, QString *error,
+                                       const QString &target)
 {
+    if (target != QStringLiteral("psdk") && target != QStringLiteral("osdk")) {
+        setError(error, QStringLiteral("Invalid Rouke request target"));
+        return {};
+    }
     return encodeFrame({
         {QStringLiteral("source"), QStringLiteral("msdk")},
-        {QStringLiteral("target"), QStringLiteral("psdk")},
+        {QStringLiteral("target"), target},
         {QStringLiteral("type"), QStringLiteral("req")},
         {QStringLiteral("cmd"), command},
         {QStringLiteral("msg"), QString()},

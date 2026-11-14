@@ -1751,6 +1751,38 @@
         <source>Rouke acknowledged %1 after an earlier timeout or partial send. Without a transaction ID, device state remains unknown until a new endpoint session.</source>
         <translation>Rouke 命令 %1 曾超时或未完整发出。由于回执不含事务编号，无法区分迟到回执；新建通信会话前，设备状态保持未知。</translation>
     </message>
+    <message>
+        <source>No time synchronization response. Check the connection and retry.</source>
+        <translation>未收到校时回执，请检查连接后重试。</translation>
+    </message>
+    <message>
+        <source>Use the time synchronization control to select the target device.</source>
+        <translation>请通过校时入口选择目标设备。</translation>
+    </message>
+    <message>
+        <source>The ground station date and time are invalid.</source>
+        <translation>本机日期或时间无效。</translation>
+    </message>
+    <message>
+        <source>Waiting for the device to confirm time synchronization.</source>
+        <translation>等待设备确认校时。</translation>
+    </message>
+    <message>
+        <source>A response arrived after an earlier unconfirmed request. Check the device time.</source>
+        <translation>已收到回执，但此前请求未确认，请核对设备时间。</translation>
+    </message>
+    <message>
+        <source>Time synchronization confirmed by the device.</source>
+        <translation>设备已确认校时。</translation>
+    </message>
+    <message>
+        <source>The device rejected time synchronization.</source>
+        <translation>设备拒绝了校时请求。</translation>
+    </message>
+    <message>
+        <source>Time synchronization was interrupted by a connection change. Use Sync time to try again.</source>
+        <translation>连接变更中断了校时，请点击“同步时间”重试。</translation>
+    </message>
 </context>
 <context>
     <name>RoukeControlManager</name>
@@ -2071,6 +2103,50 @@
     <message>
         <source>Integer: 30–15000 cm</source>
         <translation>整数范围：30–15000 cm</translation>
+    </message>
+    <message>
+        <source>AI box</source>
+        <translation>AI 盒子</translation>
+    </message>
+    <message>
+        <source>Last submitted: %1</source>
+        <translation>上次提交：%1</translation>
+    </message>
+    <message>
+        <source>Not synchronized</source>
+        <translation>尚未校时</translation>
+    </message>
+    <message>
+        <source>Rouke payload</source>
+        <translation>柔克负载</translation>
+    </message>
+    <message>
+        <source>Sync time</source>
+        <translation>同步时间</translation>
+    </message>
+    <message>
+        <source>Synchronizing…</source>
+        <translation>校时中…</translation>
+    </message>
+    <message>
+        <source>Waiting for device response</source>
+        <translation>等待设备回执</translation>
+    </message>
+    <message>
+        <source>Device time</source>
+        <translation>设备校时</translation>
+    </message>
+    <message>
+        <source>Time</source>
+        <translation>校时</translation>
+    </message>
+    <message>
+        <source>Automatically synchronized once after connection at startup. You can synchronize again here.</source>
+        <translation>启动后首次连接时自动校时，也可在此手动同步。</translation>
+    </message>
+    <message>
+        <source>Ground station time</source>
+        <translation>本机时间</translation>
     </message>
 </context>
 <context>

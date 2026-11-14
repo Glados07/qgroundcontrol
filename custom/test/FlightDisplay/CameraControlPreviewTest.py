@@ -19,7 +19,7 @@ sys.dont_write_bytecode = True
 import RoukeCameraControlTest as rouke
 from RoukeCameraControlTest import ROOT, STUBS, ui, PySide6
 from PySide6.QtCore import (QObject, Property, Signal, Slot, QResource, QUrl,
-                           QPoint, QPointF, Qt, QTranslator)
+                           QPoint, QPointF, Qt, QTranslator, QDateTime)
 from PySide6.QtGui import QGuiApplication, QFontDatabase
 from PySide6.QtQml import qmlRegisterSingletonInstance, qmlRegisterType
 from PySide6.QtQuick import QQuickItem, QQuickView
@@ -256,6 +256,12 @@ Rectangle {
 
     def click(name):
         item = named(name)
+        if item.objectName() in ("cameraTab", "rangeTab", "timeTab"):
+            navigation = named("settingsNavigationScroll")
+            p = item.mapToItem(navigation.property("contentItem"), QPointF())
+            navigation.setProperty("contentY", max(0, min(p.y() - 3,
+                                     navigation.property("contentHeight") - navigation.height())))
+            QTest.qWait(40)
         assert item.isEnabled(), name
         point = item.mapToScene(QPointF(item.width() / 2, item.height() / 2))
         assert 0 < point.x() < view.width() and 0 < point.y() < view.height(), (name, point)
@@ -518,6 +524,12 @@ Rectangle {
         ranging = named("rangeSettingsScroll")
         ranging.setProperty("contentY", max(0, ranging.property("contentHeight") - ranging.height()))
         capture("08-range-lower")
+        click("timeTab")
+        payload.update(timeSyncStates={target: {"status": "success", "message": app.translate("RoukePayloadController", "Time synchronization confirmed by the device."),
+                                               "time": QDateTime.currentDateTime().toString("yyyy-MM-dd HH:mm:ss t")}
+                                       for target in ("osdk", "psdk")})
+        capture("08b-device-time-confirmed-preview")
+        payload.update(timeSyncStates={})
         # Actual production selector disposes the Rouke rail and its popup.
         click("selectA8")
         assert column.property("_selectedCamera") == 0
@@ -577,7 +589,7 @@ Rectangle {
         before = list(payload.actions)
         # A configured endpoint permits read-only first-response probes.
         # Parameter writes still require a responding device.
-        payload.update(controlAvailable=True, sdkResponding=False)
+        payload.update(controlAvailable=True, sdkResponding=False, lastError="")
         refreshes_before = payload.refresh_requests
         click_mobile("settingsButton")
         QTest.qWait(160)  # Wait for the popup entrance transition.
@@ -585,6 +597,13 @@ Rectangle {
         popup = named("settingsPopup")
         assert popup.property("visible") and popup.property("selectedPage") == 0
         assert_settings_anchor(popup)
+        navigation = named("settingsNavigationScroll")
+        if navigation.property("contentHeight") > navigation.height():
+            point = navigation.mapToScene(QPointF(navigation.width() / 2, navigation.height() / 2))
+            QTest.wheelEvent(view, point, QPoint(0, -120))
+            QTest.qWait(60)
+            assert navigation.property("contentY") > 0, "Overflowing icon navigation must support the mouse wheel"
+            touch_scroll(navigation)
         camera_form = named("cameraSettingsScroll")
         iso_position = named("editor_iso").mapToItem(camera_form.property("contentItem"), QPointF())
         camera_form.setProperty("contentY", max(0, min(iso_position.y() - 10,
@@ -604,6 +623,25 @@ Rectangle {
                 assert item.isEnabled(), ("Offline GET probe unavailable", item.objectName())
         if width == 800 and scale == 1:
             capture("offline-camera-settings")
+        click("timeTab")
+        assert popup.property("selectedPage") == 2
+        time_form = named("timeSettingsScroll")
+        # Clock tools remain usable with a configured endpoint while the
+        # payload is offline. Verify actual mobile touch targets can scroll
+        # clear of the header/footer at normal and enlarged font sizes.
+        for target in ("osdk", "psdk"):
+            sync = named("syncTime_" + target)
+            p = sync.mapToItem(time_form.property("contentItem"), QPointF())
+            time_form.setProperty("contentY", max(0, min(p.y() - 10,
+                                                time_form.property("contentHeight") - time_form.height())))
+            QTest.qWait(60)
+            point = sync.mapToItem(time_form, QPointF())
+            assert sync.isEnabled(), "Clock sync does not require payload liveness"
+            assert point.y() >= -1 and point.y() + sync.height() <= time_form.height() + 1
+            assert sync.height() >= 45 * scale
+            capture(f"mobile-time-sync-{target}-{width}x{height}-{scale}")
+        capture(f"mobile-time-sync-{width}x{height}-{scale}")
+        assert payload.actions == before, "Scrolling clock tools must not send requests"
         click("rangeTab")
         assert popup.property("selectedPage") == 1
         ranging = named("rangeSettingsScroll")
@@ -649,6 +687,19 @@ Rectangle {
         assert popup.property("visible") and named("parameter_iso").property("draftValue") == 12
         assert payload.actions == before, "Reconnection must not apply a saved draft"
         assert payload.refresh_requests == refreshes_before, "Navigation and connectivity changes must not send reads"
+        if width == 800 and scale == 1:
+            # Actual QML with simulated response state, solely for UI previews.
+            payload.update(timeSyncStates={target: {"status": "success",
+                "message": app.translate("RoukePayloadController", "Time synchronization confirmed by the device."),
+                "time": QDateTime.currentDateTime().toString("yyyy-MM-dd HH:mm:ss t")}
+                for target in ("osdk", "psdk")})
+            for tab, form, label in (("cameraTab", camera_form, "camera"),
+                                     ("rangeTab", ranging, "range"), ("timeTab", time_form, "time")):
+                click(tab)
+                form.setProperty("contentY", 0)
+                capture("preview-" + label + "-800x480")
+            payload.update(timeSyncStates={})
+            click("cameraTab")
         payload.update(sdkResponding=False)
         assert popup.property("visible"), "The page must remain open when the device disconnects"
         assert named("parameter_iso").property("draftValue") == 12

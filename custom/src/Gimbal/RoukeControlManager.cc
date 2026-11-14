@@ -149,6 +149,7 @@ RoukeControlManager::RoukeControlManager(GimbalControlSettings *settings, QObjec
     : QObject(parent), _settings(settings), _gimbalController(&_controller, this)
 {
     Q_CHECK_PTR(_settings);
+    _controller.enableStartupTimeSync();
     _localPhotoTimer.setSingleShot(true);
     _localPhotoTimer.setInterval(kLocalPhotoTimeoutMs);
     _localRecordingStartTimer.setSingleShot(true);

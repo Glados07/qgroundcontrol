@@ -8,6 +8,7 @@
 #include "RoukeRawMavlinkTrace.h"
 
 #include <QtCore/QElapsedTimer>
+#include <QtCore/QDateTime>
 #include <QtCore/QHash>
 #include <QtCore/QJsonObject>
 #include <QtCore/QObject>
@@ -17,6 +18,7 @@
 #include <QtCore/QVariantMap>
 #include <QtNetwork/QHostAddress>
 #include <QtNetwork/QUdpSocket>
+#include <array>
 
 class QNetworkDatagram;
 
@@ -62,6 +64,13 @@ public:
     // Read-only telemetry lane; never occupies or clears camera pending/error.
     bool requestSdCardStatus();
 
+    // Each click sends the current local civil time once to the chosen device.
+    bool synchronizeTime(const QString &target, const QDateTime &localTime = QDateTime::currentDateTime());
+    QVariantMap timeSyncStates() const;
+    // Enabled once by the application owner. Each device gets at most one
+    // automatic attempt in this controller's lifetime, after valid peer traffic.
+    void enableStartupTimeSync();
+
     bool takePhoto();
     bool setRecording(bool recording);
     bool setView(int viewType);
@@ -84,15 +93,19 @@ signals:
     void gimbalControlError();
 
 private:
+    using TimeSyncSerials = std::array<quint64, 2>;
     void _readDatagrams();
     void _observeRawDatagram(const QNetworkDatagram &datagram);
     void _handleMessage(const mavlink_message_t &message, quint64 requestSerial, quint64 centerSerial,
-                        quint64 sdCardSerial);
+                        quint64 sdCardSerial, const TimeSyncSerials &timeSyncSerials);
     void _handleFrame(const QJsonObject &object, uint16_t payloadAddress,
                       quint64 requestSerial, quint64 centerSerial, quint64 sdCardSerial,
-                      const QStringList &traceFragments);
-    bool _writeCommand(const QString &command, const QJsonObject &data, QString *error);
-    void _reset();
+                      const QStringList &traceFragments, const TimeSyncSerials &timeSyncSerials);
+    bool _writeCommand(const QString &command, const QJsonObject &data, QString *error,
+                       const QString &target = QStringLiteral("psdk"));
+    void _handleTimeSyncAck(const QJsonObject &object, const TimeSyncSerials &serials);
+    void _reset(bool preserveTimeSyncResults);
+    void _scheduleStartupTimeSync();
     void _timeout();
     void _gimbalCenterTimeout();
     void _sendQueuedStop();
@@ -207,6 +220,22 @@ private:
     bool _sdCardStatusKnown = false;
     bool _sdCardInserted = false;
     QString _sdCardError;
+    struct TimeSyncState {
+        QTimer *timer = nullptr;
+        QString status = QStringLiteral("idle");
+        QString time;
+        QString message;
+        quint64 serial = 0;
+        bool uncertain = false;
+    };
+    // Index 0 is the AI box (osdk); index 1 is the payload (psdk).
+    std::array<TimeSyncState, 2> _timeSync;
+    bool _startupTimeSyncEnabled = false;
+    bool _startupTimeSyncQueued = false;
+    std::array<bool, 2> _timeSyncPeerSeen{};
+    // Deliberately survives endpoint reset/reconnection. A manual submission
+    // also satisfies that device's one-time startup task.
+    std::array<bool, 2> _startupTimeSyncHandled{};
     // This transport owns its MAVLink sequence/parser state. It must never
     // consume a QGC vehicle channel or alter the flight link's protocol flags.
     mavlink_status_t _txStatus{};
@@ -222,6 +251,7 @@ private:
         quint64 requestSerial = 0;
         quint64 centerSerial = 0;
         quint64 sdCardSerial = 0;
+        TimeSyncSerials timeSyncSerials{};
         // Only populated while explicit tracing is enabled; bounded even for
         // unusually fragmented frames. Entries contain sequence/length only.
         QStringList traceFragments;

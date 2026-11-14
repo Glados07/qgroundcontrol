@@ -263,6 +263,322 @@ class RoukePayloadControllerTest : public QObject
 {
     Q_OBJECT
 private slots:
+    void startupTimeSyncWaitsForValidatedDeviceTraffic()
+    {
+        QUdpSocket box, stranger;
+        QVERIFY(box.bind(QHostAddress(QHostAddress::LocalHost), quint16(0)));
+        QVERIFY(stranger.bind(QHostAddress(QHostAddress::LocalHost), quint16(0)));
+        RoukePayloadController controller;
+        controller.enableStartupTimeSync();
+        controller.setConfiguration(true, "127.0.0.1", box.localPort(), 0, 7);
+        QTest::qWait(30);
+        QVERIFY(!box.hasPendingDatagrams()); // Binding is not a connection.
+        auto heartbeat = ack("heartbeat");
+        heartbeat["source"] = "osdk";
+        heartbeat["type"] = "req";
+        sendStream(stranger, controller, heartbeat);
+        sendStream(box, controller, heartbeat, 8);
+        auto foreign = ack("lr1_take_photo");
+        foreign["source"] = "osdk";
+        sendStream(box, controller, foreign);
+        auto invalidHeartbeat = heartbeat;
+        invalidHeartbeat["code"] = 1;
+        sendStream(box, controller, invalidHeartbeat);
+        invalidHeartbeat = heartbeat;
+        invalidHeartbeat["type"] = "ack";
+        sendStream(box, controller, invalidHeartbeat);
+        QTest::qWait(30);
+        QVERIFY(!box.hasPendingDatagrams());
+        const QByteArray bytes = rawFrame(heartbeat);
+        sendFragment(box, controller, bytes.left(20));
+        QTest::qWait(30);
+        QVERIFY(!box.hasPendingDatagrams()); // Only a complete inner frame proves liveness.
+        sendFragment(box, controller, bytes.mid(20));
+        QTRY_VERIFY(box.hasPendingDatagrams());
+        const auto osdkRequest = receiveStreamRequest(box);
+        QCOMPARE(osdkRequest.value("cmd").toString(), QString("time_sync"));
+        QCOMPARE(osdkRequest.value("target").toString(), QString("osdk"));
+        QVERIFY(!controller.responding());
+        QCOMPARE(controller.timeSyncStates().value("psdk").toMap().value("status").toString(), QString("idle"));
+        sendStream(box, controller, heartbeat);
+        QTest::qWait(20);
+        QVERIFY(!box.hasPendingDatagrams());
+        auto reply = ack("time_sync");
+        reply["source"] = "osdk";
+        sendStream(box, controller, reply);
+        QTRY_COMPARE(controller.timeSyncStates().value("osdk").toMap().value("status").toString(), QString("success"));
+        QVERIFY(!controller.responding());
+        QVERIFY(controller.takePhoto());
+        receiveStreamRequest(box);
+        sendStream(box, controller, ack("lr1_take_photo"));
+        QTRY_VERIFY(box.hasPendingDatagrams());
+        QCOMPARE(receiveStreamRequest(box).value("target").toString(), QString("psdk"));
+        QCOMPARE(controller.photoCount(), 1);
+        QVERIFY(!controller.pending());
+        sendStream(box, controller, ack("time_sync"));
+        QTRY_COMPARE(controller.timeSyncStates().value("psdk").toMap().value("status").toString(), QString("success"));
+    }
+
+    void startupTimeSyncRequiresExplicitBoxOnlineEvidence()
+    {
+        QUdpSocket box;
+        QVERIFY(box.bind(QHostAddress(QHostAddress::LocalHost), quint16(0)));
+        RoukePayloadController controller;
+        controller.enableStartupTimeSync();
+        controller.setConfiguration(true, "127.0.0.1", box.localPort(), 0, 7);
+        auto heartbeat = ack("heartbeat");
+        heartbeat["type"] = "req";
+        heartbeat["data"] = QJsonObject{{"isOsdkOnline", false}};
+        sendStream(box, controller, heartbeat);
+        QTRY_VERIFY(box.hasPendingDatagrams());
+        QCOMPARE(receiveStreamRequest(box).value("target").toString(), QString("psdk"));
+        QVERIFY(!box.hasPendingDatagrams());
+        heartbeat["data"] = QJsonObject{{"isOsdkOnline", "true"}};
+        sendStream(box, controller, heartbeat);
+        sendStream(box, controller, ack("lr1_take_photo"));
+        QTest::qWait(30);
+        QVERIFY(!box.hasPendingDatagrams()); // Forwarding alone does not prove the OSDK service is online.
+        heartbeat["data"] = QJsonObject{{"isOsdkOnline", true}};
+        sendStream(box, controller, heartbeat);
+        QTRY_VERIFY(box.hasPendingDatagrams());
+        QCOMPARE(receiveStreamRequest(box).value("target").toString(), QString("osdk"));
+        QVERIFY(!box.hasPendingDatagrams());
+    }
+
+    void startupTimeSyncDoesNotRetryAcrossReconnectOrTimeout()
+    {
+        QUdpSocket box;
+        QVERIFY(box.bind(QHostAddress(QHostAddress::LocalHost), quint16(0)));
+        RoukePayloadController controller;
+        controller.enableStartupTimeSync();
+        controller.setConfiguration(true, "127.0.0.1", box.localPort(), 0, 7);
+        auto heartbeat = ack("heartbeat");
+        heartbeat["type"] = "req";
+        heartbeat["data"] = QJsonObject{{"isOsdkOnline", true}};
+        sendStream(box, controller, heartbeat);
+        QTRY_VERIFY(box.hasPendingDatagrams());
+        QCOMPARE(receiveStreamRequest(box).value("target").toString(), QString("osdk"));
+        QCOMPARE(receiveStreamRequest(box).value("target").toString(), QString("psdk"));
+        QTRY_COMPARE_WITH_TIMEOUT(controller.timeSyncStates().value("psdk").toMap().value("status").toString(), QString("timeout"), 4500);
+        sendStream(box, controller, heartbeat);
+        QTest::qWait(30);
+        QVERIFY(!box.hasPendingDatagrams());
+        controller.setConfiguration(false, "127.0.0.1", box.localPort(), 0, 7);
+        controller.setConfiguration(true, "127.0.0.1", box.localPort(), 0, 7);
+        QCOMPARE(controller.timeSyncStates().value("psdk").toMap().value("status").toString(), QString("timeout"));
+        sendStream(box, controller, heartbeat);
+        QTest::qWait(30);
+        QVERIFY(!box.hasPendingDatagrams());
+        QVERIFY(controller.synchronizeTime("psdk"));
+        receiveStreamRequest(box);
+        sendStream(box, controller, ack("time_sync"));
+        QTRY_COMPARE(controller.timeSyncStates().value("psdk").toMap().value("status").toString(), QString("uncertain"));
+        controller.setConfiguration(true, "127.0.0.1", box.localPort(), 0, 8);
+        sendStream(box, controller, heartbeat, 8);
+        QTest::qWait(30);
+        QVERIFY(!box.hasPendingDatagrams()); // Even a new destination does not restart an application task.
+    }
+
+    void manualTimeSyncSatisfiesStartupTaskOnlyWhenSubmitted()
+    {
+        QUdpSocket box;
+        QVERIFY(box.bind(QHostAddress(QHostAddress::LocalHost), quint16(0)));
+        RoukePayloadController controller;
+        controller.enableStartupTimeSync();
+        QVERIFY(!controller.synchronizeTime("psdk")); // No configured endpoint.
+        controller.setConfiguration(true, "127.0.0.1", box.localPort(), 0, 7);
+        QVERIFY(!controller.synchronizeTime("psdk", QDateTime{}));
+        QVERIFY(controller.synchronizeTime("osdk"));
+        QCOMPARE(receiveStreamRequest(box).value("target").toString(), QString("osdk"));
+        auto reply = ack("time_sync");
+        reply["source"] = "osdk";
+        sendStream(box, controller, reply);
+        QTRY_COMPARE(controller.timeSyncStates().value("osdk").toMap().value("status").toString(), QString("success"));
+        auto heartbeat = ack("heartbeat");
+        heartbeat["type"] = "req";
+        heartbeat["data"] = QJsonObject{{"isOsdkOnline", true}};
+        sendStream(box, controller, heartbeat);
+        QTRY_VERIFY(box.hasPendingDatagrams());
+        QCOMPARE(receiveStreamRequest(box).value("target").toString(), QString("psdk"));
+        QVERIFY(!box.hasPendingDatagrams());
+        controller.setConfiguration(false, "127.0.0.1", box.localPort(), 0, 7);
+        QCOMPARE(controller.timeSyncStates().value("osdk").toMap().value("status").toString(), QString("success"));
+        QCOMPARE(controller.timeSyncStates().value("psdk").toMap().value("status").toString(), QString("failed"));
+        controller.setConfiguration(true, "127.0.0.1", box.localPort(), 0, 7);
+        sendStream(box, controller, heartbeat);
+        QTest::qWait(30);
+        QVERIFY(!box.hasPendingDatagrams());
+        QVERIFY(controller.synchronizeTime("psdk"));
+        receiveStreamRequest(box);
+        sendStream(box, controller, ack("time_sync"));
+        QTRY_COMPARE(controller.timeSyncStates().value("psdk").toMap().value("status").toString(), QString("uncertain"));
+    }
+
+    void startupTimeSyncCannotUseItsTriggerBatchAsConfirmation()
+    {
+        QUdpSocket box;
+        QVERIFY(box.bind(QHostAddress(QHostAddress::LocalHost), quint16(0)));
+        RoukePayloadController controller;
+        controller.enableStartupTimeSync();
+        controller.setConfiguration(true, "127.0.0.1", box.localPort(), 0, 7);
+        auto heartbeat = ack("heartbeat");
+        heartbeat["source"] = "osdk";
+        heartbeat["type"] = "req";
+        auto reply = ack("time_sync");
+        reply["source"] = "osdk";
+        const QByteArray datagram = messageBytes(heartbeat) + messageBytes(reply);
+        QCOMPARE(box.writeDatagram(datagram, QHostAddress::LocalHost, controller.boundPort()), qint64(datagram.size()));
+        QTRY_VERIFY(box.hasPendingDatagrams());
+        QCOMPARE(receiveStreamRequest(box).value("target").toString(), QString("osdk"));
+        QCOMPARE(controller.timeSyncStates().value("osdk").toMap().value("status").toString(), QString("pending"));
+        sendStream(box, controller, reply);
+        QTRY_COMPARE(controller.timeSyncStates().value("osdk").toMap().value("status").toString(), QString("success"));
+    }
+
+    void timeSyncTargetsAndCameraRemainIndependent()
+    {
+        QUdpSocket box;
+        QVERIFY(box.bind(QHostAddress(QHostAddress::LocalHost), quint16(0)));
+        RoukePayloadController controller;
+        controller.setConfiguration(true, "127.0.0.1", box.localPort(), 0, 7);
+        const QDateTime local(QDate(2028, 2, 29), QTime(23, 59, 58), Qt::OffsetFromUTC, 8 * 3600);
+        const QJsonObject fields{{"year", 2028}, {"month", 2}, {"day", 29},
+                                 {"hour", 23}, {"minute", 59}, {"second", 58}};
+        for (const QString &target : {QString("osdk"), QString("psdk")}) {
+            QVERIFY(controller.synchronizeTime(target, local));
+            const auto request = receiveStreamRequest(box);
+            QCOMPARE(request.value("cmd").toString(), QString("time_sync"));
+            QCOMPARE(request.value("source").toString(), QString("msdk"));
+            QCOMPARE(request.value("target").toString(), target);
+            QCOMPARE(request.value("type").toString(), QString("req"));
+            QCOMPARE(request.value("data").toObject(), fields);
+            QVERIFY(!controller.synchronizeTime(target, local));
+        }
+        QVERIFY(!box.hasPendingDatagrams());
+        QVERIFY(!controller.pending());
+        QVERIFY(controller.takePhoto());
+        QCOMPARE(receiveStreamRequest(box).value("cmd").toString(), QString("lr1_take_photo"));
+        QVERIFY(controller.sendGimbalSpeed(350, -350));
+        QCOMPARE(receiveStreamRequest(box).value("cmd").toString(), QString("gimbal_speed_ctrl"));
+        QVERIFY(controller.requestSdCardStatus());
+        QCOMPARE(receiveStreamRequest(box).value("cmd").toString(), QString("get_sdcard_capacity"));
+        auto reply = ack("time_sync");
+        reply["source"] = "osdk";
+        sendStream(box, controller, reply);
+        QTRY_COMPARE(controller.timeSyncStates().value("osdk").toMap().value("status").toString(), QString("success"));
+        QVERIFY(!controller.responding());
+        QCOMPARE(controller.timeSyncStates().value("psdk").toMap().value("status").toString(), QString("pending"));
+        QCOMPARE(controller.pendingCommand(), QString("lr1_take_photo"));
+        QVERIFY(controller.sdCardQueryPending());
+        auto foreignCameraAck = ack("lr1_take_photo");
+        foreignCameraAck["source"] = "osdk";
+        sendStream(box, controller, foreignCameraAck);
+        QTest::qWait(20);
+        QCOMPARE(controller.pendingCommand(), QString("lr1_take_photo"));
+        QVERIFY(!controller.responding());
+        sendStream(box, controller, ack("time_sync", 1));
+        QTRY_COMPARE(controller.timeSyncStates().value("psdk").toMap().value("status").toString(), QString("failed"));
+        QVERIFY(controller.responding());
+        QCOMPARE(controller.timeSyncStates().value("osdk").toMap().value("status").toString(), QString("success"));
+        sendStream(box, controller, ack("lr1_take_photo"));
+        QTRY_COMPARE(controller.photoCount(), 1);
+        QVERIFY(controller.synchronizeTime("psdk", local.addSecs(1)));
+        receiveStreamRequest(box);
+        sendStream(box, controller, ack("time_sync"));
+        QTRY_COMPARE(controller.timeSyncStates().value("psdk").toMap().value("status").toString(), QString("success"));
+        QVERIFY(controller.timeSyncStates().value("psdk").toMap().value("time").toString().contains("23:59:59"));
+    }
+
+    void timeSyncRejectsInvalidAndUnrelatedReplies()
+    {
+        QUdpSocket box;
+        QVERIFY(box.bind(QHostAddress(QHostAddress::LocalHost), quint16(0)));
+        RoukePayloadController controller;
+        QVERIFY(!controller.synchronizeTime("psdk"));
+        QCOMPARE(controller.timeSyncStates().value("psdk").toMap().value("status").toString(), QString("failed"));
+        controller.setConfiguration(true, "127.0.0.1", box.localPort(), 0, 7);
+        QVERIFY(!controller.synchronizeTime("msdk"));
+        QVERIFY(!controller.synchronizeTime("osdk", QDateTime{}));
+        QVERIFY(!controller.sendCommand("time_sync"));
+        QVERIFY(!controller.pending());
+        QVERIFY(!box.hasPendingDatagrams());
+        QVERIFY(controller.synchronizeTime("osdk"));
+        receiveStreamRequest(box);
+        auto reply = ack("time_sync");
+        sendStream(box, controller, reply); // psdk cannot acknowledge osdk.
+        reply["source"] = "osdk";
+        sendStream(box, controller, reply, 8);
+        reply["target"] = "psdk";
+        sendStream(box, controller, reply);
+        reply["target"] = "msdk";
+        reply["type"] = "req";
+        sendStream(box, controller, reply);
+        QTest::qWait(30);
+        QCOMPARE(controller.timeSyncStates().value("osdk").toMap().value("status").toString(), QString("pending"));
+        reply["type"] = "ack";
+        sendStream(box, controller, reply);
+        QTRY_COMPARE(controller.timeSyncStates().value("osdk").toMap().value("status").toString(), QString("success"));
+        reply["code"] = 1;
+        sendStream(box, controller, reply); // No pending operation: retain result.
+        QTest::qWait(20);
+        QCOMPARE(controller.timeSyncStates().value("osdk").toMap().value("status").toString(), QString("success"));
+    }
+
+    void timeSyncRetiresPartialReplyAndResetsEndpoint()
+    {
+        QUdpSocket box;
+        QVERIFY(box.bind(QHostAddress(QHostAddress::LocalHost), quint16(0)));
+        RoukePayloadController controller;
+        controller.setConfiguration(true, "127.0.0.1", box.localPort(), 0, 7);
+        auto reply = ack("time_sync");
+        reply["source"] = "osdk";
+        const auto bytes = rawFrame(reply);
+        sendFragment(box, controller, bytes.left(20));
+        QTest::qWait(30);
+        QVERIFY(controller.synchronizeTime("osdk"));
+        receiveStreamRequest(box);
+        sendFragment(box, controller, bytes.mid(20));
+        QTest::qWait(30);
+        QCOMPARE(controller.timeSyncStates().value("osdk").toMap().value("status").toString(), QString("pending"));
+        sendStream(box, controller, reply);
+        QTRY_COMPARE(controller.timeSyncStates().value("osdk").toMap().value("status").toString(), QString("success"));
+        QVERIFY(controller.synchronizeTime("psdk"));
+        receiveStreamRequest(box);
+        controller.setConfiguration(false, "127.0.0.1", box.localPort(), 0, 7);
+        QCOMPARE(controller.timeSyncStates().value("osdk").toMap().value("status").toString(), QString("success"));
+        QCOMPARE(controller.timeSyncStates().value("psdk").toMap().value("status").toString(), QString("failed"));
+        controller.setConfiguration(true, "127.0.0.1", box.localPort(), 0, 7);
+        sendStream(box, controller, reply);
+        QTest::qWait(20);
+        QCOMPARE(controller.timeSyncStates().value("osdk").toMap().value("status").toString(), QString("success"));
+    }
+
+    void timeSyncTimeoutDoesNotRetryOrConfirmDelayedAck()
+    {
+        QUdpSocket box;
+        QVERIFY(box.bind(QHostAddress(QHostAddress::LocalHost), quint16(0)));
+        RoukePayloadController controller;
+        controller.setConfiguration(true, "127.0.0.1", box.localPort(), 0, 7);
+        QVERIFY(controller.synchronizeTime("osdk"));
+        receiveStreamRequest(box);
+        QTRY_COMPARE_WITH_TIMEOUT(controller.timeSyncStates().value("osdk").toMap().value("status").toString(), QString("timeout"), 4500);
+        QVERIFY(!box.hasPendingDatagrams());
+        auto reply = ack("time_sync");
+        reply["source"] = "osdk";
+        sendStream(box, controller, reply);
+        QTest::qWait(20);
+        QCOMPARE(controller.timeSyncStates().value("osdk").toMap().value("status").toString(), QString("timeout"));
+        QVERIFY(controller.synchronizeTime("osdk"));
+        receiveStreamRequest(box);
+        sendStream(box, controller, reply);
+        QTRY_COMPARE(controller.timeSyncStates().value("osdk").toMap().value("status").toString(), QString("uncertain"));
+        QVERIFY(!controller.responding());
+        QVERIFY(controller.synchronizeTime("psdk"));
+        receiveStreamRequest(box);
+        sendStream(box, controller, ack("time_sync"));
+        QTRY_COMPARE(controller.timeSyncStates().value("psdk").toMap().value("status").toString(), QString("success"));
+    }
+
     void rawSampleCapKeepsExactMatchCountersAndNativeRepresentation()
     {
         mavlink_message_t heartbeat{}, tail{}, unrelated{};
