@@ -116,7 +116,7 @@ bool isParameterRead(const CameraParameter &parameter, const QString &command,
 
 QString traceCommand(const QString &command)
 {
-    if (parameterForCommand(command) || command == QStringLiteral("time_sync") || command == QStringLiteral("gimbal_speed_ctrl")
+    if (parameterForCommand(command) || command == QStringLiteral("time_sync") || command == QStringLiteral("program_exit") || command == QStringLiteral("gimbal_speed_ctrl")
         || command == QStringLiteral("gimbal_center") || command == QStringLiteral("get_sdcard_capacity")
         || command == QStringLiteral("lr1_record") || command == QStringLiteral("lr1_switch_view")
         || command == QStringLiteral("lr1_take_photo") || command == QStringLiteral("lr1_focus")) return command;
@@ -284,6 +284,11 @@ bool RoukePayloadController::available() const
 void RoukePayloadController::_reset(bool preserveTimeSyncResults)
 {
     ++_configurationSerial;
+    if (!preserveTimeSyncResults) {
+        _programExitStatus = QStringLiteral("idle");
+    } else if (_programExitStatus == QStringLiteral("pending")) {
+        _programExitStatus = QStringLiteral("failed");
+    }
     _startupTimeSyncQueued = false;
     _timeSyncPeerSeen = {};
     for (auto &state : _timeSync) {
@@ -455,6 +460,7 @@ bool RoukePayloadController::sendCommand(const QString &command, const QJsonObje
         _setError(tr("Wait for the pending Rouke command acknowledgement."));
         return false;
     }
+    const bool exitCommand = command == QStringLiteral("program_exit");
     const bool recordingCommand = command == QStringLiteral("lr1_record");
     const bool startRecording = data.value(QStringLiteral("action")).toInt(-1) == 0;
     if (recordingCommand) {
@@ -470,6 +476,7 @@ bool RoukePayloadController::sendCommand(const QString &command, const QJsonObje
     }
     QString error;
     if (!_writeCommand(command, data, &error)) {
+        if (exitCommand) _programExitStatus = QStringLiteral("failed");
         if (recordingCommand && _uncertainCommands.contains(command)) {
             auto &intent = _recordingIntents[_recordingEndpointKey()];
             intent.stopRequired = true;
@@ -490,6 +497,19 @@ bool RoukePayloadController::sendCommand(const QString &command, const QJsonObje
     ++_requestSerial;
     _pendingCommand = command;
     _pendingData = data;
+    if (exitCommand) {
+        _programExitStatus = QStringLiteral("pending");
+        // The maintenance action retires unsent camera work. Neither its ACK
+        // nor a later first video frame should restart initialization reads.
+        _parameterReadTimer.stop();
+        _parameterReadQueue.clear();
+        _parameterReadReasons.clear();
+        _parameterInitializationStages |= 1 | 2 | 4;
+        for (auto it = _parameterVerification.begin(); it != _parameterVerification.end(); ++it) {
+            if (it.value().toString() == QStringLiteral("verifying")) it.value() = QStringLiteral("unverified");
+        }
+        _startupTimeSyncHandled[1] = true;
+    }
     if (const auto *parameter = parameterForCommand(command)) {
         const QString key = QString::fromLatin1(parameter->key);
         if (isParameterRead(*parameter, command, data)) {
@@ -506,6 +526,11 @@ bool RoukePayloadController::sendCommand(const QString &command, const QJsonObje
         << "lane camera serial" << _requestSerial;
     emit stateChanged();
     return true;
+}
+
+bool RoukePayloadController::exitPayloadProgram()
+{
+    return sendCommand(QStringLiteral("program_exit"), {});
 }
 
 bool RoukePayloadController::_writeCommand(const QString &command, const QJsonObject &data,
@@ -1471,6 +1496,10 @@ void RoukePayloadController::_handleFrame(const QJsonObject &object, uint16_t pa
     // A legal unequal report has its own mismatch state; other failed reads
     // cannot retain a previous verified marker for the latest refresh attempt.
     _finishParameterVerification(command, success, accepted && validReadReport);
+    if (command == QStringLiteral("program_exit")) {
+        _programExitStatus = success ? QStringLiteral("success")
+            : accepted ? QStringLiteral("uncertain") : QStringLiteral("failed");
+    }
     _pendingStartCreatedIntent = false;
     qCDebug(RoukePayloadTraceLog) << "ROUKE_RX_RESULT cmd" << traceCommand(command)
         << "success" << success << "writeOutcomeUncertain" << _uncertainCommands.contains(command)
@@ -1510,6 +1539,7 @@ void RoukePayloadController::_timeout()
     _pendingData = {};
     if (command == QStringLiteral("lr1_record")) _recordingKnown = false;
     if (command == QStringLiteral("lr1_switch_view")) _viewKnown = false;
+    if (command == QStringLiteral("program_exit")) _programExitStatus = QStringLiteral("timeout");
     if (!parameterRead) _invalidateParameter(command);
     _finishParameterVerification(command, false);
     _lastError = tr("No acknowledgement for Rouke command %1; device state is unknown.").arg(command);

@@ -71,6 +71,9 @@ public:
     // automatic attempt in this controller's lifetime, after valid peer traffic.
     void enableStartupTimeSync();
 
+    bool exitPayloadProgram();
+    QString programExitStatus() const { return _programExitStatus; }
+
     bool takePhoto();
     bool setRecording(bool recording);
     bool setView(int viewType);
@@ -185,6 +188,7 @@ private:
     bool _speedMayBeActive = false;
     bool _speedErrorNotified = false;
     QString _pendingCommand;
+    QString _programExitStatus = QStringLiteral("idle");
     QJsonObject _pendingData;
     QVariantMap _cameraParameters;
     QVariantMap _parameterVerification;

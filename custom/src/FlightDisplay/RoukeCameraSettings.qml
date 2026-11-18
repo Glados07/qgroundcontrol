@@ -50,6 +50,7 @@ QtControls.Popup {
         cameraScroll.contentY = 0
         rangeScroll.contentY = 0
         timeScroll.contentY = 0
+        controlScroll.contentY = 0
         navigationScroll.contentY = 0
         reposition()
         open()
@@ -404,6 +405,12 @@ QtControls.Popup {
                             text: qsTr("Time")
                             Accessible.name: qsTr("Device time")
                         }
+                        NavigationButton {
+                            objectName: "controlTab"
+                            pageIndex: 3; iconName: "power"
+                            text: qsTr("Control")
+                            Accessible.name: qsTr("Control")
+                        }
                     }
                 }
             }
@@ -415,7 +422,8 @@ QtControls.Popup {
                     objectName: "settingsPageTitle"
                     Layout.fillWidth: true
                     text: root.selectedPage === 0 ? qsTr("Camera parameters")
-                          : root.selectedPage === 1 ? qsTr("Range capture") : qsTr("Device time")
+                          : root.selectedPage === 1 ? qsTr("Range capture")
+                          : root.selectedPage === 2 ? qsTr("Device time") : qsTr("Control")
                     font.family: ScreenTools.normalFontFamily
                     font.pointSize: ScreenTools.defaultFontPointSize
                     font.weight: Font.Bold
@@ -631,6 +639,80 @@ QtControls.Popup {
                                 }
                                 TimeSyncRow { deviceTarget: "osdk"; title: qsTr("AI box") }
                                 TimeSyncRow { deviceTarget: "psdk"; title: qsTr("Rouke payload"); showSeparator: false }
+                            }
+                        }
+                    }
+                    Flickable {
+                        id: controlScroll
+                        objectName: "controlSettingsScroll"
+                        WheelHandler {
+                            target: null
+                            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+                            onWheel: function(event) {
+                                const delta = event.pixelDelta.y || event.angleDelta.y / 120 * ScreenTools.defaultFontPixelHeight * 3
+                                controlScroll.contentY = Math.max(0, Math.min(controlScroll.contentHeight - controlScroll.height, controlScroll.contentY - delta))
+                                event.accepted = true
+                            }
+                        }
+                        clip: true
+                        contentWidth: width
+                        contentHeight: controlColumn.implicitHeight
+                        boundsBehavior: Flickable.StopAtBounds
+                        flickableDirection: Flickable.VerticalFlick
+                        QtControls.ScrollBar.vertical: ParameterScrollBar {}
+                        Column {
+                            id: controlColumn
+                            width: parent.width - (root.iconOnlyNavigation ? 4 : ScreenTools.defaultFontPixelWidth * 1.3)
+                            ParameterGroup {
+                                title: qsTr("Rouke payload")
+                                iconName: "power"
+                                Item {
+                                    id: programExitRow
+                                    readonly property string status: root.manager ? root.manager.programExitStatus : "idle"
+                                    width: parent.width
+                                    implicitHeight: exitContent.implicitHeight + ScreenTools.defaultFontPixelHeight * 0.65
+                                    ColumnLayout {
+                                        id: exitContent
+                                        x: ScreenTools.defaultFontPixelWidth * 0.65
+                                        y: ScreenTools.defaultFontPixelHeight * 0.25
+                                        width: parent.width - x * 2
+                                        spacing: ScreenTools.defaultFontPixelHeight * 0.45
+                                        Text {
+                                            objectName: "programExitHint"
+                                            Layout.fillWidth: true
+                                            text: qsTr("Exit the payload program before updating its executable through the device backend.")
+                                            color: "#536777"
+                                            font.family: ScreenTools.normalFontFamily
+                                            font.pointSize: ScreenTools.smallFontPointSize
+                                            wrapMode: Text.Wrap
+                                        }
+                                        RoukeCameraButton {
+                                            objectName: "exitPayloadProgramButton"
+                                            Layout.preferredWidth: Math.min(exitContent.width, ScreenTools.defaultFontPixelWidth * 18)
+                                            text: programExitRow.status === "pending" ? qsTr("Exiting…") : qsTr("Exit program")
+                                            iconName: "power"
+                                            compact: true
+                                            enabled: Boolean(root.manager && root.manager.controlAvailable) && !root.manager.pending
+                                            onClicked: root.manager.exitPayloadProgram()
+                                        }
+                                        Text {
+                                            objectName: "programExitStatus"
+                                            Layout.fillWidth: true
+                                            visible: programExitRow.status !== "idle"
+                                            text: programExitRow.status === "pending" ? qsTr("Waiting for payload response")
+                                                  : programExitRow.status === "success" ? qsTr("Exit command acknowledged")
+                                                  : programExitRow.status === "failed" ? qsTr("Exit command failed")
+                                                  : programExitRow.status === "timeout" ? qsTr("No response received. Check the device backend.")
+                                                  : programExitRow.status === "uncertain" ? qsTr("Exit result unconfirmed. Check the device backend.") : ""
+                                            color: programExitRow.status === "success" ? "#23835f"
+                                                   : programExitRow.status === "failed" ? "#a34049"
+                                                   : programExitRow.status === "pending" ? "#176b83" : "#96621d"
+                                            font.family: ScreenTools.normalFontFamily
+                                            font.pointSize: ScreenTools.smallFontPointSize
+                                            wrapMode: Text.Wrap
+                                        }
+                                    }
+                                }
                             }
                         }
                     }

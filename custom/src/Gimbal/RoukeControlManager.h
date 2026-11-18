@@ -35,6 +35,7 @@ class RoukeControlManager : public QObject
     Q_PROPERTY(QVariantMap cameraParameters READ cameraParameters NOTIFY stateChanged)
     Q_PROPERTY(QVariantMap cameraParameterVerification READ cameraParameterVerification NOTIFY stateChanged)
     Q_PROPERTY(QVariantMap timeSyncStates READ timeSyncStates NOTIFY stateChanged)
+    Q_PROPERTY(QString programExitStatus READ programExitStatus NOTIFY stateChanged)
     Q_PROPERTY(QString pendingParameter READ pendingParameter NOTIFY stateChanged)
     Q_PROPERTY(bool sdCardStatusKnown READ sdCardStatusKnown NOTIFY stateChanged)
     Q_PROPERTY(bool sdCardInserted READ sdCardInserted NOTIFY stateChanged)
@@ -68,6 +69,7 @@ public:
     QVariantMap cameraParameters() const { return _controller.cameraParameters(); }
     QVariantMap cameraParameterVerification() const { return _controller.cameraParameterVerification(); }
     QVariantMap timeSyncStates() const { return _controller.timeSyncStates(); }
+    QString programExitStatus() const { return _controller.programExitStatus(); }
     QString pendingParameter() const { return _controller.pendingParameter(); }
     bool sdCardStatusKnown() const { return _controller.sdCardStatusKnown(); }
     bool sdCardInserted() const { return _controller.sdCardInserted(); }
@@ -95,6 +97,7 @@ public:
     Q_INVOKABLE void refreshCameraParameters();
     Q_INVOKABLE void cancelCameraParameterRefresh();
     Q_INVOKABLE bool synchronizeTime(const QString &target) { return _controller.synchronizeTime(target); }
+    Q_INVOKABLE bool exitPayloadProgram();
     Q_INVOKABLE bool centerGimbal() { return _gimbalController.centerGimbal(); }
 
     void updateUniRcGimbalChannels(qint16 channel11, qint16 channel12, qint16 channel14)

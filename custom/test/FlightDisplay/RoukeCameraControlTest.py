@@ -60,6 +60,7 @@ class Manager(QObject):
     cameraParameters = Property("QVariantMap", lambda self: self.values["cameraParameters"], notify=changed)
     cameraParameterVerification = Property("QVariantMap", lambda self: self.values["cameraParameterVerification"], notify=changed)
     timeSyncStates = Property("QVariantMap", lambda self: self.values["timeSyncStates"], notify=changed)
+    programExitStatus = Property(str, lambda self: self.values["programExitStatus"], notify=changed)
     pendingParameter = Property(str, lambda self: self.values["pendingParameter"], notify=changed)
 
     def __init__(self):
@@ -72,7 +73,8 @@ class Manager(QObject):
                            recordingKnown=False, localRecording=False,
                            localRecordingPending=False, photoCount=0, localPhotoCount=0,
                            viewKnown=False, viewType=4, lastError="", localMediaError="",
-                           cameraParameters={}, cameraParameterVerification={}, pendingParameter="", timeSyncStates={})
+                           cameraParameters={}, cameraParameterVerification={}, pendingParameter="", timeSyncStates={},
+                           programExitStatus="idle")
         self.actions = []
         # The Controller's event-driven queue is covered by C++ tests. These
         # counters detect accidental network work tied to a popup lifecycle.
@@ -145,6 +147,12 @@ class Manager(QObject):
         states = dict(self.values["timeSyncStates"])
         states[target] = {"status": "pending", "time": "2026-11-14 09:30:10 UTC+08:00", "message": ""}
         self.update(timeSyncStates=states)
+        return True
+
+    @Slot(result=bool)
+    def exitPayloadProgram(self):
+        self.actions.append(("program-exit", "psdk"))
+        self.update(programExitStatus="pending", pending=True, lastError="")
         return True
 
     def accept_write(self, key):
@@ -288,7 +296,7 @@ Rectangle {
         return item
 
     def click_item(item):
-        if item.objectName() in ("cameraTab", "rangeTab", "timeTab"):
+        if item.objectName() in ("cameraTab", "rangeTab", "timeTab", "controlTab"):
             navigation = named("settingsNavigationScroll")
             p = item.mapToItem(navigation.property("contentItem"), QPointF())
             navigation.setProperty("contentY", max(0, min(p.y() - 3,
@@ -761,6 +769,44 @@ Rectangle {
     invoke(root, "closeTransientUi")
     manager.update(sdkResponding=True)
 
+    # Device control is browsable offline; opening it never sends an exit.
+    control_scroll = named("controlSettingsScroll")
+    before_exit = list(manager.actions)
+    manager.update(controlAvailable=False, sdkResponding=False, pending=False)
+    click_item(named("settingsButton"))
+    click_item(named("controlTab"))
+    assert popup.property("selectedPage") == 3 and control_scroll.isVisible()
+    assert manager.actions == before_exit
+    exit_button = named("exitPayloadProgramButton")
+    exit_status = named("programExitStatus")
+    assert not exit_button.isEnabled() and not exit_status.isVisible()
+    manager.update(controlAvailable=True)
+    assert exit_button.isEnabled(), "An enabled endpoint permits manual exit without a prior heartbeat"
+    manager.update(pending=True)
+    assert not exit_button.isEnabled(), "An in-flight camera command must complete first"
+    manager.update(pending=False)
+    click_item(exit_button)
+    assert manager.actions == before_exit + [("program-exit", "psdk")]
+    assert not exit_button.isEnabled() and exit_button.property("text") == "Exiting…"
+    p = exit_button.mapToScene(QPointF(exit_button.width() / 2, exit_button.height() / 2))
+    QTest.mouseClick(view, Qt.LeftButton, Qt.NoModifier, QPoint(int(p.x()), int(p.y())))
+    assert manager.actions == before_exit + [("program-exit", "psdk")], "A pending exit cannot be resubmitted"
+    for status, expected in (("success", "Exit command acknowledged"),
+                             ("failed", "Exit command failed"),
+                             ("timeout", "No response received. Check the device backend."),
+                             ("uncertain", "Exit result unconfirmed. Check the device backend.")):
+        manager.update(programExitStatus=status, pending=False)
+        assert exit_button.isEnabled() and exit_status.property("text") == expected
+    after_exit = list(manager.actions)
+    click_item(named("timeTab"))
+    click_item(named("controlTab"))
+    invoke(root, "closeTransientUi")
+    click_item(named("settingsButton"))
+    click_item(named("controlTab"))
+    assert manager.actions == after_exit and control_scroll.property("contentY") == 0
+    manager.update(programExitStatus="idle", sdkResponding=True)
+    invoke(root, "closeTransientUi")
+
     translator = QTranslator()
     if args.translation:
         assert translator.load(args.translation)
@@ -785,6 +831,9 @@ Rectangle {
     click_item(named("rangeTab"))
     QTest.qWait(100)
     view.grabWindow().save(str(output / "rouke-range-settings.png"))
+    click_item(named("controlTab"))
+    QTest.qWait(100)
+    view.grabWindow().save(str(output / "rouke-control-settings.png"))
     # A clean unknown-device preview shows the user's requested Off default,
     # rather than leaving the deliberately enabled test state in every image.
     invoke(root, "closeTransientUi")
@@ -811,7 +860,7 @@ Rectangle {
         QTest.qWait(160)
         assert_popup_layout(popup)
         assert abs(named("cameraTab").height() - named("rangeTab").height()) < 1, "Page tabs must align"
-        for name in ("cameraTab", "rangeTab", "timeTab"):
+        for name in ("cameraTab", "rangeTab", "timeTab", "controlTab"):
             content = named(name).property("contentItem")
             labels = [item for item in [content, *ui.descendants(content)]
                       if item.metaObject().indexOfProperty("paintedWidth") >= 0 and item.isVisible()]
@@ -821,13 +870,24 @@ Rectangle {
                     "Tab text must fit horizontally", name, width, scale)
                 assert label.property("paintedHeight") <= label.height() + 1, (
                     "Tab text must fit vertically", name, width, scale)
-        for tab_name, flick in (("cameraTab", camera_scroll), ("rangeTab", range_scroll), ("timeTab", time_scroll)):
+        for tab_name, flick in (("cameraTab", camera_scroll), ("rangeTab", range_scroll),
+                               ("timeTab", time_scroll), ("controlTab", control_scroll)):
             click_item(named(tab_name))
             if tab_name == "cameraTab":
                 named("editor_focusValue").setProperty("text", "2147483647")
                 assert_input_fits(named("editor_focusValue"))
             elif tab_name == "rangeTab":
                 assert_input_fits(named("editor_distanceThreshold"))
+            elif tab_name == "controlTab":
+                manager.update(programExitStatus="uncertain")
+                scroll_to(control_scroll, exit_button)
+                position = exit_button.mapToItem(control_scroll, QPointF())
+                assert position.y() >= -1 and position.y() + exit_button.height() <= control_scroll.height() + 1
+                assert exit_button.width() >= 36 * scale and exit_button.height() >= 36 * scale
+                for label_name in ("programExitHint", "programExitStatus"):
+                    label = named(label_name)
+                    assert label.property("paintedWidth") <= label.width() + 1
+                    assert label.property("paintedHeight") <= label.height() + 1
             view.grabWindow().save(str(output / f"rouke-{tab_name}-{width}x{height}-{scale}.png"))
             if tab_name == "timeTab":
                 scroll_to(time_scroll, named("syncTime_psdk"))
@@ -879,7 +939,7 @@ Rectangle {
     QTest.qWait(30)
     assert_no_qml_warnings(warnings)
     print("PASS: camera actions, cache-only page lifecycle, offline GET-only probe, SET/readback states, separate ISO report/setting domains, retained drafts, explicit parameter dispatch, default-Off trigger, "
-          "range validation, explicit input codes/ranges, confirmed refresh hiding and recovery, set-only hints, independent time-sync actions/status, scrolling, compact top-aligned popup/low-anchor fallback, popup lifecycle, resize/font layouts, bundled semibold glyphs; no QML warnings")
+          "range validation, explicit input codes/ranges, confirmed refresh hiding and recovery, set-only hints, independent time-sync actions/status, explicit payload exit/status and four-page navigation, scrolling, compact top-aligned popup/low-anchor fallback, popup lifecycle, resize/font layouts, bundled semibold glyphs; no QML warnings")
     view.close()
 
 

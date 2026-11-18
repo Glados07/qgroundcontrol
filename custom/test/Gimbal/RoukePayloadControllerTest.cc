@@ -263,6 +263,118 @@ class RoukePayloadControllerTest : public QObject
 {
     Q_OBJECT
 private slots:
+    void programExitUsesPayloadWireAndRequiresMatchingAck()
+    {
+        QUdpSocket box, stranger;
+        QVERIFY(box.bind(QHostAddress(QHostAddress::LocalHost), quint16(0)));
+        QVERIFY(stranger.bind(QHostAddress(QHostAddress::LocalHost), quint16(0)));
+        RoukePayloadController controller;
+        controller.enableStartupTimeSync();
+        controller.setConfiguration(true, "127.0.0.1", box.localPort(), 0, 7);
+        QSignalSpy finished(&controller, &RoukePayloadController::commandFinished);
+        QCOMPARE(controller.programExitStatus(), QString("idle"));
+        QVERIFY(!controller.responding());
+        controller.initializeCameraParameters(); // Queued reads must be retired by exit.
+        QVERIFY(controller.exitPayloadProgram());
+        QCOMPARE(controller.pendingCommand(), QString("program_exit"));
+        QCOMPARE(controller.programExitStatus(), QString("pending"));
+        const QJsonObject expected{{"source", "msdk"}, {"target", "psdk"}, {"type", "req"},
+                                   {"cmd", "program_exit"}, {"code", 0}, {"msg", ""}, {"data", QJsonObject{}}};
+        QCOMPARE(receiveStreamRequest(box), expected);
+        QVERIFY(!controller.exitPayloadProgram());
+        QCOMPARE(controller.programExitStatus(), QString("pending"));
+        sendStream(stranger, controller, ack("program_exit"));
+        sendStream(box, controller, ack("program_exit"), 8);
+        auto wrong = ack("program_exit");
+        wrong["source"] = "osdk";
+        sendStream(box, controller, wrong);
+        wrong = ack("program_exit");
+        wrong["target"] = "osdk";
+        sendStream(box, controller, wrong);
+        sendStream(box, controller, ack("lr1_take_photo"));
+        QTest::qWait(40);
+        QCOMPARE(finished.count(), 0);
+        QVERIFY(controller.pending());
+        QVERIFY(!box.hasPendingDatagrams());
+        sendStream(box, controller, ack("program_exit"));
+        QTRY_COMPARE(finished.count(), 1);
+        QCOMPARE(finished.last().at(0).toString(), QString("program_exit"));
+        QVERIFY(finished.last().at(1).toBool());
+        QCOMPARE(controller.programExitStatus(), QString("success"));
+        QVERIFY(!controller.pending());
+        controller.notifyVideoFrameReceived();
+        controller.initializeCameraParameters();
+        sendStream(box, controller, ack("program_exit"));
+        QTest::qWait(50);
+        QCOMPARE(finished.count(), 1);
+        QVERIFY(!box.hasPendingDatagrams()); // No parameter reads, time sync, or exit retry.
+    }
+
+    void programExitRejectionCanBeExplicitlyRetried()
+    {
+        QUdpSocket box;
+        QVERIFY(box.bind(QHostAddress(QHostAddress::LocalHost), quint16(0)));
+        RoukePayloadController controller;
+        controller.setConfiguration(true, "127.0.0.1", box.localPort(), 0, 7);
+        QVERIFY(controller.exitPayloadProgram());
+        receiveStreamRequest(box);
+        sendStream(box, controller, ack("program_exit", 1));
+        QTRY_COMPARE(controller.programExitStatus(), QString("failed"));
+        QVERIFY(!controller.pending());
+        QVERIFY(!controller.lastError().isEmpty());
+        QTest::qWait(30);
+        QVERIFY(!box.hasPendingDatagrams());
+        QVERIFY(controller.exitPayloadProgram());
+        QCOMPARE(receiveStreamRequest(box).value("cmd").toString(), QString("program_exit"));
+        sendStream(box, controller, ack("program_exit"));
+        QTRY_COMPARE(controller.programExitStatus(), QString("success"));
+        QVERIFY(controller.lastError().isEmpty());
+    }
+
+    void programExitTimeoutNeverRetriesOrClaimsLateAckSuccess()
+    {
+        QUdpSocket box;
+        QVERIFY(box.bind(QHostAddress(QHostAddress::LocalHost), quint16(0)));
+        RoukePayloadController controller;
+        controller.setConfiguration(true, "127.0.0.1", box.localPort(), 0, 7);
+        QSignalSpy finished(&controller, &RoukePayloadController::commandFinished);
+        QVERIFY(controller.exitPayloadProgram());
+        receiveStreamRequest(box);
+        QTRY_COMPARE_WITH_TIMEOUT(controller.programExitStatus(), QString("timeout"), 4500);
+        QCOMPARE(finished.count(), 1);
+        QVERIFY(!finished.last().at(1).toBool());
+        QVERIFY(!box.hasPendingDatagrams());
+        sendStream(box, controller, ack("program_exit"));
+        QTest::qWait(30);
+        QCOMPARE(controller.programExitStatus(), QString("timeout"));
+        QCOMPARE(finished.count(), 1);
+        QVERIFY(controller.exitPayloadProgram());
+        receiveStreamRequest(box);
+        sendStream(box, controller, ack("program_exit"));
+        QTRY_COMPARE(finished.count(), 2);
+        QCOMPARE(controller.programExitStatus(), QString("uncertain"));
+        QVERIFY(!finished.last().at(1).toBool());
+    }
+
+    void programExitSubmissionAndEndpointChangesKeepStatusHonest()
+    {
+        QUdpSocket box, other;
+        QVERIFY(box.bind(QHostAddress(QHostAddress::LocalHost), quint16(0)));
+        QVERIFY(other.bind(QHostAddress(QHostAddress::LocalHost), quint16(0)));
+        RoukePayloadController controller;
+        QVERIFY(!controller.exitPayloadProgram());
+        QCOMPARE(controller.programExitStatus(), QString("failed"));
+        controller.setConfiguration(true, "127.0.0.1", box.localPort(), 0, 7);
+        QCOMPARE(controller.programExitStatus(), QString("idle"));
+        QVERIFY(controller.exitPayloadProgram());
+        receiveStreamRequest(box);
+        controller.setConfiguration(false, "127.0.0.1", box.localPort(), 0, 7);
+        QCOMPARE(controller.programExitStatus(), QString("failed"));
+        QVERIFY(!controller.pending());
+        controller.setConfiguration(true, "127.0.0.1", other.localPort(), 0, 7);
+        QCOMPARE(controller.programExitStatus(), QString("idle"));
+    }
+
     void startupTimeSyncWaitsForValidatedDeviceTraffic()
     {
         QUdpSocket box, stranger;

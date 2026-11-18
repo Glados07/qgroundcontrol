@@ -2152,6 +2152,42 @@
         <source>Ground station time</source>
         <translation>本机时间</translation>
     </message>
+    <message>
+        <source>Control</source>
+        <translation>控制</translation>
+    </message>
+    <message>
+        <source>Exit the payload program before updating its executable through the device backend.</source>
+        <translation>退出载荷程序后，可进入后台更新执行文件。</translation>
+    </message>
+    <message>
+        <source>Exiting…</source>
+        <translation>退出中…</translation>
+    </message>
+    <message>
+        <source>Exit program</source>
+        <translation>退出程序</translation>
+    </message>
+    <message>
+        <source>Waiting for payload response</source>
+        <translation>等待载荷回执</translation>
+    </message>
+    <message>
+        <source>Exit command acknowledged</source>
+        <translation>退出指令已确认</translation>
+    </message>
+    <message>
+        <source>Exit command failed</source>
+        <translation>退出指令失败</translation>
+    </message>
+    <message>
+        <source>No response received. Check the device backend.</source>
+        <translation>未收到回执，请核对设备后台。</translation>
+    </message>
+    <message>
+        <source>Exit result unconfirmed. Check the device backend.</source>
+        <translation>退出结果尚未确认，请核对设备后台。</translation>
+    </message>
 </context>
 <context>
     <name>CameraPayloadSelector</name>

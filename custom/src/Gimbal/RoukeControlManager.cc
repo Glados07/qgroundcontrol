@@ -214,6 +214,14 @@ bool RoukeControlManager::localMediaStorageEnabled() const
     return _settings && _settings->localMediaStorageEnabled()->rawValue().toBool();
 }
 
+bool RoukeControlManager::exitPayloadProgram()
+{
+    if (_controller.available() && !_controller.pending()) {
+        _gimbalController.cancel();
+    }
+    return _controller.exitPayloadProgram();
+}
+
 void RoukeControlManager::_settingsChanged()
 {
     cancelCameraParameterRefresh();

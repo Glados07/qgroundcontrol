@@ -80,6 +80,9 @@ Canvas {
             circle(12,12,3.2,false); break
         case "clock":
             circle(12,12,8.5,false); path([[12,6.5],[12,12],[16,14.5]],false,false); break
+        case "power":
+            c.beginPath(); c.arc(12,12.5,8,Math.PI * -0.28,Math.PI * 1.28); c.stroke()
+            path([[12,2.5],[12,11]],false,false); break
         case "settings":
             path([[7,3.5],[7,7.1]],false,false); path([[7,12.9],[7,20.5]],false,false)
             path([[17,3.5],[17,11.1]],false,false); path([[17,16.9],[17,20.5]],false,false)

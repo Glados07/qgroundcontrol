@@ -2105,6 +2105,42 @@
         <source>Ground station time</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>Control</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Exit the payload program before updating its executable through the device backend.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Exiting…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Exit program</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Waiting for payload response</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Exit command acknowledged</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Exit command failed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No response received. Check the device backend.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Exit result unconfirmed. Check the device backend.</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>CameraPayloadSelector</name>
