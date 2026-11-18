@@ -23,6 +23,7 @@
 #include "QGCLoggingCategory.h"
 #include "MAVLinkProtocol.h"
 #include "UDPLink.h"
+#include "Utilities/FileSystem/ComponentMetadataCache.h"
 #include "Settings/FlyViewCustomSettings.h"
 #include "Settings/FuelCellTelemetrySettings.h"
 #include "Settings/VideoCustomSettings.h"
@@ -104,9 +105,21 @@ CustomPlugin::CustomPlugin(QObject *parent)
 #ifdef QGC_GST_STREAMING
     configureGStreamerNetworkPolicy();
 #endif
+    connect(ComponentMetadataRefreshController::instance(), &ComponentMetadataRefreshController::pendingChanged,
+            this, &CustomPlugin::metadataResourceRefreshPendingChanged);
 }
 
 CustomPlugin::~CustomPlugin() = default;
+
+bool CustomPlugin::metadataResourceRefreshPending() const
+{
+    return ComponentMetadataRefreshController::instance()->pending();
+}
+
+void CustomPlugin::setMetadataResourceRefreshPending(bool pending)
+{
+    ComponentMetadataRefreshController::instance()->setPending(pending);
+}
 
 QGCCorePlugin *CustomPlugin::instance()
 {

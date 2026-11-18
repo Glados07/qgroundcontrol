@@ -352,8 +352,8 @@ void RoukeControlManager::setVideoReceiver(VideoReceiver* receiver)
             if (!_localRecordingOutputFile.isEmpty()
                 && !_detachedRecordingOutputs.contains(
                     _localRecordingOutputFile)) {
-                _detachedRecordingOutputs.append(
-                    _localRecordingOutputFile);
+                _detachedRecordingOutputs.insert(
+                    _localRecordingOutputFile, _videoReceiver);
             }
             _resetLocalRecordingState();
             _setLocalMediaError(tr("The Rouke video receiver was detached during local recording."));
@@ -376,9 +376,13 @@ void RoukeControlManager::setVideoReceiver(VideoReceiver* receiver)
             this, &RoukeControlManager::_handleReceiverStreamingChanged);
     connect(_videoReceiver, &VideoReceiver::decodingChanged,
             this, &RoukeControlManager::_handleReceiverDecodingChanged);
-    connect(_videoReceiver, &VideoReceiver::recordingChanged,
-            this, &RoukeControlManager::_handleReceiverRecordingChanged);
     const QPointer<VideoReceiver> guardedReceiver(_videoReceiver);
+    connect(_videoReceiver, &VideoReceiver::recordingChanged,
+            this, [this, guardedReceiver](bool active) {
+                if (guardedReceiver && guardedReceiver == _videoReceiver) {
+                    _handleReceiverRecordingChanged(active);
+                }
+            });
     connect(_videoReceiver,
             &VideoReceiver::videoSizeChanged,
             this,
@@ -407,8 +411,10 @@ void RoukeControlManager::setVideoReceiver(VideoReceiver* receiver)
                 }
             });
     connect(_videoReceiver, &VideoReceiver::onStopRecordingComplete,
-            this, [this](VideoReceiver::STATUS status) {
-                _handleReceiverStopRecordingComplete(static_cast<int>(status));
+            this, [this, guardedReceiver](VideoReceiver::STATUS status) {
+                if (guardedReceiver && guardedReceiver == _videoReceiver) {
+                    _handleReceiverStopRecordingComplete(static_cast<int>(status));
+                }
             });
     connect(_videoReceiver, &QObject::destroyed, this, [this]() {
         _videoReceiver.clear();
@@ -597,11 +603,12 @@ void RoukeControlManager::_handleReceiverStopRecordingComplete(int status)
     if (!_localRecordingStopPending) {
         return;
     }
-    if (status == static_cast<int>(VideoReceiver::STATUS_OK)
-        || !_receiverRecording()) {
-        _finishLocalRecording(_localRecordingOutputFile);
-    } else {
-        _handleLocalRecordingStopTimeout();
+    // STATUS_OK acknowledges the EOS request. The muxer can still be writing
+    // its trailer; only recordingChanged(false) confirms that it has closed.
+    // In particular, the cached recording flag can still be false when a
+    // delayed start result requires a compensating stop.
+    if (status != static_cast<int>(VideoReceiver::STATUS_OK)) {
+        _setLocalMediaError(tr("Failed to stop Rouke local video recording."));
     }
 }
 
@@ -635,14 +642,14 @@ void RoukeControlManager::_handleLocalRecordingStopTimeout()
     if (!_localRecordingStopPending) {
         return;
     }
-    if (_videoReceiver && _localRecordingOwned && _receiverRecording()) {
-        _videoReceiver->stopRecording();
+    if (_videoReceiver && _localRecordingOwned) {
+        // Retain ownership until an explicit close notification. Restart the
+        // timer first so a synchronous recordingChanged(false) can cancel it.
         _localRecordingStopTimer.start();
         _setLocalMediaError(
             tr("Timed out stopping Rouke local video recording."));
-        return;
+        _videoReceiver->stopRecording();
     }
-    _finishLocalRecording(_localRecordingOutputFile);
 }
 
 void RoukeControlManager::_setLocalMediaError(const QString& message)
@@ -964,24 +971,33 @@ void RoukeControlManager::_resetLocalRecordingState()
 
 void RoukeControlManager::_finishLocalRecording(const QString& outputFile)
 {
-    const bool shouldPublish = !outputFile.isEmpty()
-        && QFileInfo(outputFile).isFile()
-        && QFileInfo(outputFile).size() > 0;
+    // The argument can alias _localRecordingOutputFile, which reset clears.
+    const QString finalizedOutputFile = outputFile;
+    const bool shouldPublish = !finalizedOutputFile.isEmpty()
+        && QFileInfo(finalizedOutputFile).isFile()
+        && QFileInfo(finalizedOutputFile).size() > 0;
     _resetLocalRecordingState();
     if (shouldPublish) {
-        publishLocalMedia(outputFile, false);
+        publishLocalMedia(finalizedOutputFile, false);
     }
 }
 
 void RoukeControlManager::finalizeDetachedLocalMedia()
 {
-    for (const QString& path : std::as_const(_detachedRecordingOutputs)) {
-        const QFileInfo output(path);
+    // The receiver destructor drains the recorder worker. A detach or a stop
+    // timeout alone does not establish that a file is safe to publish.
+    auto it = _detachedRecordingOutputs.begin();
+    while (it != _detachedRecordingOutputs.end()) {
+        if (it.value()) {
+            ++it;
+            continue;
+        }
+        const QFileInfo output(it.key());
         if (output.isFile() && output.size() > 0) {
             publishLocalMedia(output.absoluteFilePath(), false);
         }
+        it = _detachedRecordingOutputs.erase(it);
     }
-    _detachedRecordingOutputs.clear();
 }
 
 bool RoukeControlManager::_receiverStreaming() const

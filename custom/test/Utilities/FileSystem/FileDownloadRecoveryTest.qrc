@@ -1,0 +1,5 @@
+<RCC>
+    <qresource prefix="/download-tests">
+        <file alias="qgc-recovery-test-resource.json">Fixtures/metadata.json</file>
+    </qresource>
+</RCC>

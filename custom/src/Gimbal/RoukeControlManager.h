@@ -5,6 +5,7 @@
 
 #include "RoukePayloadController.h"
 #include "RoukeGimbalController.h"
+#include <QtCore/QMap>
 #include <QtCore/QPointer>
 #include <QtCore/QSize>
 #include <QtCore/QStringList>
@@ -167,7 +168,7 @@ private:
     QString _localRecordingFileBase;
     QString _localRecordingOutputFile;
     QStringList _issuedLocalRecordingFileBases;
-    QStringList _detachedRecordingOutputs;
+    QMap<QString, QPointer<VideoReceiver>> _detachedRecordingOutputs;
     quint64 _localRecordingSegmentCounter = 0;
     QString _localMediaError;
     bool _shuttingDown = false;

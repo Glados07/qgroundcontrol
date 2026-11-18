@@ -1834,6 +1834,10 @@
         <source>Timed out stopping Rouke local video recording.</source>
         <translation>Rouke 本地录像停止超时。</translation>
     </message>
+    <message>
+        <source>Failed to stop Rouke local video recording.</source>
+        <translation>无法停止柔克本地录像。</translation>
+    </message>
 </context>
 <context>
     <name>RoukeCameraParameter</name>
@@ -2173,6 +2177,19 @@
     <message>
         <source>SD card not inserted</source>
         <translation>SD 卡未插入</translation>
+    </message>
+</context>
+<context>
+    <name>GeneralSettings</name>
+    <message>
+        <location filename="../src/UI/AppSettings/GeneralSettings.qml" line="165"/>
+        <source>Flight Controller Resources</source>
+        <translation>飞控说明资源</translation>
+    </message>
+    <message>
+        <location filename="../src/UI/AppSettings/GeneralSettings.qml" line="170"/>
+        <source>Update on Next Connection</source>
+        <translation>下次连接时更新</translation>
     </message>
 </context>
 </TS>

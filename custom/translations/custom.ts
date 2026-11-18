@@ -1787,6 +1787,10 @@
         <source>Timed out stopping Rouke local video recording.</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>Failed to stop Rouke local video recording.</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>RoukeCameraParameter</name>
@@ -2125,6 +2129,19 @@
     </message>
     <message>
         <source>SD card not inserted</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>GeneralSettings</name>
+    <message>
+        <location filename="../src/UI/AppSettings/GeneralSettings.qml" line="165"/>
+        <source>Flight Controller Resources</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/UI/AppSettings/GeneralSettings.qml" line="170"/>
+        <source>Update on Next Connection</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
