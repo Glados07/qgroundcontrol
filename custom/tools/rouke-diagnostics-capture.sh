@@ -1,18 +1,454 @@
 #!/usr/bin/env bash
-# Ubuntu host + USB ADB. The recorder runs ON Android after USB is unplugged.
+# Ubuntu host + USB ADB, with optional independent Linux SSH capture.
+# Recorders run ON each device after USB/SSH is disconnected.
 # No device reboot, flight/payload command, log clearing or network changes.
 set -euo pipefail
 umask 077
 
+# Independent, read-only Linux capture. Called before any Android/ADB checks.
+run_ssh_capture() (
+    set -euo pipefail
+    umask 077
+    local action=${1:-} role=${2:-} target=${3:-}
+    local duration=${ROUKE_CAPTURE_SECONDS:-1200} port=${ROUKE_SSH_PORT:-}
+    [[ $# == 3 && $role =~ ^(osdk|psdk)$ ]] || {
+        echo 'Usage: ssh-start|ssh-status|ssh-finish osdk|psdk user@host-or-alias' >&2; exit 2;
+    }
+    [[ $action =~ ^ssh-(start|status|finish)$ ]] || exit 2
+    [[ $target =~ ^([A-Za-z0-9_][A-Za-z0-9_.-]*@)?[A-Za-z0-9][A-Za-z0-9_.-]*$ ]] || {
+        echo 'SSH target must be a hostname, IPv4 address or SSH config alias, optionally user@host.' >&2; exit 2;
+    }
+    [[ $duration =~ ^[1-9][0-9]{2,3}$ ]] && (( duration >= 180 && duration <= 3600 )) || {
+        echo 'ROUKE_CAPTURE_SECONDS must be 180..3600 seconds.' >&2; exit 2;
+    }
+    if [[ -n $port ]]; then
+        [[ $port =~ ^[1-9][0-9]{0,4}$ ]] && (( port <= 65535 )) || {
+            echo 'ROUKE_SSH_PORT must be 1..65535.' >&2; exit 2;
+        }
+    fi
+    local tool work output archive part session stamp leaf
+    for tool in ssh tar mktemp date mkdir mv rm cat sed grep; do
+        command -v "$tool" >/dev/null || { echo "Missing Ubuntu command: $tool" >&2; exit 2; }
+    done
+    work=$(mktemp -d "${TMPDIR:-/tmp}/rouke-ssh.XXXXXXXX")
+    local -a SSH=(ssh -o ConnectTimeout=10 -o ServerAliveInterval=5 -o ServerAliveCountMax=3
+        -o ControlMaster=auto -o ControlPersist=90 -o "ControlPath=$work/control")
+    [[ -z $port ]] || SSH+=(-p "$port")
+    # A private, short-lived master reuses one interactive password/key login.
+    # Host-key verification and user SSH configuration retain their defaults.
+    trap '"${SSH[@]}" -O exit "$target" </dev/null >/dev/null 2>&1 || true; [[ -z ${part:-} ]] || rm -f -- "$part"; rm -f -- "$work/control" "$work/finish.txt" "$work/archive-list.txt"; rmdir -- "$work" 2>/dev/null || true' EXIT
+    ssh_remote() {
+        "${SSH[@]}" "$target" sh -s -- "$1" "$role" "$duration" "${2:-none}" <<'SSH_REMOTE'
+set -eu
+umask 077
+ACTION=$1 ROLE=$2 DURATION=$3 EXPECTED=$4
+case "$ROLE" in osdk|psdk) ;; *) exit 2 ;; esac
+case "$DURATION" in ''|*[!0-9]*) exit 2 ;; esac
+[ "$DURATION" -ge 180 ] && [ "$DURATION" -le 3600 ] || exit 2
+ROOT="$HOME/.cache/qgc-rouke-diagnostics/$ROLE"
+valid_session() { printf '%s\n' "$1" | grep -Eq '^session_[0-9]{8}_[0-9]{6}_[0-9]+$'; }
+SESSION=$(cat "$ROOT/current" 2>/dev/null || true)
+if [ -n "$SESSION" ] && ! valid_session "$SESSION"; then
+    echo 'Invalid current-session marker; refusing to overwrite or signal any process.' >&2; exit 8
+fi
+CAP="$ROOT/$SESSION"
+ticks() { sed 's/.*) //' "/proc/$1/stat" 2>/dev/null | awk '{print $20}'; }
+same_process() {
+    _kind=$1
+    [ -n "$SESSION" ] && [ -r "$CAP/$_kind.pid" ] && [ -r "$CAP/$_kind.ticks" ] && [ -r "$CAP/$_kind.token" ] || return 1
+    _pid=$(cat "$CAP/$_kind.pid")
+    case "$_pid" in ''|*[!0-9]*) return 1 ;; esac
+    [ "$_pid" -gt 1 ] && kill -0 "$_pid" 2>/dev/null || return 1
+    [ "$(cat /proc/sys/kernel/random/boot_id)" = "$(cat "$CAP/$_kind.boot")" ] || return 1
+    [ "$(ticks "$_pid")" = "$(cat "$CAP/$_kind.ticks")" ] || return 1
+    tr '\000' '\n' < "/proc/$_pid/cmdline" | grep -Fqx -- "$(cat "$CAP/$_kind.token")"
+}
+stop_owned() {
+    _stop_kind=$1
+    if same_process "$_stop_kind"; then
+        kill -TERM "$(cat "$CAP/$_stop_kind.pid")" 2>/dev/null || true
+        _wait=0
+        while same_process "$_stop_kind" && [ "$_wait" -lt 3 ]; do sleep 1; _wait=$((_wait + 1)); done
+        if same_process "$_stop_kind"; then
+            printf 'TRUNCATED worker=%s reason=TERM_timeout\n' "$_stop_kind" >> "$CAP/capture-status.txt"
+            kill -KILL "$(cat "$CAP/$_stop_kind.pid")" 2>/dev/null || true
+        fi
+    fi
+}
+snapshot() {
+    { date '+wall=%Y-%m-%dT%H:%M:%S%z timezone=%Z epoch=%s';
+      printf 'uptime='; cat /proc/uptime;
+      printf 'boot_id='; cat /proc/sys/kernel/random/boot_id; } > "$CAP/snapshot-$1.txt" 2>&1
+}
+show_status() {
+    printf 'SSH role=%s session=%s\n' "$ROLE" "$SESSION"
+    date '+remote_now=%Y-%m-%dT%H:%M:%S%z timezone=%Z epoch=%s'
+    for _worker in recorder clock tcpdump journal; do
+        if same_process "$_worker"; then printf '%s=running\n' "$_worker"; else printf '%s=not_running\n' "$_worker"; fi
+    done
+    [ ! -r "$CAP/heartbeat.txt" ] || cat "$CAP/heartbeat.txt"
+    [ ! -r "$CAP/finished.txt" ] || cat "$CAP/finished.txt"
+    [ ! -r "$CAP/exported.txt" ] || cat "$CAP/exported.txt"
+    [ ! -r "$CAP/capture-status.txt" ] || cat "$CAP/capture-status.txt"
+}
+case "$ACTION" in
+start)
+    for _tool in sh nohup timeout awk sed tr grep cat date sleep mkdir mv rm wc tar df sort; do
+        command -v "$_tool" >/dev/null || { echo "MISSING required_command=$_tool" >&2; exit 4; }
+    done
+    [ -r /proc/uptime ] && [ -r /proc/sys/kernel/random/boot_id ] || { echo 'MISSING Linux proc uptime/boot identity' >&2; exit 4; }
+    mkdir -p "$ROOT"
+    _free=$(df -Pk "$ROOT" | awk 'END {print $4}')
+    case "$_free" in ''|*[!0-9]*) echo 'Cannot verify remote free space.' >&2; exit 4 ;; esac
+    [ "$_free" -ge 65536 ] || { echo 'Need at least 64 MiB free for SSH diagnostics.' >&2; exit 4; }
+    mkdir "$ROOT/.start.lock" 2>/dev/null || { echo 'Start lock exists; another start may be in progress. Inspect it before removal.' >&2; exit 3; }
+    trap 'rmdir "$ROOT/.start.lock" 2>/dev/null || true' EXIT
+    trap 'exit 1' HUP INT TERM
+    # Re-read under the start lock so concurrent starts cannot replace current.
+    SESSION=$(cat "$ROOT/current" 2>/dev/null || true)
+    if [ -n "$SESSION" ]; then
+        valid_session "$SESSION" || { echo 'Invalid current-session marker.' >&2; exit 8; }
+        CAP="$ROOT/$SESSION"
+        for _worker in recorder clock tcpdump journal; do
+            if same_process "$_worker"; then echo 'A capture is still running. Use ssh-finish first.' >&2; exit 3; fi
+        done
+        [ -f "$CAP/exported.txt" ] || { echo 'Previous capture has not been exported. Use ssh-finish first.' >&2; exit 3; }
+    fi
+    SESSION="session_$(date +%Y%m%d_%H%M%S)_$$"
+    CAP="$ROOT/$SESSION"
+    mkdir "$CAP"
+    printf '%s\n' "$SESSION" > "$ROOT/current.new"
+    mv "$ROOT/current.new" "$ROOT/current"
+    cat /proc/sys/kernel/random/boot_id > "$CAP/boot-id.txt"
+    printf '%s\n' "$DURATION" > "$CAP/duration-seconds.txt"
+    printf 'START role=%s duration_seconds=%s\n' "$ROLE" "$DURATION" > "$CAP/capture-status.txt"
+    snapshot start
+    cat > "$CAP/clock-worker.sh" <<'SSH_CLOCK'
+#!/bin/sh
+CAP=$1 DURATION=$2
+umask 077
+printf '%s\n' "$$" > "$CAP/clock.pid"
+sed 's/.*) //' "/proc/$$/stat" | awk '{print $20}' > "$CAP/clock.ticks"
+cat /proc/sys/kernel/random/boot_id > "$CAP/clock.boot"
+printf '%s\n' "$CAP/clock-worker.sh" > "$CAP/clock.token"
+read _up _rest < /proc/uptime
+START=${_up%%.*}
+BOOT=$(cat /proc/sys/kernel/random/boot_id)
+while :; do
+    read UP _rest < /proc/uptime
+    NOW=${UP%%.*}
+    printf '%s uptime=%s boot=%s\n' "$(date '+epoch=%s wall=%Y-%m-%dT%H:%M:%S%z timezone=%Z%z')" "$UP" "$BOOT" >> "$CAP/clock-samples.txt"
+    printf 'elapsed=%s uptime=%s\n' "$((NOW - START))" "$UP" > "$CAP/heartbeat.txt"
+    [ ! -f "$CAP/stop.request" ] || break
+    if [ "$((NOW - START))" -ge "$DURATION" ]; then
+        printf 'duration_limit\n' > "$CAP/stop.request"
+        break
+    fi
+    sleep 1
+done
+printf 'clock_complete\n' > "$CAP/clock.done"
+SSH_CLOCK
+    cat > "$CAP/recorder.sh" <<'SSH_RECORDER'
+#!/bin/sh
+CAP=$1 DURATION=$2
+umask 077
+ticks() { sed 's/.*) //' "/proc/$1/stat" 2>/dev/null | awk '{print $20}'; }
+mark_worker() {
+    printf '%s\n' "$2" > "$CAP/$1.pid"
+    ticks "$2" > "$CAP/$1.ticks"
+    cat /proc/sys/kernel/random/boot_id > "$CAP/$1.boot"
+    printf '%s\n' "$3" > "$CAP/$1.token"
+}
+note() { printf '%s\n' "$*" >> "$CAP/capture-status.txt"; }
+same_process() {
+    _kind=$1
+    [ -r "$CAP/$_kind.pid" ] && [ -r "$CAP/$_kind.ticks" ] && [ -r "$CAP/$_kind.token" ] || return 1
+    _pid=$(cat "$CAP/$_kind.pid")
+    case "$_pid" in ''|*[!0-9]*) return 1 ;; esac
+    [ "$_pid" -gt 1 ] && kill -0 "$_pid" 2>/dev/null || return 1
+    [ "$(cat /proc/sys/kernel/random/boot_id)" = "$(cat "$CAP/$_kind.boot")" ] || return 1
+    [ "$(ticks "$_pid")" = "$(cat "$CAP/$_kind.ticks")" ] || return 1
+    tr '\000' '\n' < "/proc/$_pid/cmdline" | grep -Fqx -- "$(cat "$CAP/$_kind.token")"
+}
+stop_owned() {
+    _stop_kind=$1
+    if same_process "$_stop_kind"; then
+        kill -TERM "$(cat "$CAP/$_stop_kind.pid")" 2>/dev/null || true
+        _wait=0
+        while same_process "$_stop_kind" && [ "$_wait" -lt 3 ]; do sleep 1; _wait=$((_wait + 1)); done
+        if same_process "$_stop_kind"; then
+            note "TRUNCATED worker=$_stop_kind reason=TERM_timeout"
+            kill -KILL "$(cat "$CAP/$_stop_kind.pid")" 2>/dev/null || true
+        fi
+    fi
+    # Do not wait on an unverified/live child: identity or permission failures
+    # must not leave finish blocked indefinitely.
+}
+snapshot() {
+    { date '+wall=%Y-%m-%dT%H:%M:%S%z timezone=%Z epoch=%s';
+      printf 'uptime='; cat /proc/uptime;
+      printf 'boot_id='; cat /proc/sys/kernel/random/boot_id; } > "$CAP/snapshot-$1.txt" 2>&1
+}
+run_read() {
+    _name=$1; shift
+    if command -v "$1" >/dev/null 2>&1; then
+        timeout 2 "$@" || note "MISSING_OR_TRUNCATED $_name exit=$?"
+    else note "MISSING command=$1 purpose=$_name"; fi
+}
+sample() {
+    _phase=$1
+    read _up _rest < /proc/uptime
+    printf '\nSAMPLE phase=%s uptime=%s\n' "$_phase" "$_up" >> "$CAP/processes.txt"
+    run_read process_list ps -eo pid=,ppid=,user=,comm= > "$CAP/process-current.txt" 2>> "$CAP/process.stderr"
+    cat "$CAP/process-current.txt" >> "$CAP/processes.txt"
+    printf '\nSAMPLE phase=%s uptime=%s\n' "$_phase" "$_up" >> "$CAP/sockets.txt"
+    run_read socket_list ss -H -a -n -t -u -p > "$CAP/socket-current.txt" 2>> "$CAP/socket.stderr"
+    cat "$CAP/socket-current.txt" >> "$CAP/sockets.txt"
+    # Process names only: never collect argv, environ, passwords or credentials.
+    awk 'tolower($4) ~ /(mav.*router|^aj|sdk)/ {print $1}' "$CAP/process-current.txt" > "$CAP/pids.current"
+    # The same known control ports are the ONLY packet-capture filter.
+    awk '($1 == "udp" && ($5 ~ /:8888$/ || $6 ~ /:8888$/)) || ($1 == "tcp" && ($5 ~ /:(5000|6000|30002|10086)$/ || $6 ~ /:(5000|6000|30002|10086)$/))' "$CAP/socket-current.txt" > "$CAP/control-socket-current.txt"
+    grep -o 'pid=[0-9]*' "$CAP/control-socket-current.txt" | sed 's/pid=//' >> "$CAP/pids.current"
+    if [ "$_phase" = start ] && grep -qv 'pid=' "$CAP/control-socket-current.txt"; then note 'MISSING control_socket_owner reason=process_permission_or_kernel_visibility'; fi
+    sort -un "$CAP/pids.current" > "$CAP/pids.sorted"
+    if [ ! -s "$CAP/pids.sorted" ] && [ "$_phase" = start ]; then note 'MISSING control_process_identity reason=no_matching_names_or_socket_owners'; fi
+    while read -r _p; do
+        case "$_p" in ''|*[!0-9]*) continue ;; esac
+        [ "$_p" -gt 1 ] || continue
+        _tick=$(ticks "$_p")
+        [ -n "$_tick" ] || { note "MISSING process pid=$_p reason=gone_or_permission"; continue; }
+        _key="$_p-$_tick"
+        if [ "$_phase" = periodic ] && [ -f "$CAP/seen/$_key" ]; then continue; fi
+        : > "$CAP/seen/$_key"
+        printf '\nIDENTITY phase=%s uptime=%s pid=%s ticks=%s\n' "$_phase" "$_up" "$_p" "$_tick" >> "$CAP/executable-identities.txt"
+        _exe=$(readlink -f "/proc/$_p/exe" 2>> "$CAP/identity.stderr") || _exe=''
+        if [ -z "$_exe" ]; then
+            note "MISSING executable pid=$_p reason=permission_or_gone"
+        else
+            printf 'exe=%s\n' "$_exe" >> "$CAP/executable-identities.txt"
+            if command -v sha256sum >/dev/null 2>&1; then
+                timeout 2 sha256sum "/proc/$_p/exe" >> "$CAP/executable-identities.txt" 2>> "$CAP/identity.stderr" || note "MISSING_OR_TRUNCATED sha256 pid=$_p"
+            else note 'MISSING command=sha256sum'; fi
+        fi
+        for _fd in 1 2; do
+            _dest=$(readlink "/proc/$_p/fd/$_fd" 2>> "$CAP/identity.stderr") || _dest=''
+            if [ -n "$_dest" ]; then
+                printf 'pid=%s fd=%s target=%s\n' "$_p" "$_fd" "$_dest" >> "$CAP/process-log-destinations.txt"
+                # Read a bounded tail only from an ordinary redirected log file,
+                # never from the live descriptor (which may be a service pipe).
+                case "$_dest" in
+                    /proc/*|/sys/*|/dev/*) ;;
+                    /*)
+                        if [ -f "$_dest" ] && [ -r "$_dest" ]; then
+                            run_read application_log_tail tail -c 262144 -- "$_dest" \
+                                > "$CAP/application-log-tails/$_key-fd$_fd-$_phase.log" 2>> "$CAP/identity.stderr"
+                        fi ;;
+                esac
+            else note "MISSING log_destination pid=$_p fd=$_fd reason=permission_or_gone"; fi
+        done
+    done < "$CAP/pids.sorted"
+}
+network_snapshot() {
+    { run_read ip_address ip -details address;
+      run_read ip_route ip route show table all;
+      run_read ip_rule ip rule show;
+      for _f in /proc/net/route /proc/net/tcp /proc/net/tcp6 /proc/net/udp /proc/net/udp6; do
+          printf '\nFILE %s\n' "$_f"
+          cat "$_f" || note "MISSING file=$_f";
+      done; } > "$CAP/network-$1.txt" 2>> "$CAP/network.stderr"
+}
+finish_capture() {
+    trap '' HUP INT TERM
+    printf '%s\n' "${REASON:-unexpected_exit}" > "$CAP/stop.request"
+    for _child in tcpdump journal; do
+        if [ -f "$CAP/$_child.pid" ] && ! same_process "$_child" && [ ! -f "$CAP/$_child.reported" ]; then
+            note "MISSING_OR_EXITED worker=$_child reason=permission_no_data_or_exit see=$_child.stderr"
+            : > "$CAP/$_child.reported"
+        fi
+    done
+    if [ -s "$CAP/journal.stderr" ]; then note 'MISSING_OR_WARNING journal scope_may_be_restricted see=journal.stderr'; fi
+    if [ -f "$CAP/journal.txt" ] && [ "$(wc -c < "$CAP/journal.txt")" -ge 4194304 ]; then note 'TRUNCATED_OR_LIMIT_REACHED journal see=journal.stderr'; fi
+    stop_owned clock
+    stop_owned tcpdump
+    stop_owned journal
+    snapshot finish
+    # Final metadata is useful even if an earlier external command failed.
+    sample finish
+    network_snapshot finish
+    note "FINISHED reason=${REASON:-unexpected_exit}"
+    printf 'finished reason=%s\n' "${REASON:-unexpected_exit}" > "$CAP/finished.txt"
+}
+mark_worker recorder "$$" "$CAP/recorder.sh"
+mkdir -p "$CAP/seen" "$CAP/application-log-tails"
+REASON=unexpected_exit
+trap finish_capture EXIT
+trap 'REASON=signal; exit 1' INT TERM
+trap '' HUP
+sh "$CAP/clock-worker.sh" "$CAP" "$DURATION" </dev/null > "$CAP/clock.stdout" 2> "$CAP/clock.stderr" &
+CLOCK=$!
+note 'INFO process-log-destinations.txt records stdout/stderr paths; application-log-tails contains up to 256KiB per readable regular-file destination; pipes/devices and unrelated log directories are not read'
+for _tool in ps ss ip readlink sha256sum sort tcpdump journalctl; do
+    command -v "$_tool" >/dev/null 2>&1 || note "MISSING command=$_tool"
+done
+if command -v tcpdump >/dev/null 2>&1; then
+    TCPDUMP=$(command -v tcpdump)
+    note 'INFO pcap=UDP8888,TCP5000/6000/30002/10086 rotation=4x8MB; rotation can overwrite early packets'
+    # Keep the invoking identity: tcpdump's default root privilege drop cannot
+    # rotate files inside this user's private (0700) session directory.
+    timeout -k 2 "$DURATION" "$TCPDUMP" -p -i any -s0 -U -C8 -W4 -Z "$(id -un)" -w "$CAP/control.pcap" 'udp port 8888 or (tcp and (port 5000 or port 6000 or port 30002 or port 10086))' </dev/null > "$CAP/tcpdump.stdout" 2> "$CAP/tcpdump.stderr" &
+    mark_worker tcpdump "$!" "$CAP/control.pcap"
+fi
+if command -v journalctl >/dev/null 2>&1; then
+    JOURNAL=$(command -v journalctl)
+    # Hard file-size limit plus periodic inspection; no wall-time --since filter.
+    (ulimit -f 8192; exec timeout -k 2 "$DURATION" "$JOURNAL" --no-pager -n 100 -f -o short-monotonic) </dev/null > "$CAP/journal.txt" 2> "$CAP/journal.stderr" &
+    mark_worker journal "$!" "$JOURNAL"
+fi
+sample start
+network_snapshot start
+NEXT=0
+while [ ! -f "$CAP/stop.request" ]; do
+    if ! same_process clock; then REASON=clock_exited; note 'ABNORMAL clock worker exited before stop request'; break; fi
+    read _up _rest < /proc/uptime
+    NOW=${_up%%.*}
+    if [ "$NOW" -ge "$NEXT" ]; then
+        sample periodic
+        NEXT=$((NOW + 10))
+        for _child in tcpdump journal; do
+            if [ -f "$CAP/$_child.pid" ] && ! same_process "$_child" && [ ! -f "$CAP/$_child.reported" ]; then
+                note "MISSING_OR_EXITED worker=$_child reason=permission_no_data_or_exit see=$_child.stderr"
+                : > "$CAP/$_child.reported"
+            fi
+        done
+        if [ -f "$CAP/journal.txt" ] && [ "$(wc -c < "$CAP/journal.txt")" -ge 7340032 ] && same_process journal; then
+            note 'TRUNCATED journal reason=size_limit'
+            stop_owned journal
+            : > "$CAP/journal.reported"
+        fi
+    fi
+    sleep 1
+done
+if [ -f "$CAP/stop.request" ]; then REASON=$(cat "$CAP/stop.request"); fi
+exit 0
+SSH_RECORDER
+    # All three descriptors are detached; no SSH/USB connection must stay open.
+    nohup sh "$CAP/recorder.sh" "$CAP" "$DURATION" </dev/null > "$CAP/recorder.stdout" 2> "$CAP/recorder.stderr" &
+    _launch_wait=0
+    while [ "$_launch_wait" -lt 3 ]; do
+        if same_process recorder && same_process clock; then break; fi
+        [ ! -f "$CAP/finished.txt" ] || break
+        sleep 1
+        _launch_wait=$((_launch_wait + 1))
+    done
+    if ! same_process recorder || ! same_process clock || [ -f "$CAP/finished.txt" ]; then
+        echo 'Recorder/clock startup failed or exited early. Use ssh-finish to preserve its error logs.' >&2
+        cat "$CAP/recorder.stderr" "$CAP/clock.stderr" >&2 || true
+        exit 4
+    fi
+    show_status
+    echo 'Capture workers launched; checking survival across a fresh SSH channel.'
+    ;;
+verify)
+    [ -n "$SESSION" ] && [ -d "$CAP" ] && [ ! -f "$CAP/finished.txt" ] && same_process recorder && same_process clock || {
+        echo 'Capture did not survive the launch channel closing. Use ssh-finish to preserve error logs.' >&2; exit 4;
+    }
+    show_status
+    ;;
+status)
+    [ -n "$SESSION" ] && [ -d "$CAP" ] || { echo 'No SSH capture found for this role.' >&2; exit 7; }
+    show_status
+    ;;
+finish)
+    [ -n "$SESSION" ] && [ -d "$CAP" ] || { echo 'No SSH capture found for this role.' >&2; exit 7; }
+    if [ ! -f "$CAP/finished.txt" ]; then
+        printf 'finish_requested\n' > "$CAP/stop.request"
+        _tries=0
+        while same_process recorder && [ ! -f "$CAP/finished.txt" ] && [ "$_tries" -lt 15 ]; do sleep 1; _tries=$((_tries + 1)); done
+        if same_process recorder && [ ! -f "$CAP/finished.txt" ]; then
+            echo 'Recorder is still finishing; export is blocked. Retry ssh-finish shortly.' >&2; exit 5
+        fi
+        if [ ! -f "$CAP/finished.txt" ]; then
+            printf 'ABNORMAL recorder_missing; recovering only verified owned workers\n' >> "$CAP/capture-status.txt"
+            for _worker in clock tcpdump journal; do stop_owned "$_worker"; done
+            snapshot finish
+            printf 'finished reason=recorder_missing_recovered\n' > "$CAP/finished.txt"
+        fi
+    fi
+    for _worker in recorder clock tcpdump journal; do
+        if same_process "$_worker"; then echo "Worker $_worker is still exiting. Retry ssh-finish." >&2; exit 5; fi
+    done
+    show_status
+    cat "$CAP/snapshot-finish.txt"
+    printf 'EXPORT_SESSION=%s\n' "$SESSION"
+    ;;
+export|ack)
+    valid_session "$EXPECTED" && [ "$EXPECTED" = "$SESSION" ] && [ -d "$CAP" ] && [ -f "$CAP/finished.txt" ] || {
+        echo 'Session changed or capture has not finished; refusing export/ack.' >&2; exit 8;
+    }
+    for _worker in recorder clock tcpdump journal; do
+        if same_process "$_worker"; then echo "Worker $_worker still running; retry finish." >&2; exit 5; fi
+    done
+    if [ "$ACTION" = export ]; then
+        tar -czf - -C "$ROOT" "$SESSION"
+    else
+        date '+exported=%Y-%m-%dT%H:%M:%S%z epoch=%s' > "$CAP/exported.txt"
+        echo 'Remote capture marked exported; originals retained.'
+    fi
+    ;;
+*) echo 'Unsupported SSH capture action.' >&2; exit 2 ;;
+esac
+SSH_REMOTE
+    }
+    printf 'Local '; date '+now=%Y-%m-%dT%H:%M:%S%z timezone=%Z epoch=%s'
+    case "$action" in
+        ssh-start)
+            ssh_remote start
+            ssh_remote verify
+            echo 'Capture verified after SSH channel reconnect; SSH/USB may now disconnect. Remote files are retained.'
+            ;;
+        ssh-status) ssh_remote status ;;
+        ssh-finish)
+            if ! ssh_remote finish > "$work/finish.txt"; then cat "$work/finish.txt"; exit 5; fi
+            cat "$work/finish.txt"
+            session=$(sed -n 's/^EXPORT_SESSION=\(session_[0-9]\{8\}_[0-9]\{6\}_[0-9][0-9]*\)$/\1/p' "$work/finish.txt")
+            [[ $session =~ ^session_[0-9]{8}_[0-9]{6}_[0-9]+$ ]] || { echo 'No valid finished session marker; export blocked.' >&2; exit 8; }
+            output=${ROUKE_CAPTURE_OUTPUT_DIR:-$HOME}
+            mkdir -p -- "$output"
+            stamp=$(date +%Y%m%d_%H%M%S)
+            part=$(mktemp "$output/.rouke-ssh-$role-$stamp-XXXXXXXX.tar.gz.part")
+            if ! ssh_remote export "$session" > "$part"; then
+                echo 'SSH export failed. Remote capture remains locked and can be exported again.' >&2; exit 6
+            fi
+            if ! tar -tzf "$part" > "$work/archive-list.txt" || ! grep -Fqx "$session/snapshot-start.txt" "$work/archive-list.txt" || ! grep -Fqx "$session/finished.txt" "$work/archive-list.txt"; then
+                echo 'Archive validation failed. Remote capture remains locked; retry ssh-finish.' >&2; exit 6
+            fi
+            # Strip only the temporary filename's leading dot and .part suffix.
+            leaf=${part##*/}
+            archive="$output/${leaf#.}"
+            archive=${archive%.part}
+            mv -- "$part" "$archive"
+            part=''
+            if ! ssh_remote ack "$session"; then
+                printf 'Archive saved and validated: %s\nRemote acknowledgement failed; retry ssh-finish before starting a new capture.\n' "$archive" >&2; exit 6
+            fi
+            printf 'SSH capture exported and validated: %s\n' "$archive"
+            ;;
+    esac
+)
+
 MODE=${1:-help}
 case "$MODE" in
+    ssh-start|ssh-status|ssh-finish) run_ssh_capture "$@"; exit $? ;;
     start|finish|status) ;;
     help|-h|--help)
         printf 'Usage: bash %s start|finish|status\n' "$0"
+        printf '       bash %s ssh-start|ssh-status|ssh-finish osdk|psdk user@host\n' "$0"
         printf 'start 重启 QGC 并在遥控器本地采集；成功后拔 USB 测试。\nfinish 重新接 USB 后导出；status 仅供连接 USB 时检查。\n'
+        printf 'ssh-* 独立采集机载电脑/载荷的时间、进程、控制端口和可用日志，不需要 ADB；不修改设备时间或发送指令。\n'
         printf '可选：ANDROID_SERIAL、ROUKE_CAPTURE_SECONDS（默认 1200）、ROUKE_CAPTURE_OUTPUT_DIR（默认 HOME）、ROUKE_CAPTURE_VERBOSE_VIDEO=1（详细视频日志）。\n'
+        printf 'SSH 可选：ROUKE_SSH_PORT；支持已有 SSH 配置别名，密码由 SSH 自行提示。\n'
         exit 0 ;;
-    *) echo 'Unknown mode. Use start, finish, status or help.' >&2; exit 2 ;;
+    *) echo 'Unknown mode. Use help for capture commands.' >&2; exit 2 ;;
 esac
 for tool in adb awk tr grep mktemp tar tee date mkdir; do
     command -v "$tool" >/dev/null || { echo "Missing Ubuntu command: $tool" >&2; exit 2; }
@@ -312,8 +748,9 @@ done
 pidof org.mavlink.qgroundcontrol >/dev/null
 VERIFY
     printf '\n采集已启动并通过独立 ADB 会话检查。现在拔掉 USB，再等链路恢复后测试。\n'
-    printf '无人机和负载持续供电，QGC 保持前台；此处只重启了 QGC，没有重启设备。\n'
-    printf '固定 A8 状态，依次无视频 → 开 Rouke → 关 Rouke，各保持 30～60 秒并记录时间；每阶段读同一参数、短拨 CH11/12。\n'
+    printf '无人机和机载电脑保持供电，QGC 保持前台；本命令只重启了 QGC。载荷按本轮测试保持断开或接入。\n'
+    printf '校时测试：载荷断开/接入分别采集一组；观察自动校时，再手动同步一次，记录界面结果和机载电脑实际 date。\n'
+    printf '机载电脑 SSH 采集应在本命令之前启动；SSH 日志包与本次 QGC 包一起提交。\n'
     printf '采集上限 %s 秒，从启动计时。USB 插着时无画面不作为视频故障证据。\n' "$DURATION"
     printf '测试完成再接回 USB，执行：bash "%s" finish\n' "$0"
     exit 0
@@ -330,20 +767,23 @@ cat > "$LOCAL/observation.txt" <<'NOTES'
 请保留原始日志，填写此表后重新打包整个目录：
 APK/代码提交：
 遥控器型号/Android版本：
-无人机和负载是否全程持续供电：
+无人机和机载电脑是否全程持续供电：
+本轮载荷状态（整机断电/通信断开/仅相机未就绪/正常连接）：
+启动顺序、冷启动未连接或启动后断开（说明实际操作）：
+机载电脑/载荷 SSH 日志包文件名：
+QGC 本机时间和时区、机载电脑校时前 date（含时区）：
+自动校时：出现的时间、目标设备、界面结果：
+手动校时：点击时间、目标设备、本机提交时间、等待后的完整结果文字：
+如重复点击：每次时间和结果（包括未收到回执/设备拒绝/已确认）：
+SSH 查看机载电脑 date 的时间、实际输出、稍后是否又变回：
 拔 USB 时间 / 重新插 USB 时间（注明使用手机还是遥控器时钟）：
 拔线后链路恢复时间 / 始终未恢复：
-A8全程关闭或固定状态（必须说明）：
-A 无视频 30～60s：开始/结束时间；如何停止拉流；ISO读取时间/结果；CH11/12短拨时间/转动及停止结果：
-B 开 Rouke 30～60s：开始/结束时间；首帧/卡顿时间；ISO读取时间/结果；CH11/12短拨时间/结果：
-C 关 Rouke 30～60s：开始/结束时间；如何停止拉流；ISO读取时间/结果；CH11/12是否恢复及时间：
-重复 A/B/C（如做）：各阶段时间和结果：
-其他参数测试：白平衡/焦距/图片大小读到的值；允许修改时填写参数名、原值、目标值、回显、恢复原值：
-CH14测试：释放及按下时间/回中结果：
-远端是否仍在发送视频（仅隐藏窗口不等于停止传输，不确定请注明）：
+视频状态（A8/Rouke是否拉流，是否中途切换）：
+如同时测试视频：无视频/开Rouke/关Rouke各阶段时间、首帧及异常表现：
+如同时测试相机参数：读取/应用时间、原值、目标值、结果：
+如同时测试遥控：CH11/12/14操作时间、通道值、实际转动/回中表现：
 是否切后台/录屏/改IP或视频设置/重启QGC：
-三类症状是否在同一时间出现：
-商家同期发送A1/118心跳、C1/48尾片的时间/频率及对应日志（若可提供）：
+商家同期日志或抓包（若有，注明对应设备与时间）：
 NOTES
 shopt -s nullglob
 LOGS=()
@@ -359,6 +799,15 @@ printf '%s\n' "$INDEX_NOTE" > "$LOCAL/index-readme.txt"
 cat >> "$LOCAL/index-readme.txt" <<'FIELDS'
 
 schema=5 / reservePolicy=ignored：接收 reserve 只记录、不作为拒绝条件，发送保持 0。
+index-time-sync.txt 优先查看 ROUKE_TIME_SYNC 的 target/trigger/result/code/serial，
+并对照 time_sync 请求中的六个时间字段与分片写入结果。pending 只表示本地提交；
+ROUKE_RX 的 time_sync source=osdk/psdk 表示相应设备回执进入业务处理；
+旧版 result=uncertain 可能遮盖 code=0 或 code=1，务必保留同一行 code。
+code=0 表示设备报告成功，实际 Linux 时钟是否更新需同时看 SSH 包的
+clock-samples.txt/snapshot-finish.txt。每台设备按自身 boot+uptime 排序，
+跨设备结合共同请求/回执和操作记录对应，不能直接相减两台设备的 uptime。
+SSH 包中的 MISSING/权限错误表示该项未采到，不表示没有报文或没有进程。
+
 ROUKE_RX_CONFIG 记录 session、端点及本地端口；同 session/report 的
 ROUKE_RX_SNAPSHOT / TRANSPORT / INNER 为一次周期或超时快照。
 ROUKE_RX_RELAY_FIRST 表示配置端点第一次送来 CRC 通过的 MAVLink 2 / 53022，
@@ -431,10 +880,11 @@ fi
 if (( ${#LOGS[@]} )); then
     grep -nHEi 'qgc\.comms\.udplink|UDP Adding target:' "${LOGS[@]}" >> "$LOCAL/index-network.txt" || true
     grep -nHEi 'videomanager|gcs\.custom\.video|pulledvideoresolution|192\.168\.144\.100|secondaryVideoContent|Secondary |androidh265|androidvideodecoder|Negotiated compressed video|source frame|decoder.*frame|sink.*frame|amcvid|MediaCodec|CCodec|ACodec|qml6|qt6gl|rtspsrc|not-negotiated' "${LOGS[@]}" > "$LOCAL/index-video.txt" || true
-    grep -nHEi 'rouke\.(payload|trace|raw|native)|ROUKE_(TX|RX|WIRE|NATIVE_RX)|Rouke UDP|Rouke command|53022|lr1_|get_sdcard_capacity|gimbal_speed_ctrl|payloadAddress' "${LOGS[@]}" > "$LOCAL/index-payload.txt" || true
+    grep -nHEi 'rouke\.(payload|trace|raw|native)|ROUKE_(TX|RX|WIRE|NATIVE_RX|TIME_SYNC)|Rouke UDP|Rouke command|53022|lr1_|get_sdcard_capacity|gimbal_speed_ctrl|payloadAddress' "${LOGS[@]}" > "$LOCAL/index-payload.txt" || true
+    grep -nHEi 'ROUKE_TIME_SYNC|time_sync|get_version|ROUKE_RX_CONFIG|ROUKE_DIAGNOSTICS' "${LOGS[@]}" > "$LOCAL/index-time-sync.txt" || true
     grep -nHE 'ROUKE_WIRE_(RX|DATA|FRAME|PAYLOAD|TOTAL)|ROUKE_RX_CONFIG|ROUKE_DIAGNOSTICS' "${LOGS[@]}" > "$LOCAL/index-53022-raw.txt" || true
     grep -nHEi 'unirc|rouke\.channels|ROUKE_RC|CH11|CH12|CH14|gimbal_speed_ctrl|gimbal_center|UART2|SDK_ROUTE' "${LOGS[@]}" > "$LOCAL/index-rc.txt" || true
-    for marker in 'Negotiated compressed video source caps' 'gcs.custom.gimbal.rouke.payload' 'gcs.custom.android.unircchannel' 'ROUKE_TX' 'ROUKE_WIRE_TOTAL' 'ROUKE_WIRE_RX' 'ROUKE_RX_RELAY_FIRST' 'ROUKE_RX_TRANSPORT' 'ROUKE_RX_INNER' 'ROUKE_RX cmd ' 'ROUKE_RX_RESULT' 'ROUKE_RC'; do
+    for marker in 'Negotiated compressed video source caps' 'gcs.custom.gimbal.rouke.payload' 'gcs.custom.android.unircchannel' 'ROUKE_TX' 'ROUKE_TIME_SYNC' 'ROUKE_WIRE_TOTAL' 'ROUKE_WIRE_RX' 'ROUKE_RX_RELAY_FIRST' 'ROUKE_RX_TRANSPORT' 'ROUKE_RX_INNER' 'ROUKE_RX cmd ' 'ROUKE_RX_RESULT' 'ROUKE_RC'; do
         if grep -Eql "$marker" "${LOGS[@]}"; then coverage "FOUND $marker"
         else coverage "MISSING $marker（可能未操作、日志未启用、旧 APK、链路未到该阶段或日志被覆盖）"; fi
     done

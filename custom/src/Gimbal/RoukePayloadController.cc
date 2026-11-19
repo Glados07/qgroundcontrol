@@ -302,6 +302,7 @@ void RoukePayloadController::_reset(bool preserveTimeSyncResults)
     _startupTimeSyncQueued = false;
     _startupTimeSyncProbeTimer.stop();
     _timeSyncPeerSeen = {};
+    _onboardTransportReady = false;
     for (auto &state : _timeSync) {
         state.timer->stop();
         ++state.serial;
@@ -657,11 +658,16 @@ void RoukePayloadController::enableStartupTimeSync()
     _scheduleStartupTimeSync();
 }
 
+bool RoukePayloadController::_startupTimeSyncReady(std::size_t index) const
+{
+    return _timeSyncPeerSeen[index] || (index == 0 && _onboardTransportReady);
+}
+
 void RoukePayloadController::_updateStartupTimeSyncProbe()
 {
     bool needed = false;
     for (std::size_t index = 0; index < _timeSync.size(); ++index) {
-        needed = needed || (!_timeSyncPeerSeen[index] && !_startupTimeSyncHandled[index]);
+        needed = needed || (!_startupTimeSyncReady(index) && !_startupTimeSyncHandled[index]);
     }
     if (!_startupTimeSyncEnabled || !available() || !needed) {
         _startupTimeSyncProbeTimer.stop();
@@ -677,7 +683,7 @@ void RoukePayloadController::_probeStartupTimeSyncPeers()
     _updateStartupTimeSyncProbe();
     if (!_startupTimeSyncProbeTimer.isActive()) return;
     for (std::size_t index = 0; index < _timeSync.size(); ++index) {
-        if (_timeSyncPeerSeen[index] || _startupTimeSyncHandled[index]) continue;
+        if (_startupTimeSyncReady(index) || _startupTimeSyncHandled[index]) continue;
         const QString target = index == 0 ? QStringLiteral("osdk") : QStringLiteral("psdk");
         // M400 3.6.10: a read-only discovery request, independent of camera
         // and time-sync pending state. Failure does not consume startup work.
@@ -692,7 +698,7 @@ void RoukePayloadController::_scheduleStartupTimeSync()
     if (!_startupTimeSyncEnabled || _startupTimeSyncQueued || !available()) return;
     bool needed = false;
     for (std::size_t index = 0; index < _timeSync.size(); ++index) {
-        needed = needed || (_timeSyncPeerSeen[index] && !_startupTimeSyncHandled[index]);
+        needed = needed || (_startupTimeSyncReady(index) && !_startupTimeSyncHandled[index]);
     }
     if (!needed) return;
     _startupTimeSyncQueued = true;
@@ -704,10 +710,11 @@ void RoukePayloadController::_scheduleStartupTimeSync()
         _startupTimeSyncQueued = false;
         if (!available()) return;
         for (std::size_t index = 0; index < _timeSync.size(); ++index) {
-            if (!_timeSyncPeerSeen[index] || _startupTimeSyncHandled[index]) continue;
+            if (!_startupTimeSyncReady(index) || _startupTimeSyncHandled[index]) continue;
             _startupTimeSyncHandled[index] = true;
             const QString target = index == 0 ? QStringLiteral("osdk") : QStringLiteral("psdk");
-            qCInfo(RoukePayloadLog) << "ROUKE_TIME_SYNC target" << target << "trigger startup-connected";
+            qCInfo(RoukePayloadLog) << "ROUKE_TIME_SYNC target" << target << "trigger"
+                << (index == 0 && !_timeSyncPeerSeen[index] ? "startup-transport-ready" : "startup-connected");
             (void) synchronizeTime(target);
             if (configurationSerial != _configurationSerial) return;
         }
@@ -744,6 +751,9 @@ bool RoukePayloadController::synchronizeTime(const QString &target, const QDateT
         emit stateChanged();
         return false;
     }
+    // A complete new submission starts its own confirmation attempt. An
+    // earlier timeout or interrupted send must not mask this attempt's ACK.
+    state.uncertain = false;
     ++state.serial;
     state.status = QStringLiteral("pending");
     state.message = tr("Waiting for the device to confirm time synchronization.");
@@ -1215,6 +1225,15 @@ void RoukePayloadController::_readDatagrams()
                 ++_receiveDiagnostics.badMavlink;
             } else if (framing == MAVLINK_FRAMING_OK) {
                 completeMavlink = true;
+                if (!_onboardTransportReady && message.msgid != MAVLINK_MSG_ID_VK_PAYLOAD_DATA_RELAY) {
+                    // Only CRC-valid traffic returned to this socket by the
+                    // configured box establishes its UDP route. SDK traffic
+                    // still passes the full relay/address/inner-frame checks.
+                    _onboardTransportReady = true;
+                    qCInfo(RoukePayloadLog) << "ROUKE_TIME_SYNC onboard-transport-ready"
+                        << "peer" << _host.toString() << _port << "mavlinkId" << message.msgid;
+                    _scheduleStartupTimeSync();
+                }
                 _handleMessage(message, requestSerial, centerSerial, sdCardSerial, timeSyncSerials);
                 if (_configurationSerial != configurationSerial) break;
             }

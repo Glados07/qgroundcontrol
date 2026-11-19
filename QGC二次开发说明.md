@@ -735,9 +735,9 @@ F0 E0 | JSON 字节数 LE16 | UTF-8 紧凑 JSON | 00 | F1 E1
 
 接收路径为 `_readDatagrams()` → `_handleMessage()` → `StreamDecoder` → `_handleFrame()`：
 
-1. 限定配置的发送方 IP 和 UDP 端口，对字节流进行 MAVLink CRC/格式解析，只处理 MAVLink 2 的 53022。
+1. 限定配置的发送方 IP 和 UDP 端口，对字节流进行 MAVLink CRC/格式解析。普通 MAVLink 回流用于确认机载电脑的 UDP 控制端点可达；设备命令由 MAVLink 2 的 53022 承载。
 2. `reserve` 是厂商确认未使用的保留字段，接收时只记录、不作为拒绝条件，发送仍置 0；继续校验 `data_len=1…128`。按 `payload_addr + sysid + compid` 区分重组流，最多 8 条；未完成帧 3.5 s 无后续字节则清理。
-3. `StreamDecoder` 支持半帧、连帧及损坏后的帧头重新同步。完整 JSON 的 `source=psdk`、`target=msdk`、负载地址和信封合法后，才刷新负载响应状态；`source=osdk` 只接纳发给 `msdk` 的 `time_sync` 回执及 `type=req/code=0` 的 `heartbeat`，不刷新 `sdkResponding`。
+3. `StreamDecoder` 支持半帧、连帧及损坏后的帧头重新同步。完整 JSON 的 `source=psdk`、`target=msdk`、负载地址和信封合法后，才刷新负载响应状态；`source=osdk` 接纳发给 `msdk` 的 `get_version`、`time_sync` 回执及 `type=req/code=0` 的 `heartbeat`，不刷新 `sdkResponding`。
 4. ACK 匹配所在请求通道、命令名及本地请求版本。内层帧开始时快照本地版本，完整帧沿用该快照关联等待中的请求。
 
 合法负载 `heartbeat` 刷新负载在线状态，AI 盒子心跳用于盒子的启动校时连接判断。参数确认使用匹配的完整命令回执；C1 尾片与同源首片重组成完整内层帧后进入相同处理流程。
@@ -767,18 +767,20 @@ F0 E0 | JSON 字节数 LE16 | UTF-8 紧凑 JSON | 00 | F1 E1
 
 **设备校时**：入口位于 Rouke 设置的独立“设备校时”页面，与相机参数、测距拍照同级。设置页统一使用“机载电脑”（`osdk`）和“载荷设备”（`psdk`）作为设备名称，控制页的设备分组标题也使用“载荷设备”。校时页显示本机当前时间与时区，并为两个设备分别显示提交时间、确认状态和“同步时间”按钮。有效 UDP 控制端点即可手动提交；每个按钮只检查本目标是否正在等待，不依赖另一设备在线状态或相机参数命令的等待状态。
 
-启动自动校时由 `RoukeControlManager` 调用 `enableStartupTimeSync()` 开启。Controller 为两个目标分别记录通信确认和启动任务执行状态，谁先确认通信，谁先提交一次校时：
+启动自动校时由 `RoukeControlManager` 调用 `enableStartupTimeSync()` 开启。Controller 分开记录机载电脑端点可达状态、两个设备的 SDK 通信状态及各自启动任务执行状态。每个目标独立判断提交条件，满足后自动提交一次：
 
-| 目标 | 首次连接确认依据 |
+| 目标 | 自动提交条件 |
 |---|---|
-| 机载电脑 | `source=osdk` 的合法心跳、`get_version` 回执或校时回执；也支持载荷心跳明确报告布尔值 `data.isOsdkOnline=true` |
+| 机载电脑 | Rouke 独立控制 socket 收到配置 IP、端口返回的完整、CRC 正确的普通 MAVLink 报文；或者收到 `source=osdk` 的合法心跳、`get_version` 回执、校时回执；也支持载荷心跳明确报告布尔值 `data.isOsdkOnline=true` |
 | 载荷设备 | `source=psdk` 的完整合法内层报文，包括心跳、`get_version` 及其他命令回执 |
 
-端点配置有效后，对尚未确认通信、且尚未执行启动校时的目标，每 5 s 独立发送一次 M400 3.6.10 `get_version` 查询，首轮也在 5 s 后执行。查询使用 `source=msdk`、相应 `target`、`type=req`、`data={}`，通过同一 53022 UDP 端点发送；不占用相机、云台或校时的等待通道。机载电脑直接通过自身回执建立通信确认，载荷未连接时仍可独立完成校时。某目标确认通信或已手动提交校时后，停止该目标的版本查询；端点关闭时停止查询，重新启用后仅继续未执行的启动任务。
+机载电脑端点可达状态由 `_readDatagrams()` 记录为 `_onboardTransportReady`，只使用本控制 socket 收到的非 53022 合法 MAVLink 回流，不使用活动 Vehicle 链路或视频状态。`_startupTimeSyncReady()` 将其作为机载电脑独立的提交条件；载荷设备仍由自身完整 SDK 报文建立提交条件。配置重置时清除端点可达状态和设备通信状态，再根据新端点的回流判断。
 
-上述报文通过已配置 UDP 来源、MAVLink CRC、负载地址、内层帧和路由检查后，`_scheduleStartupTimeSync()` 在当前接收批次结束时提交校时。每个目标在本次程序运行中自动尝试一次；此前已在有效端点手动提交过的目标记为已执行启动任务。发送失败、拒绝或超时后，由用户在设备校时页手动补发。
+端点配置有效后，对尚未具备提交条件、且尚未执行启动校时的目标，每 5 s 独立发送一次 M400 3.6.10 `get_version` 查询，首轮也在 5 s 后执行。查询使用 `source=msdk`、相应 `target`、`type=req`、`data={}`，通过同一 53022 UDP 端点发送；不占用相机、云台或校时的等待通道。某目标具备提交条件或已手动提交校时后，停止该目标的版本查询；端点关闭时停止查询，重新启用后仅继续未执行的启动任务。
 
-版本查询回执只确认设备通信，校时结果由该目标的 `time_sync` 回执确认。普通飞控 MAVLink 心跳不触发设备校时；一台设备等待或超时，不影响另一台设备的发现、自动校时及手动操作。
+SDK 报文经过来源端点、MAVLink CRC、负载地址、内层帧和路由检查；普通 MAVLink 回流经过来源端点、完整报文和 CRC 检查。满足提交条件后，`_scheduleStartupTimeSync()` 在当前接收批次结束时提交校时，同批旧回执不会确认刚发出的请求。每个目标在本次程序运行中自动尝试一次；此前已在有效端点手动提交过的目标记为已执行启动任务。发送失败、拒绝或超时后，由用户在设备校时页手动补发。
+
+端点可达和版本查询只用于决定何时提交，校时成功仍由对应设备的 `time_sync` 回执确认。机载电脑 UDP 转发已工作、但校时服务尚未就绪时，也可能出现校时超时；服务就绪后可手动重试。一台设备等待或超时，不影响另一台设备的发现、自动校时及手动操作。日志 `ROUKE_TIME_SYNC` 区分 `startup-transport-ready` 与 `startup-connected` 两种触发来源，并分别记录发送、回执和超时结果。
 
 手动调用路径为 `RoukeCameraSettings` → `RoukeControlManager::synchronizeTime(target)` → `RoukePayloadController::synchronizeTime(target, localTime)` → `_writeCommand()`。Controller 在调用时取得本机当地时间，将年、月、日及 24 小时制时、分、秒分别填入整数 `year/month/day/hour/minute/second`；通过现有 53022 独立 UDP、连续分片和当前 `payload_addr` 发送。校时沿用 M400 3.6.1，目标由内层路由字段选择：
 
@@ -787,7 +789,9 @@ F0 E0 | JSON 字节数 LE16 | UTF-8 紧凑 JSON | 00 | F1 E1
 | 机载电脑 | `source=msdk`、`target=osdk`、`type=req`、`cmd=time_sync` | `source=osdk`、`target=msdk`、`type=ack`、`cmd=time_sync` |
 | 载荷设备 | `source=msdk`、`target=psdk`、`type=req`、`cmd=time_sync` | `source=psdk`、`target=msdk`、`type=ack`、`cmd=time_sync` |
 
-`timeSyncStates` 按 `osdk/psdk` 分开保存状态、本机提交时间和结果文字，并通过 `stateChanged` 更新 QML。每个目标独立等待 3.5 s；回执通过来源端点、负载地址、路由、命令和请求版本匹配后，`code=0` 进入 `success`，`code=1` 进入 `failed`，无回执进入 `timeout`。某目标存在超时、部分发送或连接中断的未确认请求时，后续回执标记为 `uncertain`，界面提示核对设备时间。同一远端 IP、端口和负载地址的端点重建保留最近结果，正在等待的校时改为中断失败；切换远端设备清除显示状态，启动任务执行标记继续保留。
+`timeSyncStates` 按 `osdk/psdk` 分开保存状态、本机提交时间和结果文字，并通过 `stateChanged` 更新 QML。每次校时请求完整发送成功后，清除本目标上一轮的未确认标志、递增本地请求版本，并独立等待 3.5 s。回执通过来源端点、负载地址、路由、命令和请求版本匹配后，`code=0` 进入 `success`，显示“设备已确认校时”；`code=1` 进入 `failed`，显示设备拒绝；无回执进入 `timeout`。超时、发送失败或连接中断后，用户可重新点击“同步时间”，新一轮根据自己的回执更新结果。未重新提交时，迟到回执不覆盖已有结果。
+
+同一远端 IP、端口和负载地址的端点重建保留最近结果，正在等待的校时改为中断失败；切换远端设备清除显示状态，启动任务执行标记继续保留。协议回执不携带请求编号或校准后的时间，QGC 按目标、命令和当前等待窗口关联回执，本地版本用于排除已经开始接收的旧分片及同批旧报文。重试后才抵达的完整旧回执无法与新回执严格区分；“设备已确认校时”表示收到设备的成功确认，未额外回读设备时钟。
 
 校时使用 PC 或 Android 的当地日期时间，部署时先设置正确的本机时间和时区。Controller 在实际提交时取得年、月、日、时、分、秒，按 M400 字段直接发送给目标设备。
 
@@ -1758,31 +1762,41 @@ python custom/test/FlightDisplay/RoukeCameraControlTest.py --output debug/rouke-
 
 ### 4.3 实机日志采集与定位
 
-`custom/tools/` 的采集脚本在 Ubuntu 通过 ADB 运行，不参与应用构建。遥控器连接电脑 USB 会影响现场通信，采用 **插线启动 → 拔线测试 → 接线导出**；无人机、AI 盒子和负载全程保持上电。
+`custom/tools/rouke-diagnostics-capture.sh` 在 Ubuntu 通过 ADB 采遥控器日志，通过 SSH 采机载电脑或载荷日志，不参与应用构建。遥控器 USB 会影响现场通信，采用 **先启动 SSH 采集 → 插线启动 QGC 采集 → 拔线测试 → SSH 导出 → 接线导出 QGC**。SSH 必须走拔掉 USB 后仍可用的独立网络路径。
 
 #### 采集流程
 
-完整操作与日志文件说明见 [Rouke 日志抓取说明](custom/tools/rouke-diagnostics-capture-使用说明.md)。在仓库根目录执行：
+完整操作见 [Rouke 校时诊断采集说明](custom/tools/rouke-diagnostics-capture-使用说明.md)。无载荷和有载荷分别新建一组，记录载荷是否上电、是否接入；启动 SSH 采集前先关闭 QGC 或断开其控制连接，避免首次自动校时先发生。在仓库根目录执行，将账号和地址换成实际值：
 
 ```sh
+osdk_host='user@机载电脑IP'
+bash custom/tools/rouke-diagnostics-capture.sh ssh-start osdk "$osdk_host"
+# 先在 USB 拔出、SSH 可达时启动远端采集，再接上遥控器 USB。
 adb devices
 bash custom/tools/rouke-diagnostics-capture.sh start
-# 等待脚本确认准备完成后拔 USB，待通信恢复，再测试视频、参数与遥控通道。
-# 测试结束接回同一设备。
+# 确认准备完成后拔 USB，待通信恢复，记录自动校时，再对机载电脑手动校时一次。
+bash custom/tools/rouke-diagnostics-capture.sh ssh-finish osdk "$osdk_host"
+# 核对输出的远端结束时间，再接回同一遥控器 USB。
 bash custom/tools/rouke-diagnostics-capture.sh finish
 ```
 
-`start` 在准备阶段重启 QGC 并开启本轮诊断，检查 APK 同一能力标记中的 `schema=5` 和 `reservePolicy=ignored`，以及独立采集会话后提示拔线。脚本与配套 QGC 日志代码一起部署；缺少原始入口诊断或接收策略标记时不进入正式测试。默认采集 20 分钟、主日志约 512 MiB 轮转，视频默认保留 RTSP 协商及关键生命周期日志。`finish` 收尾并导出到 Ubuntu 用户主目录，生成 `rouke-diagnostics-*.tar.gz` 与原始目录；填写 `observation.txt` 记录操作和异常时间，重新打包后提交，具体命令见采集说明。
+`start` 仍在准备阶段重启 QGC，检查 APK 同一能力标记中的 `schema=5` 和 `reservePolicy=ignored`，以及独立采集会话后提示拔线；缺少诊断能力时不进入正式测试。首次超时可手动重试一次，记录目标、次数、QGC 结果及远端实际时间。有载荷组可额外启动 `ssh-start psdk user@host`，并分别执行对应 `ssh-finish`；两组全部包和操作记录一起提交。
+
+SSH 采集在远端后台运行，断开 SSH 后继续，设备掉电或重启会中断。`osdk/psdk` 仅为采集标签；脚本不发送校时、不改设备时间或网络、不重启远端服务、不自动提权。进程/执行文件哈希、socket、路由和 journal 按权限采集；执行文件哈希取自 `/proc/PID/exe`，反映当前运行映像。记录控制进程的 stdout/stderr 去向；若输出到可读普通文件，保存末尾最多 256 KiB，不读取运行中的管道。只有安装 tcpdump 且具备权限时才抓取限定控制端口，缺项写入 `capture-status.txt`。
+
+默认各自采集 20 分钟，QGC 主日志约 512 MiB 轮转。`finish` 导出 `rouke-diagnostics-*.tar.gz`；`ssh-finish` 导出独立的 `rouke-ssh-<role>-*.tar.gz` 并输出结束时间快照，默认均在 Ubuntu 用户主目录，不自动合包。填写 QGC 目录内 `observation.txt` 后重新打包，保留原始日志。
 
 排查视频与控制的相互影响时，固定 A8 的状态，依次执行“停止视频发送/订阅 → 开启 Rouke 视频 → 再停止视频”，每阶段保持 30～60 秒，读取同一相机参数并记录时刻。通过服务端停推或关闭订阅控制收流，对照期间保持 QGC 前台及原有连接状态。
 
 | 可选项 | 用途 |
 |---|---|
 | `ANDROID_SERIAL` | 多台 Android 设备时指定目标 |
-| `ROUKE_CAPTURE_SECONDS` | 采集时长，180～3600 秒 |
-| `ROUKE_CAPTURE_OUTPUT_DIR` | 导出目录 |
+| `ROUKE_CAPTURE_SECONDS` | ADB/SSH 各自采集时长，默认 1200 秒，允许 180～3600 秒 |
+| `ROUKE_CAPTURE_OUTPUT_DIR` | 本地导出目录，默认 `$HOME` |
+| `ROUKE_SSH_PORT` | 可选 SSH 端口；同一目标的启动、查询和导出使用相同设置 |
 | `ROUKE_CAPTURE_VERBOSE_VIDEO=1` | 需要逐帧视频细节时启用；常规通信对照保持默认低日志量 |
 | `status` 子命令 | USB 已连接时查询采集状态 |
+| `ssh-status osdk\|psdk user@host` | 通过 SSH 查询远端采集，支持已有 SSH 配置别名 |
 
 常规 A8 专项仍可使用 `custom/tools/a8-video-capture.sh` 的 `start` / `finish`；默认约 15 分钟，输出 `a8-stability-*.tar.gz`，目录通过 `A8_CAPTURE_OUTPUT_DIR` 设置。结束一轮取证后正常退出并重新打开 QGC，恢复日常日志量。
 
@@ -1790,6 +1804,9 @@ bash custom/tools/rouke-diagnostics-capture.sh finish
 
 | 索引 / 原始数据 | 阅读顺序 | 能确认的节点 |
 |---|---|---|
+| QGC `index-time-sync.txt` | 按 target、trigger、result、code、serial 检查自动触发、发送、回应及超时 | 地面站校时请求和确认过程，不能代替读取设备时间 |
+| SSH `clock-samples.txt`、`snapshot-start.txt`、`snapshot-finish.txt`、进程/网络快照 | 用本设备 boot/uptime 对齐约每秒的 epoch/wall，核对进程、可读执行文件哈希、socket 与路由 | 实际系统时间变化及本轮设备运行环境 |
+| SSH `control.pcap*`、`journal.txt`、`capture-status.txt` | 对照控制端口网络包、系统日志与工具/权限缺项 | 对应远端节点的收发和执行证据；缺文件不能视作无通信 |
 | `index-video.txt` | 按 URI、receiver / generation 关联 RTSP 协商 → 压缩源首帧 → decoder 输出 → sink 首帧 | 收流、解码、显示分别进行到哪一步 |
 | `index-payload.txt` | 请求及分片 → 本机 UDP 写出 → 周期接收计数 → 外层 53022 → 内层回应 → 参数确认或超时 | 区分无接收、普通遥测、53022 字段/内层拒绝及有效回执 |
 | `index-53022-raw.txt` | 按进程、`lane/session/sample` 对齐原始字段与 HEX，按同入口 `ROUKE_WIRE_TOTAL` 比较视频开关前后累计量 | 应用入口接收的合法 53022、商家 A1 心跳/C1 尾片样例匹配结果 |
@@ -1797,7 +1814,7 @@ bash custom/tools/rouke-diagnostics-capture.sh finish
 | `index-network.txt`、网络统计与 socket 快照 | 对齐阶段时间，比较网卡字节/丢弃、UDP 错误、socket 队列/丢弃和 CPU 计数增量，核对原生 UDP 的绑定端口及自动学习目标 | 本机接收与处理负载、UDP 连接及端点；按本轮端口/inode 关联 socket，结合系统总量分析 |
 | `device/`、`coverage.txt`、`observation.txt` | 对齐系统时间、USB 插拔、日志覆盖范围与人工现象 | 区分测试区间、环境变化和程序行为 |
 
-索引用于定位，保留原始日志供上下文核对。分析有效测试区间时排除 USB 插拔导致的通信中断，按实际链路恢复时间划分。日志轮转文件应按时间排列，启动和结束补充日志可能与主日志重叠。
+索引用于定位，保留原始日志供上下文核对。排除 USB 插拔导致的通信中断，按实际链路恢复时间划分无载荷/有载荷测试区间。校时可能让日志或 pcap 的墙钟跳变：先按每台设备自身的 boot 标识和 uptime/elapsed 确定顺序，再核对 epoch/wall；不同设备的 uptime 不能直接互减，跨设备按共同命令、目标及报文内容关联。启动和结束补充日志可能与主日志重叠。
 
 `RoukePayloadController` 在 trace 和模块配置启用时每秒输出快照，各行以 `session/report` 关联，配置变更后重新累计。`gapMs` 记录两次快照的实际间隔，用于观察调度停顿。接收统计按以下顺序阅读：
 
@@ -1817,7 +1834,7 @@ bash custom/tools/rouke-diagnostics-capture.sh finish
 
 比较相同 session 的前后快照：`relay` 增长而 `matched` 不增长时查看内层、来源/目标与负载地址拒绝计数；`other` 持续增长时可观察普通遥测回流；接收和快照同时停顿时结合 `gapMs`、进程 CPU 和线程信息检查调度。网络快照用于分析网卡及系统丢弃，抓包用于核对完整网络帧。
 
-跨设备联调按“QGC 提交 UDP → AI 盒子接收和转发 → 负载执行及回复 → QGC 内层处理”对齐各节点日志。关联信息使用本轮请求时间、端点、命令和分片内容。
+跨设备联调按目标分别核对 QGC 提交、机载端接收/分发、目标执行及回执；实际经过哪些进程，以本轮抓包和进程记录为准。校时联调最终核对目标设备的真实系统时间，不能只用 QGC 成功状态替代。
 
 ---
 

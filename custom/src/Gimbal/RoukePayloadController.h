@@ -112,6 +112,7 @@ private:
     void _handleTimeSyncAck(const QJsonObject &object, const TimeSyncSerials &serials);
     void _reset(bool preserveTimeSyncResults);
     void _scheduleStartupTimeSync();
+    bool _startupTimeSyncReady(std::size_t index) const;
     void _updateStartupTimeSyncProbe();
     void _probeStartupTimeSyncPeers();
     void _timeout();
@@ -244,6 +245,9 @@ private:
     bool _startupTimeSyncQueued = false;
     QTimer _startupTimeSyncProbeTimer;
     std::array<bool, 2> _timeSyncPeerSeen{};
+    // The configured box's UDP route can be ready before an SDK heartbeat.
+    // This permits an OSDK submission, not a successful time-sync result.
+    bool _onboardTransportReady = false;
     // Deliberately survives endpoint reset/reconnection. A manual submission
     // also satisfies that device's one-time startup task.
     std::array<bool, 2> _startupTimeSyncHandled{};
