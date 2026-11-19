@@ -31,6 +31,7 @@ static_assert(sizeof(mavlink_vk_payload_data_relay_t::data) == 128,
 constexpr int kCommandTimeoutMs = 3500;
 constexpr int kResponseTimeoutMs = 15000;
 constexpr int kSdCardFreshnessMs = 25000;
+constexpr int kStartupTimeSyncProbeIntervalMs = 5000;
 // Local recovery limits, not additional fields in the manufacturer's protocol.
 constexpr int kPartialFrameTimeoutMs = 3500;
 constexpr int kMaxResponseStreams = 8;
@@ -116,7 +117,10 @@ bool isParameterRead(const CameraParameter &parameter, const QString &command,
 
 QString traceCommand(const QString &command)
 {
-    if (parameterForCommand(command) || command == QStringLiteral("time_sync") || command == QStringLiteral("program_exit") || command == QStringLiteral("gimbal_speed_ctrl")
+    if (parameterForCommand(command) || command == QStringLiteral("time_sync")
+        || command == QStringLiteral("get_version")
+        || command == QStringLiteral("program_exit") || command == QStringLiteral("program_restart")
+        || command == QStringLiteral("gimbal_speed_ctrl")
         || command == QStringLiteral("gimbal_center") || command == QStringLiteral("get_sdcard_capacity")
         || command == QStringLiteral("lr1_record") || command == QStringLiteral("lr1_switch_view")
         || command == QStringLiteral("lr1_take_photo") || command == QStringLiteral("lr1_focus")) return command;
@@ -155,6 +159,9 @@ QStringList traceFields(const QString &command, const QJsonObject &data)
 RoukePayloadController::RoukePayloadController(QObject *parent)
     : QObject(parent)
 {
+    _startupTimeSyncProbeTimer.setInterval(kStartupTimeSyncProbeIntervalMs);
+    _startupTimeSyncProbeTimer.setTimerType(Qt::PreciseTimer);
+    connect(&_startupTimeSyncProbeTimer, &QTimer::timeout, this, &RoukePayloadController::_probeStartupTimeSyncPeers);
     for (std::size_t index = 0; index < _timeSync.size(); ++index) {
         auto &state = _timeSync[index];
         state.timer = new QTimer(this);
@@ -271,6 +278,7 @@ void RoukePayloadController::setConfiguration(bool enabled, const QString &host,
                .arg(_payloadAddress).arg(_enabled).arg(available());
     if (_enabled) _receiveDiagnosticTimer.start();
     if (RoukePayloadTraceLog().isDebugEnabled()) _logReceiveDiagnostics("configured");
+    _updateStartupTimeSyncProbe();
     emit stateChanged();
 }
 
@@ -284,12 +292,15 @@ bool RoukePayloadController::available() const
 void RoukePayloadController::_reset(bool preserveTimeSyncResults)
 {
     ++_configurationSerial;
-    if (!preserveTimeSyncResults) {
-        _programExitStatus = QStringLiteral("idle");
-    } else if (_programExitStatus == QStringLiteral("pending")) {
-        _programExitStatus = QStringLiteral("failed");
+    for (QString *status : {&_programExitStatus, &_programRestartStatus}) {
+        if (!preserveTimeSyncResults) {
+            *status = QStringLiteral("idle");
+        } else if (*status == QStringLiteral("pending")) {
+            *status = QStringLiteral("failed");
+        }
     }
     _startupTimeSyncQueued = false;
+    _startupTimeSyncProbeTimer.stop();
     _timeSyncPeerSeen = {};
     for (auto &state : _timeSync) {
         state.timer->stop();
@@ -460,7 +471,7 @@ bool RoukePayloadController::sendCommand(const QString &command, const QJsonObje
         _setError(tr("Wait for the pending Rouke command acknowledgement."));
         return false;
     }
-    const bool exitCommand = command == QStringLiteral("program_exit");
+    QString *programStatus = _programCommandStatus(command);
     const bool recordingCommand = command == QStringLiteral("lr1_record");
     const bool startRecording = data.value(QStringLiteral("action")).toInt(-1) == 0;
     if (recordingCommand) {
@@ -476,7 +487,7 @@ bool RoukePayloadController::sendCommand(const QString &command, const QJsonObje
     }
     QString error;
     if (!_writeCommand(command, data, &error)) {
-        if (exitCommand) _programExitStatus = QStringLiteral("failed");
+        if (programStatus) *programStatus = QStringLiteral("failed");
         if (recordingCommand && _uncertainCommands.contains(command)) {
             auto &intent = _recordingIntents[_recordingEndpointKey()];
             intent.stopRequired = true;
@@ -497,8 +508,8 @@ bool RoukePayloadController::sendCommand(const QString &command, const QJsonObje
     ++_requestSerial;
     _pendingCommand = command;
     _pendingData = data;
-    if (exitCommand) {
-        _programExitStatus = QStringLiteral("pending");
+    if (programStatus) {
+        *programStatus = QStringLiteral("pending");
         // The maintenance action retires unsent camera work. Neither its ACK
         // nor a later first video frame should restart initialization reads.
         _parameterReadTimer.stop();
@@ -509,6 +520,7 @@ bool RoukePayloadController::sendCommand(const QString &command, const QJsonObje
             if (it.value().toString() == QStringLiteral("verifying")) it.value() = QStringLiteral("unverified");
         }
         _startupTimeSyncHandled[1] = true;
+        _updateStartupTimeSyncProbe();
     }
     if (const auto *parameter = parameterForCommand(command)) {
         const QString key = QString::fromLatin1(parameter->key);
@@ -531,6 +543,18 @@ bool RoukePayloadController::sendCommand(const QString &command, const QJsonObje
 bool RoukePayloadController::exitPayloadProgram()
 {
     return sendCommand(QStringLiteral("program_exit"), {});
+}
+
+bool RoukePayloadController::restartPayloadProgram()
+{
+    return sendCommand(QStringLiteral("program_restart"), {});
+}
+
+QString *RoukePayloadController::_programCommandStatus(const QString &command)
+{
+    if (command == QStringLiteral("program_exit")) return &_programExitStatus;
+    if (command == QStringLiteral("program_restart")) return &_programRestartStatus;
+    return nullptr;
 }
 
 bool RoukePayloadController::_writeCommand(const QString &command, const QJsonObject &data,
@@ -598,7 +622,7 @@ bool RoukePayloadController::_writeCommand(const QString &command, const QJsonOb
             if (index > 0) {
                 if (command == QStringLiteral("time_sync")) {
                     _timeSync[target == QStringLiteral("osdk") ? 0 : 1].uncertain = true;
-                } else {
+                } else if (command != QStringLiteral("get_version")) {
                     _rememberUncertainRequest(command, data);
                 }
                 if (command == QStringLiteral("lr1_record")) _recordingKnown = false;
@@ -633,8 +657,38 @@ void RoukePayloadController::enableStartupTimeSync()
     _scheduleStartupTimeSync();
 }
 
+void RoukePayloadController::_updateStartupTimeSyncProbe()
+{
+    bool needed = false;
+    for (std::size_t index = 0; index < _timeSync.size(); ++index) {
+        needed = needed || (!_timeSyncPeerSeen[index] && !_startupTimeSyncHandled[index]);
+    }
+    if (!_startupTimeSyncEnabled || !available() || !needed) {
+        _startupTimeSyncProbeTimer.stop();
+    } else if (!_startupTimeSyncProbeTimer.isActive()) {
+        // Allow unsolicited device heartbeats to arrive first, then discover
+        // each still-unseen device without depending on the other peer.
+        _startupTimeSyncProbeTimer.start();
+    }
+}
+
+void RoukePayloadController::_probeStartupTimeSyncPeers()
+{
+    _updateStartupTimeSyncProbe();
+    if (!_startupTimeSyncProbeTimer.isActive()) return;
+    for (std::size_t index = 0; index < _timeSync.size(); ++index) {
+        if (_timeSyncPeerSeen[index] || _startupTimeSyncHandled[index]) continue;
+        const QString target = index == 0 ? QStringLiteral("osdk") : QStringLiteral("psdk");
+        // M400 3.6.10: a read-only discovery request, independent of camera
+        // and time-sync pending state. Failure does not consume startup work.
+        QString error;
+        (void) _writeCommand(QStringLiteral("get_version"), {}, &error, target);
+    }
+}
+
 void RoukePayloadController::_scheduleStartupTimeSync()
 {
+    _updateStartupTimeSyncProbe();
     if (!_startupTimeSyncEnabled || _startupTimeSyncQueued || !available()) return;
     bool needed = false;
     for (std::size_t index = 0; index < _timeSync.size(); ++index) {
@@ -679,7 +733,10 @@ bool RoukePayloadController::synchronizeTime(const QString &target, const QDateT
     QString error;
     // Invalid dates and unavailable endpoints do not consume the startup task.
     // A real send attempt does, even if it fails or later times out.
-    if (available()) _startupTimeSyncHandled[target == QStringLiteral("osdk") ? 0 : 1] = true;
+    if (available()) {
+        _startupTimeSyncHandled[target == QStringLiteral("osdk") ? 0 : 1] = true;
+        _updateStartupTimeSyncProbe();
+    }
     state.time = localTime.toString(QStringLiteral("yyyy-MM-dd HH:mm:ss t"));
     if (!_writeCommand(QStringLiteral("time_sync"), data, &error, target)) {
         state.status = QStringLiteral("failed");
@@ -1278,11 +1335,14 @@ void RoukePayloadController::_handleFrame(const QJsonObject &object, uint16_t pa
     const bool timeSync = object.value(QStringLiteral("cmd")).toString() == QStringLiteral("time_sync");
     const bool boxTimeAck = source == QStringLiteral("osdk") && timeSync
         && object.value(QStringLiteral("type")).toString() == QStringLiteral("ack");
+    const bool versionAck = object.value(QStringLiteral("cmd")).toString() == QStringLiteral("get_version")
+        && object.value(QStringLiteral("type")).toString() == QStringLiteral("ack");
+    const bool boxVersionAck = source == QStringLiteral("osdk") && versionAck;
     const bool heartbeat = object.value(QStringLiteral("cmd")).toString() == QStringLiteral("heartbeat")
         && object.value(QStringLiteral("type")).toString() == QStringLiteral("req")
         && object.value(QStringLiteral("code")).toInt(-1) == 0;
     const bool boxHeartbeat = source == QStringLiteral("osdk") && heartbeat;
-    if ((source != QStringLiteral("psdk") && !boxTimeAck && !boxHeartbeat)
+    if ((source != QStringLiteral("psdk") && !boxTimeAck && !boxHeartbeat && !boxVersionAck)
         || object.value(QStringLiteral("target")).toString() != QStringLiteral("msdk")) {
         ++_receiveDiagnostics.rejectedRoute;
         return;
@@ -1298,7 +1358,7 @@ void RoukePayloadController::_handleFrame(const QJsonObject &object, uint16_t pa
     _lastMatchedFrameAge.restart();
     if (source == QStringLiteral("psdk")) _timeSyncPeerSeen[1] = true;
     const QJsonValue osdkOnline = object.value(QStringLiteral("data")).toObject().value(QStringLiteral("isOsdkOnline"));
-    if (boxHeartbeat || boxTimeAck || (heartbeat && osdkOnline.isBool() && osdkOnline.toBool())) {
+    if (boxHeartbeat || boxTimeAck || boxVersionAck || (heartbeat && osdkOnline.isBool() && osdkOnline.toBool())) {
         _timeSyncPeerSeen[0] = true;
     }
     _scheduleStartupTimeSync();
@@ -1312,6 +1372,12 @@ void RoukePayloadController::_handleFrame(const QJsonObject &object, uint16_t pa
         _responding = true;
         _responseTimer.start();
         if (_parameterInitializationStages) _initializeParameterStage(4);
+    }
+    if (versionAck) {
+        // Even a rejected version query proves device communication, but it
+        // cannot acknowledge a time-sync or any pending camera operation.
+        emit stateChanged();
+        return;
     }
     if (timeSync) {
         qCDebug(RoukePayloadTraceLog) << "ROUKE_RX cmd time_sync source" << source
@@ -1496,8 +1562,8 @@ void RoukePayloadController::_handleFrame(const QJsonObject &object, uint16_t pa
     // A legal unequal report has its own mismatch state; other failed reads
     // cannot retain a previous verified marker for the latest refresh attempt.
     _finishParameterVerification(command, success, accepted && validReadReport);
-    if (command == QStringLiteral("program_exit")) {
-        _programExitStatus = success ? QStringLiteral("success")
+    if (QString *status = _programCommandStatus(command)) {
+        *status = success ? QStringLiteral("success")
             : accepted ? QStringLiteral("uncertain") : QStringLiteral("failed");
     }
     _pendingStartCreatedIntent = false;
@@ -1539,7 +1605,7 @@ void RoukePayloadController::_timeout()
     _pendingData = {};
     if (command == QStringLiteral("lr1_record")) _recordingKnown = false;
     if (command == QStringLiteral("lr1_switch_view")) _viewKnown = false;
-    if (command == QStringLiteral("program_exit")) _programExitStatus = QStringLiteral("timeout");
+    if (QString *status = _programCommandStatus(command)) *status = QStringLiteral("timeout");
     if (!parameterRead) _invalidateParameter(command);
     _finishParameterVerification(command, false);
     _lastError = tr("No acknowledgement for Rouke command %1; device state is unknown.").arg(command);

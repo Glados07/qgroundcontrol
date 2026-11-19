@@ -2109,8 +2109,8 @@
         <translation>整数范围：30–15000 cm</translation>
     </message>
     <message>
-        <source>AI box</source>
-        <translation>AI 盒子</translation>
+        <source>Onboard computer</source>
+        <translation>机载电脑</translation>
     </message>
     <message>
         <source>Last submitted: %1</source>
@@ -2121,8 +2121,8 @@
         <translation>尚未校时</translation>
     </message>
     <message>
-        <source>Rouke payload</source>
-        <translation>柔克负载</translation>
+        <source>Payload device</source>
+        <translation>载荷设备</translation>
     </message>
     <message>
         <source>Sync time</source>
@@ -2157,10 +2157,6 @@
         <translation>控制</translation>
     </message>
     <message>
-        <source>Exit the payload program before updating its executable through the device backend.</source>
-        <translation>退出载荷程序后，可进入后台更新执行文件。</translation>
-    </message>
-    <message>
         <source>Exiting…</source>
         <translation>退出中…</translation>
     </message>
@@ -2187,6 +2183,26 @@
     <message>
         <source>Exit result unconfirmed. Check the device backend.</source>
         <translation>退出结果尚未确认，请核对设备后台。</translation>
+    </message>
+    <message>
+        <source>Restarting…</source>
+        <translation>重启中…</translation>
+    </message>
+    <message>
+        <source>Restart program</source>
+        <translation>重启程序</translation>
+    </message>
+    <message>
+        <source>Restart command acknowledged</source>
+        <translation>重启指令已确认</translation>
+    </message>
+    <message>
+        <source>Restart command failed</source>
+        <translation>重启指令失败</translation>
+    </message>
+    <message>
+        <source>Restart result unconfirmed. Check the device backend.</source>
+        <translation>重启结果尚未确认，请核对设备后台。</translation>
     </message>
 </context>
 <context>

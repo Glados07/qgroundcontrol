@@ -73,6 +73,8 @@ public:
 
     bool exitPayloadProgram();
     QString programExitStatus() const { return _programExitStatus; }
+    bool restartPayloadProgram();
+    QString programRestartStatus() const { return _programRestartStatus; }
 
     bool takePhoto();
     bool setRecording(bool recording);
@@ -96,6 +98,7 @@ signals:
     void gimbalControlError();
 
 private:
+    QString *_programCommandStatus(const QString &command);
     using TimeSyncSerials = std::array<quint64, 2>;
     void _readDatagrams();
     void _observeRawDatagram(const QNetworkDatagram &datagram);
@@ -109,6 +112,8 @@ private:
     void _handleTimeSyncAck(const QJsonObject &object, const TimeSyncSerials &serials);
     void _reset(bool preserveTimeSyncResults);
     void _scheduleStartupTimeSync();
+    void _updateStartupTimeSyncProbe();
+    void _probeStartupTimeSyncPeers();
     void _timeout();
     void _gimbalCenterTimeout();
     void _sendQueuedStop();
@@ -189,6 +194,7 @@ private:
     bool _speedErrorNotified = false;
     QString _pendingCommand;
     QString _programExitStatus = QStringLiteral("idle");
+    QString _programRestartStatus = QStringLiteral("idle");
     QJsonObject _pendingData;
     QVariantMap _cameraParameters;
     QVariantMap _parameterVerification;
@@ -236,6 +242,7 @@ private:
     std::array<TimeSyncState, 2> _timeSync;
     bool _startupTimeSyncEnabled = false;
     bool _startupTimeSyncQueued = false;
+    QTimer _startupTimeSyncProbeTimer;
     std::array<bool, 2> _timeSyncPeerSeen{};
     // Deliberately survives endpoint reset/reconnection. A manual submission
     // also satisfies that device's one-time startup task.

@@ -615,7 +615,7 @@ UniRC 的 `startUniRcZoom()`、`stopUniRcZoom()`、`cancelUniRcZoom()` 使用相
 
 #### 3.4.1 设计与职责
 
-Rouke 对应 Video 2 和右侧第二个相机面板，提供 LR1/OV2735 图像源选择、一次对焦、回中、拍照、单按钮录像启停，以及相机参数、测距拍照设置、AI 盒子/负载校时和载荷程序退出。UniRC CH11/CH12 控制柔克双轴速度，CH14 触发回中。当前镜头为定焦镜头，控制栏不提供变倍；协议中的焦距原始值用于对焦设置，不表示毫米焦距或变倍倍率。
+Rouke 对应 Video 2 和右侧第二个相机面板，提供 LR1/OV2735 图像源选择、一次对焦、回中、拍照、单按钮录像启停，以及相机参数、测距拍照设置、AI 盒子/负载校时以及载荷程序重启与退出。UniRC CH11/CH12 控制柔克双轴速度，CH14 触发回中。当前镜头为定焦镜头，控制栏不提供变倍；协议中的焦距原始值用于对焦设置，不表示毫米焦距或变倍倍率。
 
 ```text
 RoukeCameraControl / RoukeCameraSettings / RoukeCameraParameter
@@ -652,7 +652,7 @@ Video 2 RTSP → DualVideoManager → 显示与本地媒体
 
 设置入口打开 `RoukeCameraSettings.qml`，提供“相机参数”“测距拍照”“设备校时”“控制”四个同级页面，默认选中“相机参数”。`FlyViewTopRightColumnLayout` 将一级控制栏的可视区域（含负载选择器）传给 `settingsAnchorItem`，设置层在其左侧弹出并保持顶部对齐。弹层按字体缩放限制宽高，优先利用锚点下方的空间；下方不足以容纳可操作的内容区时向上调整，始终限制在窗口内。
 
-设置层采用左侧竖向图标导航，图标配简短文字标识页面，选中项通过底色与强调色区分；导航区域可独立纵向滚动，便于继续增加设置页面。顶部标题与底部通信状态固定，右侧各页面分别纵向滚动。`RoukeCameraSettings` 内的 `ParameterGroup` 以白色圆角卡片承载功能分组：相机页包括曝光与色彩、对焦与镜头、图像输出，测距页包括拍照触发和距离参数，设备校时页显示本机时间及两个目标的校时操作，控制页提供柔克负载的“退出程序”操作和执行状态；分组标题配小型图标底块。卡片内参数行收紧上下留白，标题与确认值并排，输入框、读取和应用操作紧凑排列；窄窗口自动换行。输入框通过 `TextMetrics` 订阅字体加载与字号变化后的文本宽度，保留完整整数与单位的空间；移动端按钮保持最小触控尺寸。离线允许浏览、切页、编辑草稿；有效 UDP 配置允许读取，应用参数还要求 `sdkResponding`。本地媒体后端独立管理，一级栏发起新动作仍遵守上述在线门控。
+设置层采用左侧竖向图标导航，图标配简短文字标识页面，选中项通过底色与强调色区分；导航区域可独立纵向滚动，便于继续增加设置页面。顶部标题与底部通信状态固定，右侧各页面分别纵向滚动。`RoukeCameraSettings` 内的 `ParameterGroup` 以白色圆角卡片承载功能分组：相机页包括曝光与色彩、对焦与镜头、图像输出，测距页包括拍照触发和距离参数，设备校时页显示本机时间及两个目标的校时操作，控制页提供载荷设备的“重启程序”“退出程序”操作和各自执行状态；分组标题配小型图标底块。卡片内参数行收紧上下留白，标题与确认值并排，输入框、读取和应用操作紧凑排列；窄窗口自动换行。输入框通过 `TextMetrics` 订阅字体加载与字号变化后的文本宽度，保留完整整数与单位的空间；移动端按钮保持最小触控尺寸。离线允许浏览、切页、编辑草稿；有效 UDP 配置允许读取，应用参数还要求 `sdkResponding`。本地媒体后端独立管理，一级栏发起新动作仍遵守上述在线门控。
 
 页面由 `selectedPage` 连接左侧 `NavigationButton` 与右侧 `StackLayout`。扩展设置页时，在导航列追加 `pageIndex/text/iconName`，在内容栈追加同索引的独立 `Flickable`，并更新完整页标题；导航和内容使用各自滚动区域，无需横向压缩已有入口。设备校时使用时钟图标，控制页使用电源图标，各入口分别提供完整的可访问名称。极窄窗口下导航收为纯图标，右侧保留完整页标题，鼠标悬停可查看入口名称。
 
@@ -754,9 +754,10 @@ F0 E0 | JSON 字节数 LE16 | UTF-8 紧凑 JSON | 00 | F1 E1
 | 云台回中 | `gimbal_center`，空 `data`；`gimbalCenterPending` 独立于相机请求 |
 | SD 查询 | `get_sdcard_capacity`，独立 pending、错误及新鲜度；不占用相机或回中通道 |
 | 设备校时 | `time_sync`，AI 盒子 `target=osdk`、负载 `target=psdk`；每个目标独立等待与结果，不占用相机或云台通道 |
+| 重启载荷程序 | `program_restart`，固定 `target=psdk`、空 `data`；复用相机命令通道等待负载 ACK |
 | 退出载荷程序 | `program_exit`，固定 `target=psdk`、空 `data`；复用相机命令通道等待负载 ACK |
 
-相机侧同一时刻等待一个命令，参数与拍照、对焦、图像源、录像、退出程序共用此通道。相机、回中和 SD 查询分别采用 3.5 s 截止时间。有效负载内层回应保持 `sdkResponding` 15 s，并通知界面更新在线状态；动作结果另外按当前请求匹配。到期将视角和录像状态置为未知，参数保留最近确认缓存并标记为离线参考值。写入失败时停止余下分段，已部分写出的动作进入结果不确定状态，后续操作由用户重新提交。
+相机侧同一时刻等待一个命令，参数与拍照、对焦、图像源、录像、重启程序、退出程序共用此通道。相机、回中和 SD 查询分别采用 3.5 s 截止时间。有效负载内层回应保持 `sdkResponding` 15 s，并通知界面更新在线状态；动作结果另外按当前请求匹配。到期将视角和录像状态置为未知，参数保留最近确认缓存并标记为离线参考值。写入失败时停止余下分段，已部分写出的动作进入结果不确定状态，后续操作由用户重新提交。
 
 **单按钮录像**：`toggleVideoRecording()` 与 QML 使用同一 `recordingStopRequired` 判断下一次动作。开始已提交或本地启动后即保留停止方向；开始 pending 时再次点击可排队停止。停止 pending 内再次点击不重复排队，停止拒绝/超时后保留停止方向；确认停止后清除远端意图。若只有未确认的停止请求，后续同方向 STOP ACK 可确认停止；曾有未确定的 START 时仍保留未知结果，等待新的端点会话。
 
@@ -764,33 +765,42 @@ F0 E0 | JSON 字节数 LE16 | UTF-8 紧凑 JSON | 00 | F1 E1
 
 **SD 状态**：配置有效后立即查询一次，随后每 10 s 独立查询容量与在线状态。成功回执的 `total_capacity`、`free_capacity` 均为合法整数，且总量大于 0、剩余量处于 0～总量时，发布 `sdCardStatusKnown=true`、`sdCardInserted=true`。零容量、拒绝、坏字段和超时发布未确认；状态有效期 25 s。SD 圆点据此表示卡容量是否已确认可读。
 
-**设备校时**：入口位于 Rouke 设置的独立“设备校时”页面，与相机参数、测距拍照同级。页面显示本机当前时间与时区，并分别为 AI 盒子和柔克负载显示提交时间、确认状态和“同步时间”按钮。有效 UDP 控制端点即可手动提交，AI 盒子校时不依赖负载在线；同一目标等待期间禁用重复提交，两个目标及相机、云台通道相互独立。
+**设备校时**：入口位于 Rouke 设置的独立“设备校时”页面，与相机参数、测距拍照同级。设置页统一使用“机载电脑”（`osdk`）和“载荷设备”（`psdk`）作为设备名称，控制页的设备分组标题也使用“载荷设备”。校时页显示本机当前时间与时区，并为两个设备分别显示提交时间、确认状态和“同步时间”按钮。有效 UDP 控制端点即可手动提交；每个按钮只检查本目标是否正在等待，不依赖另一设备在线状态或相机参数命令的等待状态。
 
-启动自动校时由 `RoukeControlManager` 调用 `enableStartupTimeSync()` 开启，Controller 收到有效通信后按目标分别调度：
+启动自动校时由 `RoukeControlManager` 调用 `enableStartupTimeSync()` 开启。Controller 为两个目标分别记录通信确认和启动任务执行状态，谁先确认通信，谁先提交一次校时：
 
 | 目标 | 首次连接确认依据 |
 |---|---|
-| AI 盒子 | `source=osdk` 的合法心跳或校时回执；或负载心跳明确报告布尔值 `data.isOsdkOnline=true` |
-| 柔克负载 | `source=psdk` 的完整合法内层报文，包括心跳及命令回执 |
+| 机载电脑 | `source=osdk` 的合法心跳、`get_version` 回执或校时回执；也支持载荷心跳明确报告布尔值 `data.isOsdkOnline=true` |
+| 载荷设备 | `source=psdk` 的完整合法内层报文，包括心跳、`get_version` 及其他命令回执 |
+
+端点配置有效后，对尚未确认通信、且尚未执行启动校时的目标，每 5 s 独立发送一次 M400 3.6.10 `get_version` 查询，首轮也在 5 s 后执行。查询使用 `source=msdk`、相应 `target`、`type=req`、`data={}`，通过同一 53022 UDP 端点发送；不占用相机、云台或校时的等待通道。机载电脑直接通过自身回执建立通信确认，载荷未连接时仍可独立完成校时。某目标确认通信或已手动提交校时后，停止该目标的版本查询；端点关闭时停止查询，重新启用后仅继续未执行的启动任务。
 
 上述报文通过已配置 UDP 来源、MAVLink CRC、负载地址、内层帧和路由检查后，`_scheduleStartupTimeSync()` 在当前接收批次结束时提交校时。每个目标在本次程序运行中自动尝试一次；此前已在有效端点手动提交过的目标记为已执行启动任务。发送失败、拒绝或超时后，由用户在设备校时页手动补发。
+
+版本查询回执只确认设备通信，校时结果由该目标的 `time_sync` 回执确认。普通飞控 MAVLink 心跳不触发设备校时；一台设备等待或超时，不影响另一台设备的发现、自动校时及手动操作。
 
 手动调用路径为 `RoukeCameraSettings` → `RoukeControlManager::synchronizeTime(target)` → `RoukePayloadController::synchronizeTime(target, localTime)` → `_writeCommand()`。Controller 在调用时取得本机当地时间，将年、月、日及 24 小时制时、分、秒分别填入整数 `year/month/day/hour/minute/second`；通过现有 53022 独立 UDP、连续分片和当前 `payload_addr` 发送。校时沿用 M400 3.6.1，目标由内层路由字段选择：
 
 | 校时对象 | 请求信封 | 对应回执 |
 |---|---|---|
-| AI 盒子 | `source=msdk`、`target=osdk`、`type=req`、`cmd=time_sync` | `source=osdk`、`target=msdk`、`type=ack`、`cmd=time_sync` |
-| 柔克负载 | `source=msdk`、`target=psdk`、`type=req`、`cmd=time_sync` | `source=psdk`、`target=msdk`、`type=ack`、`cmd=time_sync` |
+| 机载电脑 | `source=msdk`、`target=osdk`、`type=req`、`cmd=time_sync` | `source=osdk`、`target=msdk`、`type=ack`、`cmd=time_sync` |
+| 载荷设备 | `source=msdk`、`target=psdk`、`type=req`、`cmd=time_sync` | `source=psdk`、`target=msdk`、`type=ack`、`cmd=time_sync` |
 
 `timeSyncStates` 按 `osdk/psdk` 分开保存状态、本机提交时间和结果文字，并通过 `stateChanged` 更新 QML。每个目标独立等待 3.5 s；回执通过来源端点、负载地址、路由、命令和请求版本匹配后，`code=0` 进入 `success`，`code=1` 进入 `failed`，无回执进入 `timeout`。某目标存在超时、部分发送或连接中断的未确认请求时，后续回执标记为 `uncertain`，界面提示核对设备时间。同一远端 IP、端口和负载地址的端点重建保留最近结果，正在等待的校时改为中断失败；切换远端设备清除显示状态，启动任务执行标记继续保留。
 
 校时使用 PC 或 Android 的当地日期时间，部署时先设置正确的本机时间和时区。Controller 在实际提交时取得年、月、日、时、分、秒，按 M400 字段直接发送给目标设备。
 
-**退出载荷程序**：入口为“柔克相机控制栏 → 设置 → 控制 → 退出程序”，用于进入载荷后台更新执行文件前终止载荷应用。页面沿用竖向导航、浅色卡片和独立滚动区，显示操作结果；有效 UDP 控制端点且相机命令通道空闲时允许点击。
+**载荷程序控制**：入口为“柔克相机控制栏 → 设置 → 控制”，提供“重启程序”和“退出程序”。退出用于进入载荷后台更新执行文件前终止载荷应用。两项操作按统一样式上下排列，页面保留操作按钮与各自执行结果；有效 UDP 控制端点且相机命令通道空闲时允许点击。
 
-`RoukeControlManager::exitPayloadProgram()` 取消当前遥控云台输入，再交给 `RoukePayloadController` 提交协议 3.6.7：`source=msdk`、`target=psdk`、`type=req`、`cmd=program_exit`、`code=0`、`data={}`。请求复用独立 UDP 端点、MAVLink 53022 和内层分帧处理，一次点击提交一次。提交后清除未发送的参数读取队列，结束本轮三个参数初始化阶段及负载启动校时任务，使退出回执仅更新本次动作状态。
+| 操作 | Manager / Controller 入口 | M400 命令 | 页面状态 |
+|---|---|---|---|
+| 重启程序 | `restartPayloadProgram()` | 3.6.6 `program_restart` | `programRestartStatus` |
+| 退出程序 | `exitPayloadProgram()` | 3.6.7 `program_exit` | `programExitStatus` |
 
-`programExitStatus` 通过 `stateChanged` 驱动页面：提交后为 `pending`，等待期间禁用重复操作；匹配 `source=psdk`、`target=msdk`、`type=ack`、`cmd=program_exit` 的当前回执后，`code=0` 为 `success`、拒绝为 `failed`。3.5 s 未收到回执为 `timeout`，发生过超时或部分发送的后续成功回执沿用命令通道的 `uncertain` 状态，页面提示核对载荷后台。退出请求由用户操作触发，页面打开、切换、重新打开均只显示状态。
+Manager 先取消当前遥控云台输入，再交给 Controller 发送请求。两条命令均固定 `source=msdk`、`target=psdk`、`type=req`、`code=0`、`data={}`，复用独立 UDP 端点、MAVLink 53022 和内层分帧处理，一次点击提交一次。提交后清除未发送的参数读取队列，结束本轮三个参数初始化阶段及负载启动校时任务；后续参数读取可从设置页手动触发。
+
+两项状态独立保存并通过 `stateChanged` 驱动页面，共用相机通道保证重启和退出互斥。提交后为 `pending`，等待期间两个按钮均禁用；匹配 `source=psdk`、`target=msdk`、`type=ack`、对应 `cmd` 的当前回执后，`code=0` 为 `success`、拒绝为 `failed`。收到匹配的成功回执后，分别显示绿色“重启指令已确认”或“退出指令已确认”；重启后的设备可用状态继续由实际通信判断。3.5 s 未收到回执为 `timeout`，发生过超时或部分发送的后续成功回执沿用命令通道的 `uncertain` 状态，页面提示核对载荷后台。两条命令均由用户操作触发，不自动重发；页面打开、切换、重新打开均只显示状态。
 
 **遥控云台**：`RoukeGimbalController` 将 CH11/12 映射为速度，CH14 回中前先停止连续速度；轴输入要求新鲜和归中解锁，控制端点有效时发送。通道门槛、映射公式和停止周期集中见 [3.7](#unirc)；顶部 MAVLink 云台的 CH10 由独立姿态协调器管理。
 
@@ -802,9 +812,9 @@ F0 E0 | JSON 字节数 LE16 | UTF-8 紧凑 JSON | 00 | F1 E1
 |---|---|
 | `Gimbal/GimbalControlSettings.h/.cc`、JSON；`UI/AppSettings/GimbalControlSettingsGroup.qml` | 连接端点、地址码、速度上限和反向 Fact |
 | `FlightDisplay/RoukeCameraControl.qml` | 一级栏动作、图像源菜单、录像按钮、设置弹层生命周期 |
-| `FlightDisplay/RoukeCameraSettings.qml`、`RoukeCameraParameter.qml`、`RoukeCameraButton.qml` | 竖向导航、四个独立滚动设置页、草稿/报告值、读取与应用门控、退出程序动作及结果；新增参数同步修改此处与后端参数表 |
-| `Gimbal/RoukeControlManager.h/.cc` | QML 接口、启动校时与手动校时、`exitPayloadProgram()`、状态转发、初始化与 Video 2 首帧通知、SD 轮询、本地照片和录像 |
-| `Gimbal/RoukePayloadController.h/.cc` | 有限参数队列、确认缓存与写后回读；双目标 `synchronizeTime()/timeSyncStates()`、`programExitStatus()`、连接判定与 `_scheduleStartupTimeSync()`；`setConfiguration()`、`sendCommand()`、`_writeCommand()`、接收/ACK 与请求生命周期 |
+| `FlightDisplay/RoukeCameraSettings.qml`、`RoukeCameraParameter.qml`、`RoukeCameraButton.qml` | 竖向导航、四个独立滚动设置页、草稿/报告值、读取与应用门控、重启及退出程序动作与结果；新增参数同步修改此处与后端参数表 |
+| `Gimbal/RoukeControlManager.h/.cc` | QML 接口、启动校时与手动校时、`restartPayloadProgram()/exitPayloadProgram()`、状态转发、初始化与 Video 2 首帧通知、SD 轮询、本地照片和录像 |
+| `Gimbal/RoukePayloadController.h/.cc` | 有限参数队列、确认缓存与写后回读；双目标 `synchronizeTime()/timeSyncStates()`、`programRestartStatus()/programExitStatus()`、连接判定与 `_scheduleStartupTimeSync()`；`setConfiguration()`、`sendCommand()`、`_writeCommand()`、接收/ACK 与请求生命周期 |
 | `Gimbal/RoukeProtocol.h/.cc` | JSON 信封及请求目标、内层帧、128 字节切分、`StreamDecoder` |
 | `Gimbal/RoukeRawMavlinkTrace.h`；`RoukePayloadController.cc`、`CustomPlugin.cc` 的原始观察入口 | 限量 HEX、商家样例精确匹配和每入口累计诊断；不参与业务接纳 |
 | `Gimbal/RoukeGimbalController.h/.cc`；`Android/UniRcChannelController.h/.cc` | CH11/12/14 路由、速度与回中状态机 |
@@ -1695,7 +1705,7 @@ ctest --test-dir build/rouke-mavlink-test -C Release --output-on-failure
 
 | 变更范围 | 检查入口 | 主要覆盖 |
 |---|---|---|
-| Rouke 协议与控制 | `check_rouke_payload` | MAVLink 头文件、内层帧、UDP 分片/重组、参数事务、通道控制、校时目标/回执隔离及连接后一次自动校时 |
+| Rouke 协议与控制 | `check_rouke_payload` | MAVLink 头文件、内层帧、UDP 分片/重组、参数事务、通道控制、校时目标/回执隔离、独立版本查询与连接后一次自动校时、重启/退出报文与互斥及回执状态 |
 | A8 SDK 与倍率 | `check_siyi_protocol` | SDK 帧、CRC、命令字段和倍率策略 |
 | 本地媒体 | `check_gimbal_media_session_policy`、`check_gimbal_photo_capture_policy` | 会话状态、拍照源和录像处理规则 |
 | 初始化文件下载 | `check_file_download_recovery` | HTTP 超时、异常状态、重定向、持久离线缓存、资源上下文变化、手动更新与失败回退及完成回调重入 |
@@ -1733,7 +1743,7 @@ python custom/test/FlightDisplay/RoukeCameraControlTest.py --output debug/rouke-
 | Viewer3D | OSM / 外部模型加载、坐标配准、飞行器与任务显示；有 WebEngine 的平台检查 Google 来源切换 |
 | 双视频 | 两路同时播放，分别确认实际 decoder 和 sink 出帧；切换主辅窗、缩放、前后台、断网重连时状态正确，正常一路保持工作 |
 | A8 相机 | SDK 在线/离线、倍率能力、点按/长按变倍、拍照、录像启停、SD 状态；视频与控制分别断开后核对界面 |
-| Rouke 相机 | 53022 双向收发；设置页四项读取和逐项写入确认；视角、对焦、回中、拍照、录像切换；离线设置浏览及重连状态 |
+| Rouke 相机 | 53022 双向收发；设置页四项读取和逐项写入确认；视角、对焦、回中、拍照、录像切换；控制页重启/退出的载荷执行及回执；离线设置浏览及重连状态 |
 | 本地媒体 | 两路保存来源正确，图库文件可打开；A8 断流分段续录、Rouke 断流结束；检查退出收尾、容量限制和发布恢复 |
 | 云台姿态与模式 | 控制权申请、回中/俯视、模式设置和回读、外部操作同步；切换 Vehicle / 云台时取消旧动作 |
 | UniRC 输入与动作 | UART2 / Bluetooth 各自验证 16 通道；CH9/10、CH11/12/14 的方向、边沿、中位保护；输入失鲜、禁用、后台与接口切换时停止 |

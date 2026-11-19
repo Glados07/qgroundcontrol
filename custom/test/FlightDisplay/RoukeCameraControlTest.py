@@ -61,6 +61,7 @@ class Manager(QObject):
     cameraParameterVerification = Property("QVariantMap", lambda self: self.values["cameraParameterVerification"], notify=changed)
     timeSyncStates = Property("QVariantMap", lambda self: self.values["timeSyncStates"], notify=changed)
     programExitStatus = Property(str, lambda self: self.values["programExitStatus"], notify=changed)
+    programRestartStatus = Property(str, lambda self: self.values["programRestartStatus"], notify=changed)
     pendingParameter = Property(str, lambda self: self.values["pendingParameter"], notify=changed)
 
     def __init__(self):
@@ -74,7 +75,7 @@ class Manager(QObject):
                            localRecordingPending=False, photoCount=0, localPhotoCount=0,
                            viewKnown=False, viewType=4, lastError="", localMediaError="",
                            cameraParameters={}, cameraParameterVerification={}, pendingParameter="", timeSyncStates={},
-                           programExitStatus="idle")
+                           programExitStatus="idle", programRestartStatus="idle")
         self.actions = []
         # The Controller's event-driven queue is covered by C++ tests. These
         # counters detect accidental network work tied to a popup lifecycle.
@@ -153,6 +154,12 @@ class Manager(QObject):
     def exitPayloadProgram(self):
         self.actions.append(("program-exit", "psdk"))
         self.update(programExitStatus="pending", pending=True, lastError="")
+        return True
+
+    @Slot(result=bool)
+    def restartPayloadProgram(self):
+        self.actions.append(("program-restart", "psdk"))
+        self.update(programRestartStatus="pending", pending=True, lastError="")
         return True
 
     def accept_write(self, key):
@@ -296,6 +303,10 @@ Rectangle {
         return item
 
     def click_item(item):
+        if item.objectName() == "settingsButton":
+            # The production rail ignores a reopen within 160 ms of onClosed.
+            # Let that intentional click-through guard expire before clicking.
+            QTest.qWait(180)
         if item.objectName() in ("cameraTab", "rangeTab", "timeTab", "controlTab"):
             navigation = named("settingsNavigationScroll")
             p = item.mapToItem(navigation.property("contentItem"), QPointF())
@@ -727,7 +738,7 @@ Rectangle {
     assert not root.isVisible() and not popup.property("visible")
     manager.update(enabled=True)
 
-    # Time sync uses two independent endpoint actions, including an AI box
+    # Time sync uses two independent endpoint actions, including an onboard computer
     # when the payload has not responded. Page lifecycle never sends a sync.
     time_scroll = named("timeSettingsScroll")
     before_time_sync = list(manager.actions)
@@ -740,7 +751,7 @@ Rectangle {
     assert time_scroll.isVisible()
     assert not named("syncTime_osdk").isEnabled() and not named("syncTime_psdk").isEnabled()
     assert manager.actions == before_time_sync
-    manager.update(controlAvailable=True)
+    manager.update(controlAvailable=True, pending=True)
     assert named("syncTime_osdk").isEnabled() and named("syncTime_psdk").isEnabled()
     scroll_to(time_scroll, named("syncTime_osdk"))
     click_item(named("syncTime_osdk"))
@@ -767,9 +778,9 @@ Rectangle {
     assert manager.actions == actions_after_sync, "Reopening and clock ticks must never send time sync"
     assert named("timeSyncStatus_osdk").property("text") == "Time synchronized."
     invoke(root, "closeTransientUi")
-    manager.update(sdkResponding=True)
+    manager.update(sdkResponding=True, pending=False)
 
-    # Device control is browsable offline; opening it never sends an exit.
+    # Device control is browsable offline; page lifecycle never sends commands.
     control_scroll = named("controlSettingsScroll")
     before_exit = list(manager.actions)
     manager.update(controlAvailable=False, sdkResponding=False, pending=False)
@@ -779,15 +790,39 @@ Rectangle {
     assert manager.actions == before_exit
     exit_button = named("exitPayloadProgramButton")
     exit_status = named("programExitStatus")
+    restart_button = named("restartPayloadProgramButton")
+    restart_status = named("programRestartStatus")
     assert not exit_button.isEnabled() and not exit_status.isVisible()
+    assert not restart_button.isEnabled() and not restart_status.isVisible()
     manager.update(controlAvailable=True)
     assert exit_button.isEnabled(), "An enabled endpoint permits manual exit without a prior heartbeat"
+    assert restart_button.isEnabled(), "An enabled endpoint permits manual restart without a prior heartbeat"
     manager.update(pending=True)
     assert not exit_button.isEnabled(), "An in-flight camera command must complete first"
+    assert not restart_button.isEnabled()
     manager.update(pending=False)
+    click_item(restart_button)
+    assert manager.actions == before_exit + [("program-restart", "psdk")]
+    assert not restart_button.isEnabled() and not exit_button.isEnabled()
+    assert restart_button.property("text") == "Restarting…"
+    assert not exit_status.isVisible(), "Restart must retain its own result"
+    for action_button in (restart_button, exit_button):
+        p = action_button.mapToScene(QPointF(action_button.width() / 2, action_button.height() / 2))
+        QTest.mouseClick(view, Qt.LeftButton, Qt.NoModifier, QPoint(int(p.x()), int(p.y())))
+    assert manager.actions == before_exit + [("program-restart", "psdk")], "Pending commands are mutually exclusive"
+    for status, expected in (("success", "Restart command acknowledged"),
+                             ("failed", "Restart command failed"),
+                             ("timeout", "No response received. Check the device backend."),
+                             ("uncertain", "Restart result unconfirmed. Check the device backend.")):
+        manager.update(programRestartStatus=status, pending=False)
+        assert restart_button.isEnabled() and restart_status.property("text") == expected
+        assert not exit_status.isVisible()
+    manager.update(programRestartStatus="success")
+    before_exit = list(manager.actions)
     click_item(exit_button)
     assert manager.actions == before_exit + [("program-exit", "psdk")]
     assert not exit_button.isEnabled() and exit_button.property("text") == "Exiting…"
+    assert not restart_button.isEnabled()
     p = exit_button.mapToScene(QPointF(exit_button.width() / 2, exit_button.height() / 2))
     QTest.mouseClick(view, Qt.LeftButton, Qt.NoModifier, QPoint(int(p.x()), int(p.y())))
     assert manager.actions == before_exit + [("program-exit", "psdk")], "A pending exit cannot be resubmitted"
@@ -797,6 +832,7 @@ Rectangle {
                              ("uncertain", "Exit result unconfirmed. Check the device backend.")):
         manager.update(programExitStatus=status, pending=False)
         assert exit_button.isEnabled() and exit_status.property("text") == expected
+        assert restart_status.property("text") == "Restart command acknowledged", "Exit must retain the separate restart result"
     after_exit = list(manager.actions)
     click_item(named("timeTab"))
     click_item(named("controlTab"))
@@ -804,7 +840,7 @@ Rectangle {
     click_item(named("settingsButton"))
     click_item(named("controlTab"))
     assert manager.actions == after_exit and control_scroll.property("contentY") == 0
-    manager.update(programExitStatus="idle", sdkResponding=True)
+    manager.update(programExitStatus="idle", programRestartStatus="idle", sdkResponding=True)
     invoke(root, "closeTransientUi")
 
     translator = QTranslator()
@@ -814,6 +850,7 @@ Rectangle {
         view.engine().retranslate()
         QTest.qWait(30)
         assert button("拍照").isEnabled()
+        assert restart_button.property("text") == "重启程序" and exit_button.property("text") == "退出程序"
         for key in set_only_keys:
             assert "仅支持设置，协议无读取命令。" in named("hint_" + key).property("text"), key
         manager.update(sdkResponding=False)
@@ -879,15 +916,20 @@ Rectangle {
             elif tab_name == "rangeTab":
                 assert_input_fits(named("editor_distanceThreshold"))
             elif tab_name == "controlTab":
-                manager.update(programExitStatus="uncertain")
-                scroll_to(control_scroll, exit_button)
-                position = exit_button.mapToItem(control_scroll, QPointF())
-                assert position.y() >= -1 and position.y() + exit_button.height() <= control_scroll.height() + 1
-                assert exit_button.width() >= 36 * scale and exit_button.height() >= 36 * scale
-                for label_name in ("programExitHint", "programExitStatus"):
+                manager.update(programExitStatus="uncertain", programRestartStatus="uncertain")
+                for action_button in (restart_button, exit_button):
+                    scroll_to(control_scroll, action_button)
+                    position = action_button.mapToItem(control_scroll, QPointF())
+                    assert position.y() >= -1 and position.y() + action_button.height() <= control_scroll.height() + 1
+                    assert action_button.width() >= 36 * scale and action_button.height() >= 36 * scale
+                for label_name in ("programExitStatus", "programRestartStatus"):
                     label = named(label_name)
                     assert label.property("paintedWidth") <= label.width() + 1
                     assert label.property("paintedHeight") <= label.height() + 1
+                view.grabWindow().save(str(output / f"rouke-control-results-{width}x{height}-{scale}.png"))
+                manager.update(programExitStatus="idle", programRestartStatus="idle")
+                control_scroll.setProperty("contentY", 0)
+                QTest.qWait(40)
             view.grabWindow().save(str(output / f"rouke-{tab_name}-{width}x{height}-{scale}.png"))
             if tab_name == "timeTab":
                 scroll_to(time_scroll, named("syncTime_psdk"))
@@ -939,7 +981,7 @@ Rectangle {
     QTest.qWait(30)
     assert_no_qml_warnings(warnings)
     print("PASS: camera actions, cache-only page lifecycle, offline GET-only probe, SET/readback states, separate ISO report/setting domains, retained drafts, explicit parameter dispatch, default-Off trigger, "
-          "range validation, explicit input codes/ranges, confirmed refresh hiding and recovery, set-only hints, independent time-sync actions/status, explicit payload exit/status and four-page navigation, scrolling, compact top-aligned popup/low-anchor fallback, popup lifecycle, resize/font layouts, bundled semibold glyphs; no QML warnings")
+          "range validation, explicit input codes/ranges, confirmed refresh hiding and recovery, set-only hints, independent time-sync actions/status, explicit payload restart/exit with independent results and mutually exclusive requests, four-page navigation, scrolling, compact top-aligned popup/low-anchor fallback, popup lifecycle, resize/font layouts, bundled semibold glyphs; no QML warnings")
     view.close()
 
 

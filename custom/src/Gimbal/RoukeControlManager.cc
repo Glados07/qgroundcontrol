@@ -222,6 +222,14 @@ bool RoukeControlManager::exitPayloadProgram()
     return _controller.exitPayloadProgram();
 }
 
+bool RoukeControlManager::restartPayloadProgram()
+{
+    if (_controller.available() && !_controller.pending()) {
+        _gimbalController.cancel();
+    }
+    return _controller.restartPayloadProgram();
+}
+
 void RoukeControlManager::_settingsChanged()
 {
     cancelCameraParameterRefresh();

@@ -2062,7 +2062,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>AI box</source>
+        <source>Onboard computer</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -2074,7 +2074,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Rouke payload</source>
+        <source>Payload device</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -2110,10 +2110,6 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Exit the payload program before updating its executable through the device backend.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Exiting…</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2139,6 +2135,26 @@
     </message>
     <message>
         <source>Exit result unconfirmed. Check the device backend.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Restarting…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Restart program</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Restart command acknowledged</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Restart command failed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Restart result unconfirmed. Check the device backend.</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

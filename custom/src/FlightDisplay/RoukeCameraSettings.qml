@@ -315,6 +315,63 @@ QtControls.Popup {
             color: "#d4dfe7"
         }
     }
+    component ProgramControlRow: Item {
+        id: programRow
+        required property bool restart
+        property bool showSeparator: true
+        readonly property string actionKey: restart ? "Restart" : "Exit"
+        readonly property string status: root.manager
+                                         ? (restart ? root.manager.programRestartStatus : root.manager.programExitStatus) : "idle"
+        width: parent.width
+        implicitHeight: programContent.implicitHeight + ScreenTools.defaultFontPixelHeight * 0.65
+        ColumnLayout {
+            id: programContent
+            x: ScreenTools.defaultFontPixelWidth * 0.65
+            y: ScreenTools.defaultFontPixelHeight * 0.25
+            width: parent.width - x * 2
+            spacing: ScreenTools.defaultFontPixelHeight * 0.45
+            RoukeCameraButton {
+                objectName: (programRow.restart ? "restart" : "exit") + "PayloadProgramButton"
+                Layout.preferredWidth: Math.min(programContent.width, ScreenTools.defaultFontPixelWidth * 18)
+                text: programRow.restart
+                      ? (programRow.status === "pending" ? qsTr("Restarting…") : qsTr("Restart program"))
+                      : (programRow.status === "pending" ? qsTr("Exiting…") : qsTr("Exit program"))
+                iconName: programRow.restart ? "restart" : "power"
+                compact: true
+                enabled: Boolean(root.manager && root.manager.controlAvailable) && !root.manager.pending
+                onClicked: {
+                    if (programRow.restart) root.manager.restartPayloadProgram()
+                    else root.manager.exitPayloadProgram()
+                }
+            }
+            Text {
+                objectName: "program" + programRow.actionKey + "Status"
+                Layout.fillWidth: true
+                visible: programRow.status !== "idle"
+                text: programRow.status === "pending" ? qsTr("Waiting for payload response")
+                      : programRow.status === "success" ? (programRow.restart ? qsTr("Restart command acknowledged") : qsTr("Exit command acknowledged"))
+                      : programRow.status === "failed" ? (programRow.restart ? qsTr("Restart command failed") : qsTr("Exit command failed"))
+                      : programRow.status === "timeout" ? qsTr("No response received. Check the device backend.")
+                      : programRow.status === "uncertain" ? (programRow.restart ? qsTr("Restart result unconfirmed. Check the device backend.")
+                                                                                : qsTr("Exit result unconfirmed. Check the device backend.")) : ""
+                color: programRow.status === "success" ? "#23835f"
+                       : programRow.status === "failed" ? "#a34049"
+                       : programRow.status === "pending" ? "#176b83" : "#96621d"
+                font.family: ScreenTools.normalFontFamily
+                font.pointSize: ScreenTools.smallFontPointSize
+                wrapMode: Text.Wrap
+            }
+        }
+        Rectangle {
+            visible: programRow.showSeparator
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.bottom: parent.bottom
+            anchors.margins: ScreenTools.defaultFontPixelWidth * 0.65
+            height: 1
+            color: "#d4dfe7"
+        }
+    }
     contentItem: ColumnLayout {
         spacing: ScreenTools.defaultFontPixelHeight * 0.35
         RowLayout {
@@ -637,8 +694,8 @@ QtControls.Popup {
                                         }
                                     }
                                 }
-                                TimeSyncRow { deviceTarget: "osdk"; title: qsTr("AI box") }
-                                TimeSyncRow { deviceTarget: "psdk"; title: qsTr("Rouke payload"); showSeparator: false }
+                                TimeSyncRow { deviceTarget: "osdk"; title: qsTr("Onboard computer") }
+                                TimeSyncRow { deviceTarget: "psdk"; title: qsTr("Payload device"); showSeparator: false }
                             }
                         }
                     }
@@ -664,55 +721,10 @@ QtControls.Popup {
                             id: controlColumn
                             width: parent.width - (root.iconOnlyNavigation ? 4 : ScreenTools.defaultFontPixelWidth * 1.3)
                             ParameterGroup {
-                                title: qsTr("Rouke payload")
+                                title: qsTr("Payload device")
                                 iconName: "power"
-                                Item {
-                                    id: programExitRow
-                                    readonly property string status: root.manager ? root.manager.programExitStatus : "idle"
-                                    width: parent.width
-                                    implicitHeight: exitContent.implicitHeight + ScreenTools.defaultFontPixelHeight * 0.65
-                                    ColumnLayout {
-                                        id: exitContent
-                                        x: ScreenTools.defaultFontPixelWidth * 0.65
-                                        y: ScreenTools.defaultFontPixelHeight * 0.25
-                                        width: parent.width - x * 2
-                                        spacing: ScreenTools.defaultFontPixelHeight * 0.45
-                                        Text {
-                                            objectName: "programExitHint"
-                                            Layout.fillWidth: true
-                                            text: qsTr("Exit the payload program before updating its executable through the device backend.")
-                                            color: "#536777"
-                                            font.family: ScreenTools.normalFontFamily
-                                            font.pointSize: ScreenTools.smallFontPointSize
-                                            wrapMode: Text.Wrap
-                                        }
-                                        RoukeCameraButton {
-                                            objectName: "exitPayloadProgramButton"
-                                            Layout.preferredWidth: Math.min(exitContent.width, ScreenTools.defaultFontPixelWidth * 18)
-                                            text: programExitRow.status === "pending" ? qsTr("Exiting…") : qsTr("Exit program")
-                                            iconName: "power"
-                                            compact: true
-                                            enabled: Boolean(root.manager && root.manager.controlAvailable) && !root.manager.pending
-                                            onClicked: root.manager.exitPayloadProgram()
-                                        }
-                                        Text {
-                                            objectName: "programExitStatus"
-                                            Layout.fillWidth: true
-                                            visible: programExitRow.status !== "idle"
-                                            text: programExitRow.status === "pending" ? qsTr("Waiting for payload response")
-                                                  : programExitRow.status === "success" ? qsTr("Exit command acknowledged")
-                                                  : programExitRow.status === "failed" ? qsTr("Exit command failed")
-                                                  : programExitRow.status === "timeout" ? qsTr("No response received. Check the device backend.")
-                                                  : programExitRow.status === "uncertain" ? qsTr("Exit result unconfirmed. Check the device backend.") : ""
-                                            color: programExitRow.status === "success" ? "#23835f"
-                                                   : programExitRow.status === "failed" ? "#a34049"
-                                                   : programExitRow.status === "pending" ? "#176b83" : "#96621d"
-                                            font.family: ScreenTools.normalFontFamily
-                                            font.pointSize: ScreenTools.smallFontPointSize
-                                            wrapMode: Text.Wrap
-                                        }
-                                    }
-                                }
+                                ProgramControlRow { restart: true }
+                                ProgramControlRow { restart: false; showSeparator: false }
                             }
                         }
                     }
