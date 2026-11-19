@@ -427,7 +427,23 @@ file(GLOB_RECURSE ANDROID_CUSTOM_SOURCES CONFIGURE_DEPENDS
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Android/*.h
 )
 
+# Cache metadata resources during vehicle initialization. Reuse the native
+# headers/moc and compile only the custom implementations in the app target.
+set_source_files_properties(
+    "${CMAKE_SOURCE_DIR}/src/Utilities/FileSystem/QGCFileDownload.cc"
+    "${CMAKE_SOURCE_DIR}/src/Utilities/FileSystem/QGCCachedFileDownload.cc"
+    "${CMAKE_SOURCE_DIR}/src/Vehicle/ComponentInformation/ComponentInformationManager.cc"
+    DIRECTORY "${CMAKE_SOURCE_DIR}"
+    PROPERTIES HEADER_FILE_ONLY TRUE
+)
+
 set(CUSTOM_SOURCES
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/Utilities/FileSystem/ComponentMetadataCache.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/Utilities/FileSystem/ComponentMetadataCache.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/Vehicle/ComponentInformation/ComponentInformationManager.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/Utilities/FileSystem/FileDownloadPolicy.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/Utilities/FileSystem/QGCFileDownload.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/Utilities/FileSystem/QGCCachedFileDownload.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/src/CustomPlugin.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/src/CustomPlugin.h
     ${CMAKE_CURRENT_SOURCE_DIR}/src/FuelCellController/FuelCellControllerManager.cc
@@ -482,6 +498,34 @@ set(CUSTOM_INCLUDE_DIRECTORIES
 if(QGC_BUILD_TESTING AND NOT ANDROID AND NOT IOS)
     find_package(Qt6 REQUIRED COMPONENTS Test)
     enable_testing()
+
+    qt_add_executable(FileDownloadRecoveryTest
+        test/Utilities/FileSystem/FileDownloadRecoveryTest.cc
+        test/Utilities/FileSystem/FileDownloadRecoveryTest.qrc
+        src/Utilities/FileSystem/FileDownloadPolicy.h
+        src/Utilities/FileSystem/ComponentMetadataCache.h
+        src/Utilities/FileSystem/ComponentMetadataCache.cc
+        src/Utilities/FileSystem/QGCFileDownload.cc
+        src/Utilities/FileSystem/QGCCachedFileDownload.cc
+        ${CMAKE_SOURCE_DIR}/src/Utilities/FileSystem/QGCFileDownload.h
+        ${CMAKE_SOURCE_DIR}/src/Utilities/FileSystem/QGCCachedFileDownload.h
+        ${CMAKE_SOURCE_DIR}/src/Utilities/Compression/QGCLZMA.cc
+        ${CMAKE_SOURCE_DIR}/src/Utilities/Compression/QGCLZMA.h
+    )
+    target_include_directories(FileDownloadRecoveryTest PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/test/Utilities/FileSystem/Stubs
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/Utilities/FileSystem
+        ${CMAKE_SOURCE_DIR}/src/Utilities/FileSystem
+        ${CMAKE_SOURCE_DIR}/src/Utilities/Compression
+    )
+    target_link_libraries(FileDownloadRecoveryTest PRIVATE Qt6::Core Qt6::Network Qt6::Test xz)
+    add_test(NAME FileDownloadRecoveryTest COMMAND $<TARGET_FILE:FileDownloadRecoveryTest>)
+    add_custom_target(check_file_download_recovery
+        COMMAND $<TARGET_FILE:FileDownloadRecoveryTest>
+        DEPENDS FileDownloadRecoveryTest
+        WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
+        USES_TERMINAL
+    )
 
     qt_add_executable(RoukeProtocolTest
         test/Gimbal/RoukeProtocolTest.cc

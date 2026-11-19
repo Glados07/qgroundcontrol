@@ -1704,6 +1704,38 @@
         <source>Rouke acknowledged %1 after an earlier timeout or partial send. Without a transaction ID, device state remains unknown until a new endpoint session.</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>No time synchronization response. Check the connection and retry.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Use the time synchronization control to select the target device.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The ground station date and time are invalid.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Waiting for the device to confirm time synchronization.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A response arrived after an earlier unconfirmed request. Check the device time.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Time synchronization confirmed by the device.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The device rejected time synchronization.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Time synchronization was interrupted by a connection change. Use Sync time to try again.</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>RoukeControlManager</name>
@@ -1753,6 +1785,10 @@
     </message>
     <message>
         <source>Timed out stopping Rouke local video recording.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Failed to stop Rouke local video recording.</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -2025,6 +2061,102 @@
         <source>Integer: 30–15000 cm</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>Onboard computer</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Last submitted: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Not synchronized</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Payload device</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sync time</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Synchronizing…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Waiting for device response</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Device time</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Time</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Automatically synchronized once after connection at startup. You can synchronize again here.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Ground station time</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Control</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Exiting…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Exit program</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Waiting for payload response</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Exit command acknowledged</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Exit command failed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No response received. Check the device backend.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Exit result unconfirmed. Check the device backend.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Restarting…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Restart program</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Restart command acknowledged</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Restart command failed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Restart result unconfirmed. Check the device backend.</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>CameraPayloadSelector</name>
@@ -2077,6 +2209,19 @@
     <message>
         <location filename="../src/UI/AppSettings/FuelCellTelemetrySettingsGroup.qml" line="40"/>
         <source>Onboard computer UDP port</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>GeneralSettings</name>
+    <message>
+        <location filename="../src/UI/AppSettings/GeneralSettings.qml" line="165"/>
+        <source>Flight Controller Resources</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/UI/AppSettings/GeneralSettings.qml" line="170"/>
+        <source>Update on Next Connection</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

@@ -43,6 +43,7 @@ class RoukeProtocolTest : public QObject
 
 private slots:
     void documentedRequest();
+    void timeSyncTargetRouting();
     void utf8AndAcknowledgement();
     void relayCapacityBoundary();
     void documentedCommandCapacity();
@@ -72,6 +73,26 @@ void RoukeProtocolTest::documentedRequest()
     QCOMPARE(decoded.value(QStringLiteral("source")).toString(), QStringLiteral("msdk"));
     QCOMPARE(decoded.value(QStringLiteral("target")).toString(), QStringLiteral("psdk"));
     QVERIFY(error.isEmpty());
+}
+
+void RoukeProtocolTest::timeSyncTargetRouting()
+{
+    const QJsonObject data{{"year", 2026}, {"month", 6}, {"day", 11},
+                           {"hour", 15}, {"minute", 30}, {"second", 46}};
+    for (const QString &target : {QString("osdk"), QString("psdk")}) {
+        QString error;
+        QJsonObject request;
+        const auto frame = RoukeProtocol::encodeRequest("time_sync", data, &error, target);
+        QVERIFY(error.isEmpty());
+        QVERIFY(RoukeProtocol::decodeFrame(frame, &request));
+        QCOMPARE(request.value("target").toString(), target);
+        QCOMPARE(request.value("source").toString(), QString("msdk"));
+        QCOMPARE(request.value("data").toObject(), data);
+        QCOMPARE(RoukeProtocol::splitFrame(frame).size(), 2);
+    }
+    QString error;
+    QVERIFY(RoukeProtocol::encodeRequest("time_sync", data, &error, "msdk").isEmpty());
+    QVERIFY(!error.isEmpty());
 }
 
 void RoukeProtocolTest::utf8AndAcknowledgement()

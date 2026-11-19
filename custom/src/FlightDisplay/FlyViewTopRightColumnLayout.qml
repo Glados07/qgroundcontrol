@@ -36,12 +36,14 @@ ColumnLayout {
     property bool _roukeEnabled: Boolean(_roukeManager && _roukeManager.enabled)
     property bool _usePrivateCameraControl: _a8Enabled || _roukeEnabled
     property int _selectedCamera: 0 // 0: A8 Mini, 1: Rouke
+    readonly property string _mainViewKey: typeof _cameraMainViewKey !== "undefined"
+                                           ? _cameraMainViewKey : "map"
     function selectCamera(cameraIndex) {
         if (_selectedCamera === cameraIndex) {
             return
         }
 
-        if (cameraControlLoader.item
+        if (cameraControlLoader && cameraControlLoader.item
                 && typeof cameraControlLoader.item.closeTransientUi === "function") {
             cameraControlLoader.item.closeTransientUi()
         }
@@ -56,9 +58,22 @@ ColumnLayout {
         }
     }
 
-    on_A8EnabledChanged: normalizeSelectedCamera()
-    on_RoukeEnabledChanged: normalizeSelectedCamera()
-    Component.onCompleted: normalizeSelectedCamera()
+    function syncCameraToMainView() {
+        if (_mainViewKey === "video1" && _a8Enabled) {
+            selectCamera(0)
+        } else if (_mainViewKey === "video2" && _roukeEnabled) {
+            selectCamera(1)
+        } else {
+            // Map/mission view preserves the user's current panel. Disabled
+            // camera modules still use the existing enabled-module fallback.
+            normalizeSelectedCamera()
+        }
+    }
+
+    on_MainViewKeyChanged: syncCameraToMainView()
+    on_A8EnabledChanged: syncCameraToMainView()
+    on_RoukeEnabledChanged: syncCameraToMainView()
+    Component.onCompleted: syncCameraToMainView()
 
     TerrainProgress {
         Layout.alignment:       Qt.AlignTop | Qt.AlignRight

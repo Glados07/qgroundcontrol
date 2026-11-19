@@ -5,6 +5,7 @@
 
 #include "RoukePayloadController.h"
 #include "RoukeGimbalController.h"
+#include <QtCore/QMap>
 #include <QtCore/QPointer>
 #include <QtCore/QSize>
 #include <QtCore/QStringList>
@@ -33,6 +34,9 @@ class RoukeControlManager : public QObject
     Q_PROPERTY(QString lastError READ lastError NOTIFY stateChanged)
     Q_PROPERTY(QVariantMap cameraParameters READ cameraParameters NOTIFY stateChanged)
     Q_PROPERTY(QVariantMap cameraParameterVerification READ cameraParameterVerification NOTIFY stateChanged)
+    Q_PROPERTY(QVariantMap timeSyncStates READ timeSyncStates NOTIFY stateChanged)
+    Q_PROPERTY(QString programExitStatus READ programExitStatus NOTIFY stateChanged)
+    Q_PROPERTY(QString programRestartStatus READ programRestartStatus NOTIFY stateChanged)
     Q_PROPERTY(QString pendingParameter READ pendingParameter NOTIFY stateChanged)
     Q_PROPERTY(bool sdCardStatusKnown READ sdCardStatusKnown NOTIFY stateChanged)
     Q_PROPERTY(bool sdCardInserted READ sdCardInserted NOTIFY stateChanged)
@@ -65,6 +69,9 @@ public:
     QString lastError() const { return _controller.lastError(); }
     QVariantMap cameraParameters() const { return _controller.cameraParameters(); }
     QVariantMap cameraParameterVerification() const { return _controller.cameraParameterVerification(); }
+    QVariantMap timeSyncStates() const { return _controller.timeSyncStates(); }
+    QString programExitStatus() const { return _controller.programExitStatus(); }
+    QString programRestartStatus() const { return _controller.programRestartStatus(); }
     QString pendingParameter() const { return _controller.pendingParameter(); }
     bool sdCardStatusKnown() const { return _controller.sdCardStatusKnown(); }
     bool sdCardInserted() const { return _controller.sdCardInserted(); }
@@ -91,6 +98,9 @@ public:
         { return _controller.requestCameraParameter(key); }
     Q_INVOKABLE void refreshCameraParameters();
     Q_INVOKABLE void cancelCameraParameterRefresh();
+    Q_INVOKABLE bool synchronizeTime(const QString &target) { return _controller.synchronizeTime(target); }
+    Q_INVOKABLE bool exitPayloadProgram();
+    Q_INVOKABLE bool restartPayloadProgram();
     Q_INVOKABLE bool centerGimbal() { return _gimbalController.centerGimbal(); }
 
     void updateUniRcGimbalChannels(qint16 channel11, qint16 channel12, qint16 channel14)
@@ -164,7 +174,7 @@ private:
     QString _localRecordingFileBase;
     QString _localRecordingOutputFile;
     QStringList _issuedLocalRecordingFileBases;
-    QStringList _detachedRecordingOutputs;
+    QMap<QString, QPointer<VideoReceiver>> _detachedRecordingOutputs;
     quint64 _localRecordingSegmentCounter = 0;
     QString _localMediaError;
     bool _shuttingDown = false;

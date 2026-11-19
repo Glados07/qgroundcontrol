@@ -31,6 +31,7 @@ static_assert(sizeof(mavlink_vk_payload_data_relay_t::data) == 128,
 constexpr int kCommandTimeoutMs = 3500;
 constexpr int kResponseTimeoutMs = 15000;
 constexpr int kSdCardFreshnessMs = 25000;
+constexpr int kStartupTimeSyncProbeIntervalMs = 5000;
 // Local recovery limits, not additional fields in the manufacturer's protocol.
 constexpr int kPartialFrameTimeoutMs = 3500;
 constexpr int kMaxResponseStreams = 8;
@@ -116,7 +117,10 @@ bool isParameterRead(const CameraParameter &parameter, const QString &command,
 
 QString traceCommand(const QString &command)
 {
-    if (parameterForCommand(command) || command == QStringLiteral("gimbal_speed_ctrl")
+    if (parameterForCommand(command) || command == QStringLiteral("time_sync")
+        || command == QStringLiteral("get_version")
+        || command == QStringLiteral("program_exit") || command == QStringLiteral("program_restart")
+        || command == QStringLiteral("gimbal_speed_ctrl")
         || command == QStringLiteral("gimbal_center") || command == QStringLiteral("get_sdcard_capacity")
         || command == QStringLiteral("lr1_record") || command == QStringLiteral("lr1_switch_view")
         || command == QStringLiteral("lr1_take_photo") || command == QStringLiteral("lr1_focus")) return command;
@@ -129,6 +133,9 @@ QStringList traceFields(const QString &command, const QJsonObject &data)
     if (const auto *parameter = parameterForCommand(command)) {
         fields.append(QString::fromLatin1(parameter->field));
         if (parameter->operation) fields.append(QString::fromLatin1(parameter->operation));
+    } else if (command == QStringLiteral("time_sync")) {
+        fields = QStringList{QStringLiteral("year"), QStringLiteral("month"), QStringLiteral("day"),
+                            QStringLiteral("hour"), QStringLiteral("minute"), QStringLiteral("second")};
     } else if (command == QStringLiteral("gimbal_speed_ctrl")) {
         fields = QStringList{QStringLiteral("yaw_speed"), QStringLiteral("pitch_speed"), QStringLiteral("roll_speed")};
     } else if (command == QStringLiteral("get_sdcard_capacity")) {
@@ -152,6 +159,25 @@ QStringList traceFields(const QString &command, const QJsonObject &data)
 RoukePayloadController::RoukePayloadController(QObject *parent)
     : QObject(parent)
 {
+    _startupTimeSyncProbeTimer.setInterval(kStartupTimeSyncProbeIntervalMs);
+    _startupTimeSyncProbeTimer.setTimerType(Qt::PreciseTimer);
+    connect(&_startupTimeSyncProbeTimer, &QTimer::timeout, this, &RoukePayloadController::_probeStartupTimeSyncPeers);
+    for (std::size_t index = 0; index < _timeSync.size(); ++index) {
+        auto &state = _timeSync[index];
+        state.timer = new QTimer(this);
+        state.timer->setSingleShot(true);
+        state.timer->setInterval(kCommandTimeoutMs);
+        connect(state.timer, &QTimer::timeout, this, [this, index]() {
+            auto &state = _timeSync[index];
+            if (state.status != QStringLiteral("pending")) return;
+            state.uncertain = true;
+            state.status = QStringLiteral("timeout");
+            state.message = tr("No time synchronization response. Check the connection and retry.");
+            qCWarning(RoukePayloadLog) << "ROUKE_TIME_SYNC target" << (index == 0 ? "osdk" : "psdk")
+                << "result timeout serial" << state.serial;
+            emit stateChanged();
+        });
+    }
     _parameterReadTimer.setSingleShot(true);
     _parameterReadTimer.setInterval(0);
     connect(&_parameterReadTimer, &QTimer::timeout, this, &RoukePayloadController::_dispatchParameterRead);
@@ -214,8 +240,9 @@ void RoukePayloadController::setConfiguration(bool enabled, const QString &host,
     if (_speedMayBeActive && available()) {
         (void) sendGimbalSpeed(0, 0);
     }
+    const bool sameTimeSyncEndpoint = _host == address && _port == port && _payloadAddress == payloadAddress;
     _enabled = false;
-    _reset();
+    _reset(sameTimeSyncEndpoint);
     _socket.close();
     _enabled = enabled;
     _host = address;
@@ -251,6 +278,7 @@ void RoukePayloadController::setConfiguration(bool enabled, const QString &host,
                .arg(_payloadAddress).arg(_enabled).arg(available());
     if (_enabled) _receiveDiagnosticTimer.start();
     if (RoukePayloadTraceLog().isDebugEnabled()) _logReceiveDiagnostics("configured");
+    _updateStartupTimeSyncProbe();
     emit stateChanged();
 }
 
@@ -261,9 +289,33 @@ bool RoukePayloadController::available() const
         && _host.protocol() == QAbstractSocket::IPv4Protocol && _port != 0;
 }
 
-void RoukePayloadController::_reset()
+void RoukePayloadController::_reset(bool preserveTimeSyncResults)
 {
     ++_configurationSerial;
+    for (QString *status : {&_programExitStatus, &_programRestartStatus}) {
+        if (!preserveTimeSyncResults) {
+            *status = QStringLiteral("idle");
+        } else if (*status == QStringLiteral("pending")) {
+            *status = QStringLiteral("failed");
+        }
+    }
+    _startupTimeSyncQueued = false;
+    _startupTimeSyncProbeTimer.stop();
+    _timeSyncPeerSeen = {};
+    for (auto &state : _timeSync) {
+        state.timer->stop();
+        ++state.serial;
+        if (!preserveTimeSyncResults) {
+            state.status = QStringLiteral("idle");
+            state.time.clear();
+            state.message.clear();
+            state.uncertain = false;
+        } else if (state.status == QStringLiteral("pending")) {
+            state.status = QStringLiteral("failed");
+            state.uncertain = true;
+            state.message = tr("Time synchronization was interrupted by a connection change. Use Sync time to try again.");
+        }
+    }
     _parameterReadTimer.stop();
     _parameterReadQueue.clear();
     _parameterReadReasons.clear();
@@ -397,6 +449,10 @@ void RoukePayloadController::_rememberUncertainRequest(const QString &command, c
 
 bool RoukePayloadController::sendCommand(const QString &command, const QJsonObject &data)
 {
+    if (command == QStringLiteral("time_sync")) {
+        _setError(tr("Use the time synchronization control to select the target device."));
+        return false;
+    }
     if (command == QStringLiteral("get_sdcard_capacity")) return requestSdCardStatus();
     if (command == QStringLiteral("gimbal_center")) return centerGimbal();
     if (command == QStringLiteral("gimbal_speed_ctrl")) {
@@ -415,6 +471,7 @@ bool RoukePayloadController::sendCommand(const QString &command, const QJsonObje
         _setError(tr("Wait for the pending Rouke command acknowledgement."));
         return false;
     }
+    QString *programStatus = _programCommandStatus(command);
     const bool recordingCommand = command == QStringLiteral("lr1_record");
     const bool startRecording = data.value(QStringLiteral("action")).toInt(-1) == 0;
     if (recordingCommand) {
@@ -430,6 +487,7 @@ bool RoukePayloadController::sendCommand(const QString &command, const QJsonObje
     }
     QString error;
     if (!_writeCommand(command, data, &error)) {
+        if (programStatus) *programStatus = QStringLiteral("failed");
         if (recordingCommand && _uncertainCommands.contains(command)) {
             auto &intent = _recordingIntents[_recordingEndpointKey()];
             intent.stopRequired = true;
@@ -450,6 +508,20 @@ bool RoukePayloadController::sendCommand(const QString &command, const QJsonObje
     ++_requestSerial;
     _pendingCommand = command;
     _pendingData = data;
+    if (programStatus) {
+        *programStatus = QStringLiteral("pending");
+        // The maintenance action retires unsent camera work. Neither its ACK
+        // nor a later first video frame should restart initialization reads.
+        _parameterReadTimer.stop();
+        _parameterReadQueue.clear();
+        _parameterReadReasons.clear();
+        _parameterInitializationStages |= 1 | 2 | 4;
+        for (auto it = _parameterVerification.begin(); it != _parameterVerification.end(); ++it) {
+            if (it.value().toString() == QStringLiteral("verifying")) it.value() = QStringLiteral("unverified");
+        }
+        _startupTimeSyncHandled[1] = true;
+        _updateStartupTimeSyncProbe();
+    }
     if (const auto *parameter = parameterForCommand(command)) {
         const QString key = QString::fromLatin1(parameter->key);
         if (isParameterRead(*parameter, command, data)) {
@@ -468,15 +540,32 @@ bool RoukePayloadController::sendCommand(const QString &command, const QJsonObje
     return true;
 }
 
+bool RoukePayloadController::exitPayloadProgram()
+{
+    return sendCommand(QStringLiteral("program_exit"), {});
+}
+
+bool RoukePayloadController::restartPayloadProgram()
+{
+    return sendCommand(QStringLiteral("program_restart"), {});
+}
+
+QString *RoukePayloadController::_programCommandStatus(const QString &command)
+{
+    if (command == QStringLiteral("program_exit")) return &_programExitStatus;
+    if (command == QStringLiteral("program_restart")) return &_programRestartStatus;
+    return nullptr;
+}
+
 bool RoukePayloadController::_writeCommand(const QString &command, const QJsonObject &data,
-                                            QString *error)
+                                            QString *error, const QString &target)
 {
     if (!available()) {
         qCDebug(RoukePayloadTraceLog) << "ROUKE_TX_FAIL cmd" << traceCommand(command) << "reason endpoint-unavailable";
         *error = tr("Rouke controls need an enabled UDP endpoint and a configured payload address.");
         return false;
     }
-    const QByteArray frame = RoukeProtocol::encodeRequest(command, data, error);
+    const QByteArray frame = RoukeProtocol::encodeRequest(command, data, error, target);
     if (frame.isEmpty()) {
         return false;
     }
@@ -501,7 +590,7 @@ bool RoukePayloadController::_writeCommand(const QString &command, const QJsonOb
             << "operation" << (parameter ? (isParameterRead(*parameter, command, data) ? "read" : "write") : "action")
             << "payloadAddress" << _payloadAddress
             << "fields" << traceFields(command, data) << "innerBytes" << frame.size()
-            << "fragments" << fragments.size();
+            << "fragments" << fragments.size() << "target" << target;
     }
     // No event-loop yield between writes: another command cannot interleave
     // fragments. Each UDP datagram carries one complete MAVLink 2 packet, while
@@ -531,7 +620,11 @@ bool RoukePayloadController::_writeCommand(const QString &command, const QJsonOb
                 << "socketError" << _socket.error() << "written" << written << "expected" << count;
             // Never retry an ambiguous partially delivered command automatically.
             if (index > 0) {
-                _rememberUncertainRequest(command, data);
+                if (command == QStringLiteral("time_sync")) {
+                    _timeSync[target == QStringLiteral("osdk") ? 0 : 1].uncertain = true;
+                } else if (command != QStringLiteral("get_version")) {
+                    _rememberUncertainRequest(command, data);
+                }
                 if (command == QStringLiteral("lr1_record")) _recordingKnown = false;
                 if (command == QStringLiteral("lr1_switch_view")) _viewKnown = false;
                 const auto *parameter = parameterForCommand(command);
@@ -543,6 +636,146 @@ bool RoukePayloadController::_writeCommand(const QString &command, const QJsonOb
         }
     }
     return true;
+}
+
+QVariantMap RoukePayloadController::timeSyncStates() const
+{
+    QVariantMap result;
+    for (std::size_t index = 0; index < _timeSync.size(); ++index) {
+        const auto &state = _timeSync[index];
+        result.insert(index == 0 ? QStringLiteral("osdk") : QStringLiteral("psdk"),
+            QVariantMap{{QStringLiteral("status"), state.status},
+                        {QStringLiteral("time"), state.time},
+                        {QStringLiteral("message"), state.message}});
+    }
+    return result;
+}
+
+void RoukePayloadController::enableStartupTimeSync()
+{
+    _startupTimeSyncEnabled = true;
+    _scheduleStartupTimeSync();
+}
+
+void RoukePayloadController::_updateStartupTimeSyncProbe()
+{
+    bool needed = false;
+    for (std::size_t index = 0; index < _timeSync.size(); ++index) {
+        needed = needed || (!_timeSyncPeerSeen[index] && !_startupTimeSyncHandled[index]);
+    }
+    if (!_startupTimeSyncEnabled || !available() || !needed) {
+        _startupTimeSyncProbeTimer.stop();
+    } else if (!_startupTimeSyncProbeTimer.isActive()) {
+        // Allow unsolicited device heartbeats to arrive first, then discover
+        // each still-unseen device without depending on the other peer.
+        _startupTimeSyncProbeTimer.start();
+    }
+}
+
+void RoukePayloadController::_probeStartupTimeSyncPeers()
+{
+    _updateStartupTimeSyncProbe();
+    if (!_startupTimeSyncProbeTimer.isActive()) return;
+    for (std::size_t index = 0; index < _timeSync.size(); ++index) {
+        if (_timeSyncPeerSeen[index] || _startupTimeSyncHandled[index]) continue;
+        const QString target = index == 0 ? QStringLiteral("osdk") : QStringLiteral("psdk");
+        // M400 3.6.10: a read-only discovery request, independent of camera
+        // and time-sync pending state. Failure does not consume startup work.
+        QString error;
+        (void) _writeCommand(QStringLiteral("get_version"), {}, &error, target);
+    }
+}
+
+void RoukePayloadController::_scheduleStartupTimeSync()
+{
+    _updateStartupTimeSyncProbe();
+    if (!_startupTimeSyncEnabled || _startupTimeSyncQueued || !available()) return;
+    bool needed = false;
+    for (std::size_t index = 0; index < _timeSync.size(); ++index) {
+        needed = needed || (_timeSyncPeerSeen[index] && !_startupTimeSyncHandled[index]);
+    }
+    if (!needed) return;
+    _startupTimeSyncQueued = true;
+    const quint64 configurationSerial = _configurationSerial;
+    // Finish the current receive batch before sending. Its frames cannot
+    // acknowledge a request that was not yet submitted when they arrived.
+    QTimer::singleShot(0, this, [this, configurationSerial]() {
+        if (configurationSerial != _configurationSerial) return;
+        _startupTimeSyncQueued = false;
+        if (!available()) return;
+        for (std::size_t index = 0; index < _timeSync.size(); ++index) {
+            if (!_timeSyncPeerSeen[index] || _startupTimeSyncHandled[index]) continue;
+            _startupTimeSyncHandled[index] = true;
+            const QString target = index == 0 ? QStringLiteral("osdk") : QStringLiteral("psdk");
+            qCInfo(RoukePayloadLog) << "ROUKE_TIME_SYNC target" << target << "trigger startup-connected";
+            (void) synchronizeTime(target);
+            if (configurationSerial != _configurationSerial) return;
+        }
+    });
+}
+
+bool RoukePayloadController::synchronizeTime(const QString &target, const QDateTime &localTime)
+{
+    if (target != QStringLiteral("osdk") && target != QStringLiteral("psdk")) return false;
+    auto &state = _timeSync[target == QStringLiteral("osdk") ? 0 : 1];
+    if (state.status == QStringLiteral("pending")) return false;
+    if (!localTime.isValid() || localTime.date().year() < 1 || localTime.date().year() > 9999) {
+        state.status = QStringLiteral("failed");
+        state.message = tr("The ground station date and time are invalid.");
+        emit stateChanged();
+        return false;
+    }
+    const QDate date = localTime.date();
+    const QTime time = localTime.time();
+    const QJsonObject data{{QStringLiteral("year"), date.year()}, {QStringLiteral("month"), date.month()},
+                          {QStringLiteral("day"), date.day()}, {QStringLiteral("hour"), time.hour()},
+                          {QStringLiteral("minute"), time.minute()}, {QStringLiteral("second"), time.second()}};
+    QString error;
+    // Invalid dates and unavailable endpoints do not consume the startup task.
+    // A real send attempt does, even if it fails or later times out.
+    if (available()) {
+        _startupTimeSyncHandled[target == QStringLiteral("osdk") ? 0 : 1] = true;
+        _updateStartupTimeSyncProbe();
+    }
+    state.time = localTime.toString(QStringLiteral("yyyy-MM-dd HH:mm:ss t"));
+    if (!_writeCommand(QStringLiteral("time_sync"), data, &error, target)) {
+        state.status = QStringLiteral("failed");
+        state.message = error;
+        emit stateChanged();
+        return false;
+    }
+    ++state.serial;
+    state.status = QStringLiteral("pending");
+    state.message = tr("Waiting for the device to confirm time synchronization.");
+    state.timer->start();
+    qCInfo(RoukePayloadLog) << "ROUKE_TIME_SYNC target" << target
+        << "result pending serial" << state.serial << "localTime" << state.time;
+    emit stateChanged();
+    return true;
+}
+
+void RoukePayloadController::_handleTimeSyncAck(const QJsonObject &object, const TimeSyncSerials &serials)
+{
+    const QString source = object.value(QStringLiteral("source")).toString();
+    const std::size_t index = source == QStringLiteral("osdk") ? 0 : 1;
+    auto &state = _timeSync[index];
+    if (object.value(QStringLiteral("type")).toString() != QStringLiteral("ack")
+        || state.status != QStringLiteral("pending") || serials[index] != state.serial) return;
+    state.timer->stop();
+    const int code = object.value(QStringLiteral("code")).toInt(-1);
+    if (state.uncertain) {
+        state.status = QStringLiteral("uncertain");
+        state.message = tr("A response arrived after an earlier unconfirmed request. Check the device time.");
+    } else if (code == 0) {
+        state.status = QStringLiteral("success");
+        state.message = tr("Time synchronization confirmed by the device.");
+    } else {
+        state.status = QStringLiteral("failed");
+        state.message = tr("The device rejected time synchronization.");
+    }
+    qCInfo(RoukePayloadLog) << "ROUKE_TIME_SYNC target" << source
+        << "result" << state.status << "code" << code << "serial" << state.serial;
+    emit stateChanged();
 }
 
 bool RoukePayloadController::takePhoto()
@@ -971,6 +1204,7 @@ void RoukePayloadController::_readDatagrams()
         const quint64 requestSerial = _requestSerial;
         const quint64 centerSerial = _centerSerial;
         const quint64 sdCardSerial = _sdCardRequestSerial;
+        const TimeSyncSerials timeSyncSerials{{_timeSync[0].serial, _timeSync[1].serial}};
         bool completeMavlink = false;
         for (const char byte : datagram.data()) {
             mavlink_message_t message{};
@@ -981,7 +1215,7 @@ void RoukePayloadController::_readDatagrams()
                 ++_receiveDiagnostics.badMavlink;
             } else if (framing == MAVLINK_FRAMING_OK) {
                 completeMavlink = true;
-                _handleMessage(message, requestSerial, centerSerial, sdCardSerial);
+                _handleMessage(message, requestSerial, centerSerial, sdCardSerial, timeSyncSerials);
                 if (_configurationSerial != configurationSerial) break;
             }
         }
@@ -992,7 +1226,8 @@ void RoukePayloadController::_readDatagrams()
 }
 
 void RoukePayloadController::_handleMessage(const mavlink_message_t &message, quint64 requestSerial,
-                                           quint64 centerSerial, quint64 sdCardSerial)
+                                           quint64 centerSerial, quint64 sdCardSerial,
+                                           const TimeSyncSerials &timeSyncSerials)
 {
     if (message.magic != MAVLINK_STX || message.msgid != MAVLINK_MSG_ID_VK_PAYLOAD_DATA_RELAY) {
         ++_receiveDiagnostics.otherMavlink;
@@ -1042,6 +1277,7 @@ void RoukePayloadController::_handleMessage(const mavlink_message_t &message, qu
         quint64 requestSerial;
         quint64 centerSerial;
         quint64 sdCardSerial;
+        TimeSyncSerials timeSyncSerials;
         QStringList traceFragments;
     };
     QList<Response> responses;
@@ -1054,6 +1290,7 @@ void RoukePayloadController::_handleMessage(const mavlink_message_t &message, qu
             stream.requestSerial = requestSerial;
             stream.centerSerial = centerSerial;
             stream.sdCardSerial = sdCardSerial;
+            stream.timeSyncSerials = timeSyncSerials;
             stream.traceFragments.clear();
         }
         if (RoukePayloadTraceLog().isDebugEnabled() && (index == 0 || !buffered)) {
@@ -1073,32 +1310,44 @@ void RoukePayloadController::_handleMessage(const mavlink_message_t &message, qu
             stream.requestSerial = requestSerial;
             stream.centerSerial = centerSerial;
             stream.sdCardSerial = sdCardSerial;
+            stream.timeSyncSerials = timeSyncSerials;
         }
         for (const auto &object : objects) {
             responses.append({object, stream.requestSerial, stream.centerSerial, stream.sdCardSerial,
-                              stream.traceFragments});
+                              stream.timeSyncSerials, stream.traceFragments});
         }
     }
     if (!stream.decoder.hasPendingData()) _responseStreams.remove(key);
     const quint64 configurationSerial = _configurationSerial;
     for (const auto &response : responses) {
         _handleFrame(response.object, relay.payload_addr, response.requestSerial, response.centerSerial,
-                     response.sdCardSerial, response.traceFragments);
+                     response.sdCardSerial, response.traceFragments, response.timeSyncSerials);
         if (_configurationSerial != configurationSerial) break;
     }
 }
 
 void RoukePayloadController::_handleFrame(const QJsonObject &object, uint16_t payloadAddress,
                                         quint64 requestSerial, quint64 centerSerial, quint64 sdCardSerial,
-                                        const QStringList &traceFragments)
+                                        const QStringList &traceFragments, const TimeSyncSerials &timeSyncSerials)
 {
     ++_receiveDiagnostics.innerFrames;
-    if (object.value(QStringLiteral("source")).toString() != QStringLiteral("psdk")
+    const QString source = object.value(QStringLiteral("source")).toString();
+    const bool timeSync = object.value(QStringLiteral("cmd")).toString() == QStringLiteral("time_sync");
+    const bool boxTimeAck = source == QStringLiteral("osdk") && timeSync
+        && object.value(QStringLiteral("type")).toString() == QStringLiteral("ack");
+    const bool versionAck = object.value(QStringLiteral("cmd")).toString() == QStringLiteral("get_version")
+        && object.value(QStringLiteral("type")).toString() == QStringLiteral("ack");
+    const bool boxVersionAck = source == QStringLiteral("osdk") && versionAck;
+    const bool heartbeat = object.value(QStringLiteral("cmd")).toString() == QStringLiteral("heartbeat")
+        && object.value(QStringLiteral("type")).toString() == QStringLiteral("req")
+        && object.value(QStringLiteral("code")).toInt(-1) == 0;
+    const bool boxHeartbeat = source == QStringLiteral("osdk") && heartbeat;
+    if ((source != QStringLiteral("psdk") && !boxTimeAck && !boxHeartbeat && !boxVersionAck)
         || object.value(QStringLiteral("target")).toString() != QStringLiteral("msdk")) {
         ++_receiveDiagnostics.rejectedRoute;
         return;
     }
-    _discoveredPayloadAddress = payloadAddress;
+    if (source == QStringLiteral("psdk")) _discoveredPayloadAddress = payloadAddress;
     // Discovery is informational only; never guess or auto-assign an address.
     if (_payloadAddress < 0 || payloadAddress != _payloadAddress) {
         ++_receiveDiagnostics.rejectedPayload;
@@ -1107,9 +1356,38 @@ void RoukePayloadController::_handleFrame(const QJsonObject &object, uint16_t pa
     }
     ++_receiveDiagnostics.matchedFrames;
     _lastMatchedFrameAge.restart();
-    _responding = true;
-    _responseTimer.start();
-    if (_parameterInitializationStages) _initializeParameterStage(4);
+    if (source == QStringLiteral("psdk")) _timeSyncPeerSeen[1] = true;
+    const QJsonValue osdkOnline = object.value(QStringLiteral("data")).toObject().value(QStringLiteral("isOsdkOnline"));
+    if (boxHeartbeat || boxTimeAck || boxVersionAck || (heartbeat && osdkOnline.isBool() && osdkOnline.toBool())) {
+        _timeSyncPeerSeen[0] = true;
+    }
+    _scheduleStartupTimeSync();
+    if (boxHeartbeat) {
+        qCDebug(RoukePayloadTraceLog) << "ROUKE_RX cmd heartbeat source osdk" << "payloadAddress" << payloadAddress;
+        return;
+    }
+    // AI-box time ACKs must not make a disconnected payload appear online or
+    // trigger its camera initialization reads.
+    if (source == QStringLiteral("psdk")) {
+        _responding = true;
+        _responseTimer.start();
+        if (_parameterInitializationStages) _initializeParameterStage(4);
+    }
+    if (versionAck) {
+        // Even a rejected version query proves device communication, but it
+        // cannot acknowledge a time-sync or any pending camera operation.
+        emit stateChanged();
+        return;
+    }
+    if (timeSync) {
+        qCDebug(RoukePayloadTraceLog) << "ROUKE_RX cmd time_sync source" << source
+            << "ack" << (object.value(QStringLiteral("type")).toString() == QStringLiteral("ack"))
+            << "code" << object.value(QStringLiteral("code")).toInt(-1)
+            << "payloadAddress" << payloadAddress << "fragments" << traceFragments;
+        _handleTimeSyncAck(object, timeSyncSerials);
+        emit stateChanged();
+        return;
+    }
     const QString command = object.value(QStringLiteral("cmd")).toString();
     const bool isAck = object.value(QStringLiteral("type")).toString() == QStringLiteral("ack");
     const bool accepted = object.value(QStringLiteral("code")).toInt(-1) == 0;
@@ -1284,6 +1562,10 @@ void RoukePayloadController::_handleFrame(const QJsonObject &object, uint16_t pa
     // A legal unequal report has its own mismatch state; other failed reads
     // cannot retain a previous verified marker for the latest refresh attempt.
     _finishParameterVerification(command, success, accepted && validReadReport);
+    if (QString *status = _programCommandStatus(command)) {
+        *status = success ? QStringLiteral("success")
+            : accepted ? QStringLiteral("uncertain") : QStringLiteral("failed");
+    }
     _pendingStartCreatedIntent = false;
     qCDebug(RoukePayloadTraceLog) << "ROUKE_RX_RESULT cmd" << traceCommand(command)
         << "success" << success << "writeOutcomeUncertain" << _uncertainCommands.contains(command)
@@ -1323,6 +1605,7 @@ void RoukePayloadController::_timeout()
     _pendingData = {};
     if (command == QStringLiteral("lr1_record")) _recordingKnown = false;
     if (command == QStringLiteral("lr1_switch_view")) _viewKnown = false;
+    if (QString *status = _programCommandStatus(command)) *status = QStringLiteral("timeout");
     if (!parameterRead) _invalidateParameter(command);
     _finishParameterVerification(command, false);
     _lastError = tr("No acknowledgement for Rouke command %1; device state is unknown.").arg(command);

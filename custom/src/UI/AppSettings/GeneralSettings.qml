@@ -160,6 +160,20 @@ SettingsPage {
     }
 
     SettingsGroupLayout {
+        id:                 metadataResources
+        Layout.fillWidth:   true
+        heading:            qsTr("Flight Controller Resources")
+        showDividers:       false
+
+        QGCCheckBoxSlider {
+            Layout.fillWidth: true
+            text:            qsTr("Update on Next Connection")
+            checked:         QGroundControl.corePlugin.metadataResourceRefreshPending
+            onClicked:       QGroundControl.corePlugin.metadataResourceRefreshPending = checked
+        }
+    }
+
+    SettingsGroupLayout {
         Layout.fillWidth:   true
         heading:            qsTr("Units")
         visible:            QGroundControl.settingsManager.unitsSettings.visible

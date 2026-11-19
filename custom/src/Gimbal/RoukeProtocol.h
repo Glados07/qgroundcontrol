@@ -20,7 +20,8 @@ constexpr int MaxFrameLength = MaxJsonLength + FrameOverhead;
 
 // The LE16 length belongs to the complete UTF-8 JSON, independently of the
 // 128-byte capacity of each MAVLink relay message.
-QByteArray encodeRequest(const QString &command, const QJsonObject &data = {}, QString *error = nullptr);
+QByteArray encodeRequest(const QString &command, const QJsonObject &data = {}, QString *error = nullptr,
+                         const QString &target = QStringLiteral("psdk"));
 QByteArray encodeFrame(const QJsonObject &message, QString *error = nullptr);
 
 // Split a valid complete frame into consecutive bytes for data[128]. No extra
