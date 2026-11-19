@@ -65,7 +65,7 @@ class CustomPlugin : public QGCCorePlugin
     Q_PROPERTY(QObject *videoCustomSettings READ videoCustomSettings CONSTANT)
     Q_PROPERTY(QObject *dualVideoManager READ dualVideoManager CONSTANT)
     Q_PROPERTY(bool google3DMapsAvailable READ google3DMapsAvailable CONSTANT)
-    Q_PROPERTY(bool metadataResourceRefreshPending READ metadataResourceRefreshPending WRITE setMetadataResourceRefreshPending NOTIFY metadataResourceRefreshPendingChanged)
+    Q_PROPERTY(bool metadataResourceRefreshEnabled READ metadataResourceRefreshEnabled WRITE setMetadataResourceRefreshEnabled NOTIFY metadataResourceRefreshEnabledChanged)
 
 public:
     explicit CustomPlugin(QObject *parent = nullptr);
@@ -76,8 +76,8 @@ public:
 
     void init() final;
     void cleanup() final;
-    bool metadataResourceRefreshPending() const;
-    void setMetadataResourceRefreshPending(bool pending);
+    bool metadataResourceRefreshEnabled() const;
+    void setMetadataResourceRefreshEnabled(bool enabled);
     bool adjustSettingMetaData(const QString &settingsGroup, FactMetaData &metaData) final;
     QQmlApplicationEngine *createQmlApplicationEngine(QObject *parent) final;
     void *createVideoSink(QQuickItem *widget, QObject *parent) final;
@@ -113,7 +113,7 @@ public:
     DualVideoManager *dualVideoManagerObject();
 
 signals:
-    void metadataResourceRefreshPendingChanged();
+    void metadataResourceRefreshEnabledChanged();
 
 private:
     void _ensureViewer3DSettings();

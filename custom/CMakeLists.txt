@@ -433,6 +433,7 @@ set_source_files_properties(
     "${CMAKE_SOURCE_DIR}/src/Utilities/FileSystem/QGCFileDownload.cc"
     "${CMAKE_SOURCE_DIR}/src/Utilities/FileSystem/QGCCachedFileDownload.cc"
     "${CMAKE_SOURCE_DIR}/src/Vehicle/ComponentInformation/ComponentInformationManager.cc"
+    "${CMAKE_SOURCE_DIR}/src/Vehicle/ComponentInformation/ComponentInformationCache.cc"
     DIRECTORY "${CMAKE_SOURCE_DIR}"
     PROPERTIES HEADER_FILE_ONLY TRUE
 )
@@ -441,6 +442,7 @@ set(CUSTOM_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Utilities/FileSystem/ComponentMetadataCache.h
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Utilities/FileSystem/ComponentMetadataCache.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Vehicle/ComponentInformation/ComponentInformationManager.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/Vehicle/ComponentInformation/ComponentInformationCache.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Utilities/FileSystem/FileDownloadPolicy.h
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Utilities/FileSystem/QGCFileDownload.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Utilities/FileSystem/QGCCachedFileDownload.cc
@@ -523,6 +525,24 @@ if(QGC_BUILD_TESTING AND NOT ANDROID AND NOT IOS)
     add_custom_target(check_file_download_recovery
         COMMAND $<TARGET_FILE:FileDownloadRecoveryTest>
         DEPENDS FileDownloadRecoveryTest
+        WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
+        USES_TERMINAL
+    )
+
+    qt_add_executable(ComponentMetadataFileCacheTest
+        test/Vehicle/ComponentInformation/ComponentMetadataFileCacheTest.cc
+        src/Vehicle/ComponentInformation/ComponentInformationCache.cc
+        ${CMAKE_SOURCE_DIR}/src/Vehicle/ComponentInformation/ComponentInformationCache.h
+    )
+    target_include_directories(ComponentMetadataFileCacheTest PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/test/Utilities/FileSystem/Stubs
+        ${CMAKE_SOURCE_DIR}/src/Vehicle/ComponentInformation
+    )
+    target_link_libraries(ComponentMetadataFileCacheTest PRIVATE Qt6::Core Qt6::Test)
+    add_test(NAME ComponentMetadataFileCacheTest COMMAND $<TARGET_FILE:ComponentMetadataFileCacheTest>)
+    add_custom_target(check_component_metadata_cache
+        COMMAND $<TARGET_FILE:ComponentMetadataFileCacheTest>
+        DEPENDS ComponentMetadataFileCacheTest
         WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
         USES_TERMINAL
     )

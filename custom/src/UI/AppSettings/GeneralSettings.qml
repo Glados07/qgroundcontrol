@@ -167,9 +167,9 @@ SettingsPage {
 
         QGCCheckBoxSlider {
             Layout.fillWidth: true
-            text:            qsTr("Update on Next Connection")
-            checked:         QGroundControl.corePlugin.metadataResourceRefreshPending
-            onClicked:       QGroundControl.corePlugin.metadataResourceRefreshPending = checked
+            text:            qsTr("Update Online on Every Connection")
+            checked:         QGroundControl.corePlugin.metadataResourceRefreshEnabled
+            onClicked:       QGroundControl.corePlugin.metadataResourceRefreshEnabled = checked
         }
     }
 

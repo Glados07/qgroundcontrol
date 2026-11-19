@@ -4,6 +4,9 @@
 #include "QGCFileDownload.h"
 
 #include <QtCore/QDateTime>
+#include <QtCore/QCryptographicHash>
+#include <QtCore/QProcess>
+#include <QtCore/QProcessEnvironment>
 #include <QtCore/QElapsedTimer>
 #include <QtCore/QCoreApplication>
 #include <QtCore/QDir>
@@ -12,6 +15,7 @@
 #include <QtCore/QJsonDocument>
 #include <QtCore/QJsonObject>
 #include <QtCore/QFile>
+#include <QtCore/QFileInfo>
 #include <QtCore/QPointer>
 #include <QtCore/QTemporaryDir>
 #include <QtCore/QTimer>
@@ -115,19 +119,26 @@ private slots:
     {
         // These tests exercise only local sockets, independently of a host VPN.
         QNetworkProxy::setApplicationProxy(QNetworkProxy::NoProxy);
-        QVERIFY(!ComponentMetadataRefreshController::instance()->pending());
         QCoreApplication::setOrganizationName(QStringLiteral("QGCMetadataCacheTest"));
-        QCoreApplication::setApplicationName(QUuid::createUuid().toString(QUuid::WithoutBraces));
+        const QString settingsApplication = qEnvironmentVariable("QGC_METADATA_SETTINGS_APPLICATION");
+        QCoreApplication::setApplicationName(settingsApplication.isEmpty()
+            ? QUuid::createUuid().toString(QUuid::WithoutBraces) : settingsApplication);
         QStandardPaths::setTestModeEnabled(true);
+        if (settingsApplication.isEmpty()) {
+            QVERIFY(!ComponentMetadataRefreshController::instance()->enabled());
+        }
     }
 
     void init()
     {
-        ComponentMetadataRefreshController::instance()->setPending(false);
+        if (!qEnvironmentVariableIsSet("QGC_METADATA_SETTINGS_APPLICATION")) {
+            ComponentMetadataRefreshController::instance()->setEnabled(false);
+        }
     }
 
     void cleanupTestCase()
     {
+        if (qEnvironmentVariableIsSet("QGC_METADATA_SETTINGS_APPLICATION")) return;
         QSettings settings;
         settings.clear();
         settings.sync();
@@ -412,12 +423,13 @@ private slots:
         QCOMPARE(server.requestCount, 5);
     }
 
-    void explicitRefreshStartsNextSessionAndRetainsMatchingFallback()
+
+    void forcedRefreshRepeatsAcrossSessionsAndNeverFallsBack()
     {
         bool fail = false;
         HttpFixture server([&fail](QTcpSocket *socket, const QByteArray &) {
             HttpFixture::respond(socket, fail ? 503 : 200, fail ? QByteArray() : QByteArray("{\"old\":1}"),
-                                 "Cache-Control: no-store\r\n");
+                                 "Cache-Control: public, max-age=3600\r\n");
         });
         QVERIFY(server.listening);
         QTemporaryDir directory;
@@ -428,38 +440,38 @@ private slots:
         QSignalSpy existingSpy(&existing, &QGCCachedFileDownload::downloadComplete);
         QVERIFY(existing.download(server.url(), 0));
         QTRY_COMPARE_WITH_TIMEOUT(existingSpy.count(), 1, 3000);
-        readDownloadedFile(existingSpy.last());
-        ComponentMetadataRefreshController::instance()->setPending(true);
+        QCOMPARE(readDownloadedFile(existingSpy.last()), QByteArray("{\"old\":1}"));
+        auto *controller = ComponentMetadataRefreshController::instance();
+        controller->setEnabled(true);
         fail = true;
         QVERIFY(existing.download(server.url(), 0));
-        QTRY_COMPARE_WITH_TIMEOUT(existingSpy.count(), 2, 3000);
+        QTRY_COMPARE_WITH_TIMEOUT(existingSpy.count(), 2, 1000);
         QCOMPARE(readDownloadedFile(existingSpy.last()), QByteArray("{\"old\":1}"));
-        QCOMPARE(server.requestCount, 1);
-        {
+        QCOMPARE(server.requestCount, 1); // Existing session retains its original mode.
+        for (int session = 0; session < 2; ++session) {
             QGCCachedFileDownload next(directory.path() + "/http");
             QVERIFY(ComponentMetadataCache::beginVehicleSession(&next));
+            QVERIFY(ComponentMetadataCache::forceRefresh(&next));
             ComponentMetadataCache::setContext(&next, scope);
             QSignalSpy spy(&next, &QGCCachedFileDownload::downloadComplete);
-            QVERIFY(next.download(server.url(), 0));
-            QTRY_COMPARE_WITH_TIMEOUT(spy.count(), 1, 3000);
-            QVERIFY(spy.last().at(2).toString().isEmpty());
-            QCOMPARE(readDownloadedFile(spy.last()), QByteArray("{\"old\":1}"));
-            QCOMPARE(server.requestCount, 2);
+            for (int attempt = 1; attempt <= 2; ++attempt) {
+                QVERIFY(next.download(server.url(), 0));
+                QTRY_COMPARE_WITH_TIMEOUT(spy.count(), attempt, 3000);
+                QVERIFY(!spy.last().at(2).toString().isEmpty());
+                QVERIFY(spy.last().at(1).toString().isEmpty());
+                QVERIFY(controller->enabled());
+                QCOMPARE(server.requestCount, 1 + session * 2 + attempt);
+            }
         }
-        QGCCachedFileDownload again(directory.path() + "/http");
-        QVERIFY(ComponentMetadataCache::beginVehicleSession(&again));
-        ComponentMetadataCache::setContext(&again, scope);
-        QSignalSpy spy(&again, &QGCCachedFileDownload::downloadComplete);
-        QVERIFY(again.download(server.url(), 0));
-        QTRY_COMPARE_WITH_TIMEOUT(spy.count(), 1, 3000);
+        controller->setEnabled(false);
+        QGCCachedFileDownload ordinary(directory.path() + "/http");
+        QVERIFY(ComponentMetadataCache::beginVehicleSession(&ordinary));
+        ComponentMetadataCache::setContext(&ordinary, scope);
+        QSignalSpy spy(&ordinary, &QGCCachedFileDownload::downloadComplete);
+        QVERIFY(ordinary.download(server.url(), 0));
+        QTRY_COMPARE_WITH_TIMEOUT(spy.count(), 1, 1000);
         QCOMPARE(readDownloadedFile(spy.last()), QByteArray("{\"old\":1}"));
-        QCOMPARE(server.requestCount, 2); // Failed explicit refresh was consumed.
-        ComponentMetadataCache::setContext(&again, QStringLiteral("events:crc2:zh_CN:index1"));
-        QVERIFY(again.download(server.url(), 0));
-        QTRY_COMPARE_WITH_TIMEOUT(spy.count(), 2, 3000);
-        QVERIFY(!spy.last().at(2).toString().isEmpty());
-        QVERIFY(spy.last().at(1).toString().isEmpty());
-        QCOMPARE(server.requestCount, 3); // Never fall back to another firmware.
+        QCOMPARE(server.requestCount, 5); // Failed refresh never overwrites the last valid cache.
     }
 
     void successfulRefreshReplacesPersistentResource()
@@ -480,7 +492,7 @@ private slots:
             QTRY_COMPARE_WITH_TIMEOUT(spy.count(), 1, 3000);
             QCOMPARE(readDownloadedFile(spy.last()), body);
         }
-        ComponentMetadataRefreshController::instance()->setPending(true);
+        ComponentMetadataRefreshController::instance()->setEnabled(true);
         body = "{\"version\":2}";
         {
             QGCCachedFileDownload next(directory.path() + "/http");
@@ -491,6 +503,8 @@ private slots:
             QTRY_COMPARE_WITH_TIMEOUT(spy.count(), 1, 3000);
             QCOMPARE(readDownloadedFile(spy.last()), body);
         }
+        QVERIFY(ComponentMetadataRefreshController::instance()->enabled());
+        ComponentMetadataRefreshController::instance()->setEnabled(false);
         server.closeListener();
         QGCCachedFileDownload last(directory.path() + "/http");
         QVERIFY(ComponentMetadataCache::beginVehicleSession(&last));
@@ -502,8 +516,18 @@ private slots:
         QCOMPARE(server.requestCount, 2);
     }
 
+    void corruptedPersistentEntryIsFetchedAgain_data()
+    {
+        QTest::addColumn<QString>("corruption");
+        for (const QString &mode : {QString("json"), QString("version"), QString("key"),
+                                    QString("hash"), QString("content"), QString("suffix")}) {
+            QTest::newRow(qPrintable(mode)) << mode;
+        }
+    }
+
     void corruptedPersistentEntryIsFetchedAgain()
     {
+        QFETCH(QString, corruption);
         HttpFixture server([](QTcpSocket *socket, const QByteArray &) {
             HttpFixture::respond(socket, 200, "{\"valid\":1}");
         });
@@ -519,8 +543,22 @@ private slots:
         const QStringList files = entries.entryList({"*.json"}, QDir::Files);
         QCOMPARE(files.size(), 1);
         QFile broken(entries.filePath(files.first()));
+        QVERIFY(broken.open(QIODevice::ReadOnly));
+        QJsonObject object = QJsonDocument::fromJson(broken.readAll()).object();
+        broken.close();
+        if (corruption == "version") object.insert("version", 999);
+        if (corruption == "key") object.insert("key", "wrong-scope-and-url");
+        if (corruption == "hash") object.insert("sha256", "incorrect");
+        if (corruption == "suffix") object.insert("suffix", "../json");
+        if (corruption == "content") {
+            const QByteArray invalid("<html>not metadata</html>");
+            object.insert("data", QString::fromLatin1(invalid.toBase64()));
+            object.insert("sha256", QString::fromLatin1(
+                QCryptographicHash::hash(invalid, QCryptographicHash::Sha256).toHex()));
+        }
         QVERIFY(broken.open(QIODevice::WriteOnly | QIODevice::Truncate));
-        broken.write("broken cache");
+        QVERIFY(broken.write(corruption == "json" ? QByteArray("broken cache")
+                                                  : QJsonDocument(object).toJson()) > 0);
         broken.close();
         QVERIFY(downloader.download(server.url(), 0));
         QTRY_COMPARE_WITH_TIMEOUT(spy.count(), 2, 3000);
@@ -528,44 +566,62 @@ private slots:
         QCOMPARE(server.requestCount, 2);
     }
 
-    void oldSessionUsesNewGenerationWithoutDowngradingIt()
+
+    void ordinaryCacheIgnoresLegacyGenerationOnlineAndOffline()
     {
-        QByteArray body("{\"version\":1}");
-        HttpFixture server([&body](QTcpSocket *socket, const QByteArray &) {
-            HttpFixture::respond(socket, 200, body, "Cache-Control: no-store\r\n");
+        bool respond = true;
+        const QByteArray body("{\"version\":1}");
+        HttpFixture server([&](QTcpSocket *socket, const QByteArray &) {
+            if (respond) HttpFixture::respond(socket, 200, body, "Cache-Control: no-store\r\n");
         });
+        QVERIFY(server.listening);
         QTemporaryDir directory;
         const QString scope("events:crc1:zh_CN:index1");
-        QGCCachedFileDownload old(directory.path() + "/http");
-        QVERIFY(ComponentMetadataCache::beginVehicleSession(&old));
-        ComponentMetadataCache::setContext(&old, scope);
-        QSignalSpy oldSpy(&old, &QGCCachedFileDownload::downloadComplete);
-        QVERIFY(old.download(server.url(), 0));
-        QTRY_COMPARE_WITH_TIMEOUT(oldSpy.count(), 1, 3000);
-        readDownloadedFile(oldSpy.last());
-        ComponentMetadataRefreshController::instance()->setPending(true);
-        body = "{\"version\":2}";
-        QGCCachedFileDownload newer(directory.path() + "/http");
-        QVERIFY(ComponentMetadataCache::beginVehicleSession(&newer));
-        ComponentMetadataCache::setContext(&newer, scope);
-        QSignalSpy spy(&newer, &QGCCachedFileDownload::downloadComplete);
-        QVERIFY(newer.download(server.url(), 0));
-        QTRY_COMPARE_WITH_TIMEOUT(spy.count(), 1, 3000);
-        QCOMPARE(readDownloadedFile(spy.last()), body);
-        QVERIFY(old.download(server.url(), 0));
-        QTRY_COMPARE_WITH_TIMEOUT(oldSpy.count(), 2, 3000);
-        QCOMPARE(readDownloadedFile(oldSpy.last()), body);
-        QCOMPARE(server.requestCount, 2);
-        QSettings().clear();
-        ComponentMetadataRefreshController::instance()->setPending(true);
-        QGCCachedFileDownload afterSettingsReset(directory.path() + "/http");
-        QVERIFY(ComponentMetadataCache::beginVehicleSession(&afterSettingsReset));
-        ComponentMetadataCache::setContext(&afterSettingsReset, scope);
-        QSignalSpy afterSpy(&afterSettingsReset, &QGCCachedFileDownload::downloadComplete);
-        QVERIFY(afterSettingsReset.download(server.url(), 0));
-        QTRY_COMPARE_WITH_TIMEOUT(afterSpy.count(), 1, 3000);
-        readDownloadedFile(afterSpy.last());
-        QCOMPARE(server.requestCount, 3);
+        {
+            QGCCachedFileDownload first(directory.path() + "/http");
+            ComponentMetadataCache::setContext(&first, scope);
+            QSignalSpy spy(&first, &QGCCachedFileDownload::downloadComplete);
+            QVERIFY(first.download(server.url(), 0));
+            QTRY_COMPARE_WITH_TIMEOUT(spy.count(), 1, 3000);
+            QCOMPARE(readDownloadedFile(spy.last()), body);
+        }
+        QDir entries(directory.path() + "/http-resources-v1");
+        const QStringList files = entries.entryList({"*.json"}, QDir::Files);
+        QCOMPARE(files.size(), 1);
+        QFile entry(entries.filePath(files.first()));
+        QVERIFY(entry.open(QIODevice::ReadOnly));
+        QJsonObject object = QJsonDocument::fromJson(entry.readAll()).object();
+        entry.close();
+        object.insert("generation", "1");
+        QVERIFY(entry.open(QIODevice::WriteOnly | QIODevice::Truncate));
+        QVERIFY(entry.write(QJsonDocument(object).toJson()) > 0);
+        entry.close();
+        const QString markerPath = QDir(QStandardPaths::writableLocation(QStandardPaths::CacheLocation))
+            .filePath(QStringLiteral("QGCComponentMetadataRefresh"));
+        QVERIFY(QDir().mkpath(QFileInfo(markerPath).absolutePath()));
+        QFile marker(markerPath);
+        QVERIFY(marker.open(QIODevice::WriteOnly));
+        QCOMPARE(marker.write("999"), qint64(3));
+        marker.close();
+        // A listening but nonresponsive server exposes accidental network-first behavior.
+        respond = false;
+        for (int offline = 0; offline < 2; ++offline) {
+            if (offline) server.closeListener();
+            QGCCachedFileDownload next(directory.path() + "/http");
+            QVERIFY(ComponentMetadataCache::beginVehicleSession(&next));
+            ComponentMetadataCache::setContext(&next, scope);
+            QSignalSpy spy(&next, &QGCCachedFileDownload::downloadComplete);
+            QElapsedTimer elapsed;
+            elapsed.start();
+            QVERIFY(next.download(server.url(), -999999));
+            QCOMPARE(spy.count(), 0);
+            QTRY_COMPARE_WITH_TIMEOUT(spy.count(), 1, 1000);
+            QVERIFY(elapsed.elapsed() < 1000);
+            QVERIFY(spy.last().at(2).toString().isEmpty());
+            QCOMPARE(readDownloadedFile(spy.last()), body);
+            QCOMPARE(server.requestCount, 1);
+        }
+        QVERIFY(marker.remove());
     }
 
     void invalidResourcesAreNotPersisted_data()
@@ -639,7 +695,7 @@ private slots:
         QCOMPARE(server.requestCount, 2);
     }
 
-    void invalidIndexRefreshRetainsPreviousIndexAndBomTsIsAccepted()
+    void invalidIndexRefreshFailsAndBomTsIsAccepted()
     {
         QByteArray body;
         HttpFixture server([&body](QTcpSocket *socket, const QByteArray &) {
@@ -660,7 +716,7 @@ private slots:
             QTRY_COMPARE_WITH_TIMEOUT(spy.count(), 1, 3000);
             QCOMPARE(readDownloadedFile(spy.last()), oldIndex);
         }
-        ComponentMetadataRefreshController::instance()->setPending(true);
+        ComponentMetadataRefreshController::instance()->setEnabled(true);
         body = "{\"error\":\"not an index\"}";
         QGCCachedFileDownload next(directory.path() + "/http");
         QVERIFY(ComponentMetadataCache::beginVehicleSession(&next));
@@ -668,8 +724,7 @@ private slots:
         QSignalSpy spy(&next, &QGCCachedFileDownload::downloadComplete);
         QVERIFY(next.download(server.url("/index.json"), 0));
         QTRY_COMPARE_WITH_TIMEOUT(spy.count(), 1, 3000);
-        QVERIFY(spy.last().at(2).toString().isEmpty());
-        QCOMPARE(readDownloadedFile(spy.last()), oldIndex);
+        QVERIFY(!spy.last().at(2).toString().isEmpty());
         body = QByteArray::fromHex("efbbbf") + "<TS><context><name>a</name><message><translation>b</translation></message></context></TS>";
         QVERIFY(next.download(server.url("/language.ts"), 0));
         QTRY_COMPARE_WITH_TIMEOUT(spy.count(), 2, 3000);
@@ -698,6 +753,69 @@ private slots:
         QVERIFY(!spy.last().at(2).toString().isEmpty());
         QVERIFY(spy.last().at(1).toString().isEmpty());
         QCOMPARE(server.requestCount, 2);
+    }
+
+    void forcedDownloadWithoutContextBypassesHttpCache()
+    {
+        bool fail = false;
+        HttpFixture server([&fail](QTcpSocket *socket, const QByteArray &) {
+            HttpFixture::respond(socket, fail ? 503 : 200, "cached-http-metadata",
+                                 "Cache-Control: public, max-age=3600\r\n");
+        });
+        QVERIFY(server.listening);
+        QTemporaryDir directory;
+        {
+            QGCCachedFileDownload original(directory.path());
+            QSignalSpy spy(&original, &QGCCachedFileDownload::downloadComplete);
+            QVERIFY(original.download(server.url(), 3600));
+            QTRY_COMPARE_WITH_TIMEOUT(spy.count(), 1, 3000);
+            QCOMPARE(readDownloadedFile(spy.last()), QByteArray("cached-http-metadata"));
+        }
+        fail = true;
+        ComponentMetadataRefreshController::instance()->setEnabled(true);
+        QGCCachedFileDownload forced(directory.path());
+        QVERIFY(ComponentMetadataCache::beginVehicleSession(&forced));
+        QSignalSpy spy(&forced, &QGCCachedFileDownload::downloadComplete);
+        // Cover both a fresh HTTP entry and the legacy expired-entry fallback path.
+        for (const int maxAge : {3600, -3600}) {
+            QVERIFY(forced.download(server.url(), maxAge));
+            QTRY_COMPARE_WITH_TIMEOUT(spy.count(), maxAge > 0 ? 1 : 2, 3000);
+            QVERIFY(!spy.last().at(2).toString().isEmpty());
+            QVERIFY(spy.last().at(1).toString().isEmpty());
+        }
+        QCOMPARE(server.requestCount, 3);
+        QVERIFY(ComponentMetadataRefreshController::instance()->enabled());
+    }
+
+    void forcedResourceTimeoutDoesNotReturnCachedSuccess()
+    {
+        bool respond = true;
+        HttpFixture server([&respond](QTcpSocket *socket, const QByteArray &) {
+            if (respond) HttpFixture::respond(socket, 200, "{\"valid\":1}");
+        });
+        QVERIFY(server.listening);
+        QTemporaryDir directory;
+        const QString scope("events:crc1:zh_CN:index1");
+        {
+            QGCCachedFileDownload original(directory.path());
+            ComponentMetadataCache::setContext(&original, scope);
+            QSignalSpy spy(&original, &QGCCachedFileDownload::downloadComplete);
+            QVERIFY(original.download(server.url(), 0));
+            QTRY_COMPARE_WITH_TIMEOUT(spy.count(), 1, 3000);
+            QCOMPARE(readDownloadedFile(spy.last()), QByteArray("{\"valid\":1}"));
+        }
+        respond = false;
+        ComponentMetadataRefreshController::instance()->setEnabled(true);
+        QGCCachedFileDownload forced(directory.path());
+        QVERIFY(ComponentMetadataCache::beginVehicleSession(&forced));
+        ComponentMetadataCache::setContext(&forced, scope);
+        QSignalSpy spy(&forced, &QGCCachedFileDownload::downloadComplete);
+        QVERIFY(forced.download(server.url(), 0));
+        QTRY_COMPARE_WITH_TIMEOUT(spy.count(), 1, CustomFileDownloadPolicy::componentDownloadTimeoutMs + 5000);
+        QVERIFY(spy.last().at(2).toString().contains("time limit"));
+        QVERIFY(spy.last().at(1).toString().isEmpty());
+        QCOMPARE(server.requestCount, 2);
+        QVERIFY(ComponentMetadataRefreshController::instance()->enabled());
     }
 
     void compressedIndexUsesDistinctReadableTemporaryFiles()
@@ -735,7 +853,8 @@ private slots:
         QCOMPARE(server.requestCount, 1);
     }
 
-    void pendingRefreshIsCancelledOrConsumedOnlyByNextVehicleSession()
+
+    void refreshModeChangesOnlyForNewVehicleSessions()
     {
         QByteArray body("{\"version\":1}");
         HttpFixture server([&body](QTcpSocket *socket, const QByteArray &) {
@@ -745,8 +864,7 @@ private slots:
         QTemporaryDir directory;
         const QString scope("events:crc1:zh_CN:index1");
         auto *controller = ComponentMetadataRefreshController::instance();
-        QSignalSpy changed(controller, &ComponentMetadataRefreshController::pendingChanged);
-        QVERIFY(!controller->pending());
+        QSignalSpy changed(controller, &ComponentMetadataRefreshController::enabledChanged);
         QGCCachedFileDownload existing(directory.path() + "/http");
         QVERIFY(ComponentMetadataCache::beginVehicleSession(&existing));
         ComponentMetadataCache::setContext(&existing, scope);
@@ -754,73 +872,74 @@ private slots:
         QVERIFY(existing.download(server.url(), 0));
         QTRY_COMPARE_WITH_TIMEOUT(oldSpy.count(), 1, 3000);
         QCOMPARE(readDownloadedFile(oldSpy.last()), body);
-
-        // Both objects exist before the request; construction is not a connection.
         QGCCachedFileDownload ordinary(directory.path() + "/http");
         QGCCachedFileDownload nextVehicle(directory.path() + "/http");
         ComponentMetadataCache::setContext(&ordinary, scope);
         ComponentMetadataCache::setContext(&nextVehicle, scope);
-        controller->setPending(true);
-        controller->setPending(true);
+        controller->setEnabled(true);
+        controller->setEnabled(true);
         QCOMPARE(changed.count(), 1);
+        QVERIFY(!ComponentMetadataCache::forceRefresh(&ordinary));
         QSignalSpy ordinarySpy(&ordinary, &QGCCachedFileDownload::downloadComplete);
         QVERIFY(ordinary.download(server.url(), 0));
-        QTRY_COMPARE_WITH_TIMEOUT(ordinarySpy.count(), 1, 3000);
+        QTRY_COMPARE_WITH_TIMEOUT(ordinarySpy.count(), 1, 1000);
         QCOMPARE(readDownloadedFile(ordinarySpy.last()), body);
         QCOMPARE(server.requestCount, 1);
-        QVERIFY(controller->pending());
         QVERIFY(ComponentMetadataCache::beginVehicleSession(&existing));
-        QVERIFY(controller->pending()); // An already initialized vehicle cannot consume it.
-
-        body = "{\"version\":2}";
+        QVERIFY(!ComponentMetadataCache::forceRefresh(&existing));
         QVERIFY(ComponentMetadataCache::beginVehicleSession(&nextVehicle));
-        QVERIFY(!controller->pending());
-        QCOMPARE(changed.count(), 2);
+        QVERIFY(ComponentMetadataCache::forceRefresh(&nextVehicle));
+        QVERIFY(controller->enabled());
+        QCOMPARE(changed.count(), 1);
+        // Disabling affects only later sessions; this one remains forced.
+        controller->setEnabled(false);
+        QVERIFY(ComponentMetadataCache::beginVehicleSession(&nextVehicle));
+        QVERIFY(ComponentMetadataCache::forceRefresh(&nextVehicle));
         QSignalSpy nextSpy(&nextVehicle, &QGCCachedFileDownload::downloadComplete);
-        QVERIFY(nextVehicle.download(server.url(), 0));
-        QTRY_COMPARE_WITH_TIMEOUT(nextSpy.count(), 1, 3000);
-        QCOMPARE(readDownloadedFile(nextSpy.last()), body);
-        QCOMPARE(server.requestCount, 2); // begin refreshed the earlier constructor snapshot.
-
-        controller->setPending(true);
-        controller->setPending(false);
-        QCOMPARE(changed.count(), 4);
-        QGCCachedFileDownload afterCancellation(directory.path() + "/http");
-        QVERIFY(ComponentMetadataCache::beginVehicleSession(&afterCancellation));
-        ComponentMetadataCache::setContext(&afterCancellation, scope);
-        QSignalSpy cancelSpy(&afterCancellation, &QGCCachedFileDownload::downloadComplete);
-        QVERIFY(afterCancellation.download(server.url(), 0));
-        QTRY_COMPARE_WITH_TIMEOUT(cancelSpy.count(), 1, 3000);
-        QCOMPARE(readDownloadedFile(cancelSpy.last()), body);
-        QCOMPARE(server.requestCount, 2);
+        for (int attempt = 1; attempt <= 2; ++attempt) {
+            body = QByteArray("{\"version\":") + QByteArray::number(attempt + 1) + '}';
+            QVERIFY(nextVehicle.download(server.url(), 0));
+            QTRY_COMPARE_WITH_TIMEOUT(nextSpy.count(), attempt, 3000);
+            QCOMPARE(readDownloadedFile(nextSpy.last()), body);
+        }
+        QCOMPARE(server.requestCount, 3);
+        QGCCachedFileDownload afterDisabled(directory.path() + "/http");
+        QVERIFY(ComponentMetadataCache::beginVehicleSession(&afterDisabled));
+        QVERIFY(!ComponentMetadataCache::forceRefresh(&afterDisabled));
+        ComponentMetadataCache::setContext(&afterDisabled, scope);
+        QSignalSpy lastSpy(&afterDisabled, &QGCCachedFileDownload::downloadComplete);
+        QVERIFY(afterDisabled.download(server.url(), 0));
+        QTRY_COMPARE_WITH_TIMEOUT(lastSpy.count(), 1, 1000);
+        QCOMPARE(readDownloadedFile(lastSpy.last()), body);
+        QCOMPARE(server.requestCount, 3);
+        QCOMPARE(changed.count(), 2);
     }
 
-    void unsuccessfulRefreshPersistenceKeepsPendingEnabled()
+
+    void refreshSettingSurvivesRestart()
     {
-        const QString markerPath = QDir(QStandardPaths::writableLocation(QStandardPaths::CacheLocation))
-            .filePath(QStringLiteral("QGCComponentMetadataRefresh"));
-        QFile marker(markerPath);
-        const bool existed = marker.open(QIODevice::ReadOnly);
-        const QByteArray previous = existed ? marker.readAll() : QByteArray();
-        marker.close();
-        if (existed) QVERIFY(marker.remove());
-        QVERIFY(QDir().mkpath(markerPath)); // Force the atomic file commit to fail.
-        QTemporaryDir directory;
-        QGCCachedFileDownload downloader(directory.path() + "/http");
         auto *controller = ComponentMetadataRefreshController::instance();
-        controller->setPending(true);
-        QSignalSpy changed(controller, &ComponentMetadataRefreshController::pendingChanged);
-        const bool started = ComponentMetadataCache::beginVehicleSession(&downloader);
-        const bool remainedPending = controller->pending();
-        QVERIFY(QDir().rmdir(markerPath));
-        if (existed) {
-            QVERIFY(marker.open(QIODevice::WriteOnly));
-            QCOMPARE(marker.write(previous), qint64(previous.size()));
-            marker.close();
+        if (qEnvironmentVariableIsSet("QGC_METADATA_SETTINGS_APPLICATION")) {
+            QCOMPARE(controller->enabled(), qEnvironmentVariableIntValue("QGC_METADATA_EXPECT_REFRESH") != 0);
+            return;
         }
-        QVERIFY(!started);
-        QVERIFY(remainedPending);
-        QCOMPARE(changed.count(), 0);
+        for (const bool enabled : {true, false}) {
+            controller->setEnabled(enabled);
+            QSettings().sync();
+            QProcessEnvironment environment = QProcessEnvironment::systemEnvironment();
+            environment.insert("QGC_METADATA_SETTINGS_APPLICATION", QCoreApplication::applicationName());
+            environment.insert("QGC_METADATA_EXPECT_REFRESH", enabled ? "1" : "0");
+            QProcess process;
+            process.setProcessEnvironment(environment);
+            process.setProcessChannelMode(QProcess::MergedChannels);
+            process.start(QCoreApplication::applicationFilePath(), {"refreshSettingSurvivesRestart"});
+            QVERIFY(process.waitForStarted(3000));
+            QVERIFY(process.waitForFinished(5000));
+            const QByteArray output = process.readAll();
+            QCOMPARE(process.exitStatus(), QProcess::NormalExit);
+            QVERIFY2(process.exitCode() == 0, output.constData());
+            QCOMPARE(controller->enabled(), enabled);
+        }
     }
 
     void genericDownloadHasIdleTimeout()

@@ -105,20 +105,20 @@ CustomPlugin::CustomPlugin(QObject *parent)
 #ifdef QGC_GST_STREAMING
     configureGStreamerNetworkPolicy();
 #endif
-    connect(ComponentMetadataRefreshController::instance(), &ComponentMetadataRefreshController::pendingChanged,
-            this, &CustomPlugin::metadataResourceRefreshPendingChanged);
+    connect(ComponentMetadataRefreshController::instance(), &ComponentMetadataRefreshController::enabledChanged,
+            this, &CustomPlugin::metadataResourceRefreshEnabledChanged);
 }
 
 CustomPlugin::~CustomPlugin() = default;
 
-bool CustomPlugin::metadataResourceRefreshPending() const
+bool CustomPlugin::metadataResourceRefreshEnabled() const
 {
-    return ComponentMetadataRefreshController::instance()->pending();
+    return ComponentMetadataRefreshController::instance()->enabled();
 }
 
-void CustomPlugin::setMetadataResourceRefreshPending(bool pending)
+void CustomPlugin::setMetadataResourceRefreshEnabled(bool enabled)
 {
-    ComponentMetadataRefreshController::instance()->setPending(pending);
+    ComponentMetadataRefreshController::instance()->setEnabled(enabled);
 }
 
 QGCCorePlugin *CustomPlugin::instance()

@@ -2240,8 +2240,8 @@
     </message>
     <message>
         <location filename="../src/UI/AppSettings/GeneralSettings.qml" line="170"/>
-        <source>Update on Next Connection</source>
-        <translation>下次连接时更新</translation>
+        <source>Update Online on Every Connection</source>
+        <translation>每次连接时联网更新</translation>
     </message>
 </context>
 </TS>

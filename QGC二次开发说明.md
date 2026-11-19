@@ -1405,7 +1405,7 @@ Fuel 详情按字段可用性显示剩余量、最大量、消耗量、流量和
 
 #### 3.11.1 设计与职责
 
-通信定制包括首次部署的默认 UDP 配置、车辆初始化期间的元数据下载策略和 Android USB 串口适配。默认配置写入原生 `LinkConfiguration`，文件下载提供有限等待及缓存回退，Java 串口实现原生 JNI 约定；实际链路管理、MAVLink 收发和 Vehicle 建立继续由 QGC 原生层负责。
+通信定制包括首次部署的默认 UDP 配置、车辆初始化期间的元数据下载策略和 Android USB 串口适配。默认配置写入原生 `LinkConfiguration`，文件下载按连接模式选择有效缓存或重新获取，并提供有限等待，Java 串口实现原生 JNI 约定；实际链路管理、MAVLink 收发和 Vehicle 建立继续由 QGC 原生层负责。
 
 原生飞控链路使用本节的 `local` 配置；A8 SDK 与 Rouke 控制 UDP 的端点分别由相机设置管理，见对应模块。
 
@@ -1448,28 +1448,28 @@ USB 串口需要设备处于 USB Host、支持数据的线缆/OTG 连接、可�
 
 连接进度使用阶段权重计算，总权重为 18。组件信息位于约 16.7%～44.4%，事件元数据子阶段对应 `(3 + 5 × 3/6) / 18 ≈ 30.6%`。此阶段准备事件描述及翻译，随后进入飞控参数值读取。
 
-`custom/src/Vehicle/ComponentInformation/ComponentInformationManager.cc` 负责资源上下文，`custom/src/Utilities/FileSystem/` 负责持久缓存、下载和完成通知。资源按以下规则加载：
+**加载模式。** 入口为“应用设置 → 常规 → 飞控说明资源 → 每次连接时联网更新”。开关默认关闭，使用 `QSettings` 的 `ComponentMetadata/ForceRefreshEnabled` 保存；开启后保持开启，重新连接和重启应用均不自动关闭。`CustomPlugin::metadataResourceRefreshEnabled` 向 QML 提供读写及变化通知。
 
-| 资源 / 阶段 | 加载规则 |
-|:---|:---|
-| 飞控元数据 JSON | 按类型及飞控提供的 CRC 查询原生 `QGCCompInfoCache`；匹配时直接复用，缺失时通过飞控指定地址获取 |
-| HTTP(S) 翻译索引与语言文件 | `ComponentMetadataCache` 持久保存匹配资源，后续连接直接读取；更新由资源标识变化、缓存缺失或用户主动操作触发 |
-| 资源匹配 | 上下文包含组件、元数据类型、主/备用 CRC 与地址、翻译索引地址及系统语言；具体下载 URL 与上下文共同生成 SHA-256 缓存键 |
-| 数据落盘 | 索引校验当前语言的资源地址，语言文件校验 TS 结构；XZ/LZMA 先解压校验，再原子保存原始文件内容、后缀、摘要及刷新版本 |
-| 网络等待 | 元数据与翻译的单次网络请求最多 15 s，覆盖连接、重定向和接收；通用 HTTP(S) 下载采用 30 s 无数据超时 |
-| HTTP 完成与错误 | 统一在 reply 结束时发出一次 `downloadComplete`，异常状态码、关闭的响应和落盘失败均返回错误；超时日志记录请求地址 |
+| 开关状态 | 已有匹配且有效的缓存 | 缓存缺失、不匹配或损坏 | 下载失败 |
+|:---|:---|:---|:---|
+| 关闭 | 直接读取，不发 HTTP 请求，不受联网状态、HTTP 有效期或旧刷新标记影响 | 从飞控提供的地址重新获取 | 返回资源加载错误，不以无效缓存代替 |
+| 开启 | 跳过所有本地资源缓存，每次连接重新获取 | 从飞控提供的地址重新获取 | 返回资源加载错误，不回退旧缓存 |
 
-这里的 CRC（循环冗余校验值）由飞控提供，对应元数据文件的内容。QGC 将 CRC、元数据类型和翻译标记组成缓存标签，连接时按标签查找匹配文件；文件内容更新后，飞控应提供相应的新 CRC。
+`ComponentInformationManager::requestAllComponentInformation()` 在真实车辆初始化时调用 `ComponentMetadataCache::beginVehicleSession()`，保存本次连接的模式快照。修改开关应用于下一次车辆连接初始化；正在进行的资源加载使用同一模式。主文件、备用文件、翻译索引和语言文件都遵守该快照。
 
-**手动更新。** 入口为“应用设置 → 常规 → 飞控说明资源 → 下次连接时更新”，使用默认关闭的开关。`CustomPlugin::metadataResourceRefreshPending` 映射 `ComponentMetadataRefreshController` 的待更新状态，开启后安排一次更新，关闭可取消。待更新状态仅在本次应用运行期间保存。
+**元数据 JSON。** Manager 使用飞控声明的 CRC、元数据类型和翻译标记组成文件标签，在 `QGCCompInfoCache` 中查找。`custom/src/Vehicle/ComponentInformation/ComponentInformationCache.cc` 校验缓存索引格式及文件 SHA-256，Manager 进一步检查 JSON 对象结构。正常模式先按主地址、备用地址的顺序检查各自的匹配缓存，任一有效就直接使用；已有备用缓存时无需等待主地址下载失败。两份缓存都不可用或处于强制模式时，才按主地址、备用地址顺序获取。下载成功并完成解压、JSON 检查后写入缓存，相同标签使用原子文件替换，调用方读取本次写入的内容。旧格式缓存通过索引检查后补写内容摘要，继续由 Manager 检查 JSON，兼容已有可用文件。
 
-下一次车辆初始化进入 `ComponentInformationManager::requestAllComponentInformation()` 时，`ComponentMetadataCache::beginVehicleSession()` 消费待更新请求，持久化新的刷新版本，并通知开关自动恢复关闭。该车辆下载器使用本次会话版本更新已缓存的翻译资源，已开始的车辆会话保持原版本。更新失败时复用同一资源标识的旧副本，并记录本轮已尝试；需要重试时再次开启开关。主元数据按飞控提供的文件 CRC 选择，开关关闭时仍按资源标识变化或缓存缺失执行正常获取。
+飞控 CRC 用于匹配固件声明的资源版本，本地 SHA-256 用于检查已保存内容的完整性。缓存保存的是解压后的 JSON，不将其字节 CRC 与压缩文件的声明 CRC 直接比较。固件提供新 CRC 后选择新条目；QGC 升级只要缓存格式兼容即可继续复用，不以应用版本号强制重新下载。没有可用飞控 CRC 的元数据通过来源地址重新获取，不以同 URL 的 HTTP 缓存推断它属于当前固件。
 
-持久缓存采用独立的格式版本，应用版本升级后继续读取兼容格式。缓存读取时校验内容摘要，并按保存的真实后缀恢复临时文件；翻译流程使用缓存文件重新生成当前语言的 JSON。语言选择沿用原生 `QLocale::system().name()`。
+**翻译索引和语言文件。** Manager 将组件、元数据类型、主/备用 CRC 与地址、翻译索引地址及系统语言组成资源上下文。`ComponentMetadataCache` 用上下文和实际 URL 生成缓存键，校验封装版本、内容 SHA-256、尺寸及格式；索引须提供当前语言的 HTTP(S) 地址，语言文件须包含有效 TS 翻译结构。XZ/LZMA 先解压校验，落盘保存原始内容及真实后缀，读取时恢复临时文件供原生翻译流程使用。语言选择沿用 `QLocale::system().name()`。
 
-下载失败后继续原生回退流程：元数据主文件尝试备用地址，翻译失败使用原始 JSON，参数描述缺失时使用固件插件内置元数据；后续参数值通过飞控链路实际读取。各文件分别计算网络等待时限。
+正常模式通过验证后直接返回缓存；强制模式每次请求使用 `AlwaysNetwork`，包括同一连接中的再次请求，不使用持久资源缓存或 Qt HTTP 缓存。成功下载更新持久副本，失败不改变有效旧副本、也不将其作为本次加载结果；用户关闭更新后，后续连接可再次使用匹配的有效副本。
 
-构建由 `custom/CMakeLists.txt` 在应用目标所属目录将原生两个下载器和组件信息 Manager 的 `.cc` 标记为 `HEADER_FILE_ONLY`，加入 custom 同路径实现，并复用原生头文件和 moc。`ComponentMetadataCache` 作为下载器的子对象管理本次请求和临时文件，压缩校验复用原生 `QGCLZMA`。专项回归使用本机 HTTP 服务及磁盘缓存验证加载、更新和回退流程。
+**失败与连接推进。** 元数据和翻译的单次 HTTP(S) 请求最多 15 s，覆盖建立连接、重定向和接收；通用 HTTP(S) 下载采用 30 s 无数据超时。`QGCFileDownload` 在 reply 结束时只发出一次完成通知，异常状态码、超时及落盘失败返回错误。该时限只适用于实际发起的下载，有效缓存命中不进入网络等待。
+
+资源失败后状态机继续推进：主元数据可尝试飞控提供的备用地址；强制模式下备用地址也重新获取。翻译失败可使用本次已取得的未翻译 JSON，参数描述缺失时沿用固件插件内置描述；不将这些降级结果记录为联网更新成功。事件描述或翻译不可用不阻断后续飞控参数值读取，通信初始化不会为等待这些资源而无限停留。
+
+**构建与验证。** `custom/CMakeLists.txt` 将原生两个下载器、组件信息 Manager 和缓存实现的 `.cc` 标记为 `HEADER_FILE_ONLY`，加入 custom 同路径实现，复用原生头文件和 moc。`ComponentMetadataCache` 作为下载器子对象管理会话策略、请求及临时文件，压缩校验复用 `QGCLZMA`。`check_file_download_recovery` 用本机 HTTP 服务验证零请求缓存命中、持续强制更新、超时与禁止回退；`check_component_metadata_cache` 验证旧缓存兼容、摘要校验、同标签替换与写入失败。
 
 #### 3.11.5 状态判读与源码导航
 
@@ -1485,10 +1485,11 @@ USB 串口需要设备处于 USB Host、支持数据的线缆/OTG 连接、可�
 |:---|:---|
 | `custom/src/CustomPlugin.cc` | 启动时调用安装器，调整 UDP AutoConnect 未保存默认值 |
 | `custom/src/Comms/DefaultCommunicationLinkInstaller.h/.cc` | 空配置识别、默认端点和原生配置结构写入 |
-| `custom/src/Utilities/FileSystem/QGCFileDownload.cc`、`QGCCachedFileDownload.cc` | 下载超时、完成通知、重定向与缓存回退 |
-| `custom/src/Utilities/FileSystem/ComponentMetadataCache.h/.cc` | 持久资源匹配、内容校验、原子写入及刷新版本管理 |
-| `custom/src/Vehicle/ComponentInformation/ComponentInformationManager.cc` | 将当前飞控元数据和语言上下文传入翻译资源缓存 |
-| `custom/src/UI/AppSettings/GeneralSettings.qml`、`CustomPlugin.h/.cc` | 手动更新入口及刷新请求提交 |
+| `custom/src/Utilities/FileSystem/QGCFileDownload.cc`、`QGCCachedFileDownload.cc` | 下载超时、完成通知、重定向与按会话模式选择网络策略 |
+| `custom/src/Utilities/FileSystem/ComponentMetadataCache.h/.cc` | 持久资源匹配、内容校验、原子写入及更新模式保存 |
+| `custom/src/Vehicle/ComponentInformation/ComponentInformationManager.cc` | 连接模式快照、元数据 JSON 校验与加载、翻译资源上下文 |
+| `custom/src/Vehicle/ComponentInformation/ComponentInformationCache.cc` | CRC 标签缓存、本地摘要校验、同标签原子替换及 LRU |
+| `custom/src/UI/AppSettings/GeneralSettings.qml`、`CustomPlugin.h/.cc` | 持久更新开关及属性通知 |
 | `custom/android/src/org/mavlink/qgroundcontrol/QGCUsbSerialManager.java` | USB 发现、授权、端口打开、I/O 与资源生命周期 |
 | `custom/CMakeLists.txt` | Android 模板合并、Java overlay 接入检查和下载器实现替换 |
 | `src/Comms/LinkManager.*`、`UDPLink.*`、`SerialLink.*` | 原生链路创建、收发及自动连接 |
@@ -1708,7 +1709,8 @@ ctest --test-dir build/rouke-mavlink-test -C Release --output-on-failure
 | Rouke 协议与控制 | `check_rouke_payload` | MAVLink 头文件、内层帧、UDP 分片/重组、参数事务、通道控制、校时目标/回执隔离、独立版本查询与连接后一次自动校时、重启/退出报文与互斥及回执状态 |
 | A8 SDK 与倍率 | `check_siyi_protocol` | SDK 帧、CRC、命令字段和倍率策略 |
 | 本地媒体 | `check_gimbal_media_session_policy`、`check_gimbal_photo_capture_policy` | 会话状态、拍照源和录像处理规则 |
-| 初始化文件下载 | `check_file_download_recovery` | HTTP 超时、异常状态、重定向、持久离线缓存、资源上下文变化、手动更新与失败回退及完成回调重入 |
+| 初始化文件下载 | `check_file_download_recovery` | HTTP 超时、异常状态、重定向、有效缓存零请求命中、资源上下文变化、持久强制更新与失败不回退、完成回调重入 |
+| 元数据文件缓存 | `check_component_metadata_cache` | 旧格式迁移、SHA-256 完整性、同标签内容替换、写入失败与 LRU |
 | 云台控制与姿态 | `check_gimbal_center_coordinator`、`check_gimbal_mode_sync`、`check_gimbal_heading_telemetry`、`check_gimbal_azimuth_policy`、`check_gimbal_azimuth_provider` | 控制权、模式反馈、姿态有效性与方位角换算 |
 | UniRC | `check_unirc_protocol`、`check_unirc_link_status`、`check_unirc_serial_port` | 帧解析、动作策略、图传数据有效期和串口行为 |
 | 视频恢复与路由 | `check_a8_rtsp_recovery_policy`、`check_android_h265_decoder_route_policy` | 恢复条件、重试和候选选择规则 |

@@ -2221,7 +2221,7 @@
     </message>
     <message>
         <location filename="../src/UI/AppSettings/GeneralSettings.qml" line="170"/>
-        <source>Update on Next Connection</source>
+        <source>Update Online on Every Connection</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
