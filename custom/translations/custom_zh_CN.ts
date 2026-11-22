@@ -576,12 +576,8 @@
         <translation>本地 UDP 端口（0：自动）</translation>
     </message>
     <message>
-        <source>Payload address defaults to 0. Set -1 to disable commands. Configure the Rouke stream under Video settings, RTSP URL 2.</source>
-        <translation>负载地址默认为 0，设为 -1 可禁用控制命令。Rouke 取流地址请在“视频”设置的 RTSP 地址2中配置。</translation>
-    </message>
-    <message>
-        <source>CH11 controls yaw, CH12 controls pitch, and CH14 centers the Rouke gimbal. Center both sticks before operating; release CH14 before pressing it again.</source>
-        <translation>CH11 控制偏转、CH12 控制俯仰，CH14 控制 Rouke 云台回中。操作前先将双轴归中；CH14 需释放后再次按下。</translation>
+        <source>Payload address defaults to 0. Set -1 to disable commands.</source>
+        <translation>负载地址默认为 0，设为 -1 可禁用控制命令。</translation>
     </message>
     <message>
         <source>Maximum Yaw Speed (protocol value)</source>
@@ -600,8 +596,8 @@
         <translation>反转 CH12 俯仰方向</translation>
     </message>
     <message>
-        <source>Speed limits: 35–525 in steps of 35 (levels 1–15). Stick direction sets the sign; centering sends 0 to stop.</source>
-        <translation>速度上限：35～525，步长 35，对应 1～15 档。正负方向由杆量和反向设置决定，杆回中发送 0 停转。</translation>
+        <source>Speed limits: 35–525, 35 per level. 175 = level 5; 350 = level 10.</source>
+        <translation>速度上限：35～525，每档 35；175 为 5 档，350 为 10 档。</translation>
     </message>
 </context>
 <context>
@@ -2183,26 +2179,6 @@
     <message>
         <source>Exit result unconfirmed. Check the device backend.</source>
         <translation>退出结果尚未确认，请核对设备后台。</translation>
-    </message>
-    <message>
-        <source>Restarting…</source>
-        <translation>重启中…</translation>
-    </message>
-    <message>
-        <source>Restart program</source>
-        <translation>重启程序</translation>
-    </message>
-    <message>
-        <source>Restart command acknowledged</source>
-        <translation>重启指令已确认</translation>
-    </message>
-    <message>
-        <source>Restart command failed</source>
-        <translation>重启指令失败</translation>
-    </message>
-    <message>
-        <source>Restart result unconfirmed. Check the device backend.</source>
-        <translation>重启结果尚未确认，请核对设备后台。</translation>
     </message>
 </context>
 <context>

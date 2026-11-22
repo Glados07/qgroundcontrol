@@ -317,11 +317,7 @@ QtControls.Popup {
     }
     component ProgramControlRow: Item {
         id: programRow
-        required property bool restart
-        property bool showSeparator: true
-        readonly property string actionKey: restart ? "Restart" : "Exit"
-        readonly property string status: root.manager
-                                         ? (restart ? root.manager.programRestartStatus : root.manager.programExitStatus) : "idle"
+        readonly property string status: root.manager ? root.manager.programExitStatus : "idle"
         width: parent.width
         implicitHeight: programContent.implicitHeight + ScreenTools.defaultFontPixelHeight * 0.65
         ColumnLayout {
@@ -331,29 +327,23 @@ QtControls.Popup {
             width: parent.width - x * 2
             spacing: ScreenTools.defaultFontPixelHeight * 0.45
             RoukeCameraButton {
-                objectName: (programRow.restart ? "restart" : "exit") + "PayloadProgramButton"
+                objectName: "exitPayloadProgramButton"
                 Layout.preferredWidth: Math.min(programContent.width, ScreenTools.defaultFontPixelWidth * 18)
-                text: programRow.restart
-                      ? (programRow.status === "pending" ? qsTr("Restarting…") : qsTr("Restart program"))
-                      : (programRow.status === "pending" ? qsTr("Exiting…") : qsTr("Exit program"))
-                iconName: programRow.restart ? "restart" : "power"
+                text: programRow.status === "pending" ? qsTr("Exiting…") : qsTr("Exit program")
+                iconName: "power"
                 compact: true
                 enabled: Boolean(root.manager && root.manager.controlAvailable) && !root.manager.pending
-                onClicked: {
-                    if (programRow.restart) root.manager.restartPayloadProgram()
-                    else root.manager.exitPayloadProgram()
-                }
+                onClicked: root.manager.exitPayloadProgram()
             }
             Text {
-                objectName: "program" + programRow.actionKey + "Status"
+                objectName: "programExitStatus"
                 Layout.fillWidth: true
                 visible: programRow.status !== "idle"
                 text: programRow.status === "pending" ? qsTr("Waiting for payload response")
-                      : programRow.status === "success" ? (programRow.restart ? qsTr("Restart command acknowledged") : qsTr("Exit command acknowledged"))
-                      : programRow.status === "failed" ? (programRow.restart ? qsTr("Restart command failed") : qsTr("Exit command failed"))
+                      : programRow.status === "success" ? qsTr("Exit command acknowledged")
+                      : programRow.status === "failed" ? qsTr("Exit command failed")
                       : programRow.status === "timeout" ? qsTr("No response received. Check the device backend.")
-                      : programRow.status === "uncertain" ? (programRow.restart ? qsTr("Restart result unconfirmed. Check the device backend.")
-                                                                                : qsTr("Exit result unconfirmed. Check the device backend.")) : ""
+                      : programRow.status === "uncertain" ? qsTr("Exit result unconfirmed. Check the device backend.") : ""
                 color: programRow.status === "success" ? "#23835f"
                        : programRow.status === "failed" ? "#a34049"
                        : programRow.status === "pending" ? "#176b83" : "#96621d"
@@ -361,15 +351,6 @@ QtControls.Popup {
                 font.pointSize: ScreenTools.smallFontPointSize
                 wrapMode: Text.Wrap
             }
-        }
-        Rectangle {
-            visible: programRow.showSeparator
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.bottom: parent.bottom
-            anchors.margins: ScreenTools.defaultFontPixelWidth * 0.65
-            height: 1
-            color: "#d4dfe7"
         }
     }
     contentItem: ColumnLayout {
@@ -723,8 +704,7 @@ QtControls.Popup {
                             ParameterGroup {
                                 title: qsTr("Payload device")
                                 iconName: "power"
-                                ProgramControlRow { restart: true }
-                                ProgramControlRow { restart: false; showSeparator: false }
+                                ProgramControlRow { }
                             }
                         }
                     }
