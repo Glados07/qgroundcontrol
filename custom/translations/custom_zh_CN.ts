@@ -2117,6 +2117,10 @@
         <translation>尚未校时</translation>
     </message>
     <message>
+        <source>Checking payload connection…</source>
+        <translation>正在检测载荷连接…</translation>
+    </message>
+    <message>
         <source>Payload device</source>
         <translation>载荷设备</translation>
     </message>
@@ -2141,8 +2145,8 @@
         <translation>校时</translation>
     </message>
     <message>
-        <source>Automatically synchronized once after connection at startup. You can synchronize again here.</source>
-        <translation>启动后首次连接时自动校时，也可在此手动同步。</translation>
+        <source>Startup synchronization runs once per device. You can synchronize again here.</source>
+        <translation>启动后各设备自动校时一次，也可在此手动同步。</translation>
     </message>
     <message>
         <source>Ground station time</source>

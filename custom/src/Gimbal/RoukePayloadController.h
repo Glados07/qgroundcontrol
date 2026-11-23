@@ -67,8 +67,8 @@ public:
     // Each click sends the current local civil time once to the chosen device.
     bool synchronizeTime(const QString &target, const QDateTime &localTime = QDateTime::currentDateTime());
     QVariantMap timeSyncStates() const;
-    // Enabled once by the application owner. Each device gets at most one
-    // automatic attempt in this controller's lifetime, after valid peer traffic.
+    // One automatic attempt per device: the computer once payload detection
+    // selects its route, the payload after its first valid communication.
     void enableStartupTimeSync();
 
     bool exitPayloadProgram();
@@ -103,13 +103,13 @@ private:
     void _readDatagrams();
     void _observeRawDatagram(const QNetworkDatagram &datagram);
     void _handleMessage(const mavlink_message_t &message, quint64 requestSerial, quint64 centerSerial,
-                        quint64 sdCardSerial, const TimeSyncSerials &timeSyncSerials);
+                        quint64 sdCardSerial, const TimeSyncSerials &timeSyncSerials, quint16 sourcePort);
     void _handleFrame(const QJsonObject &object, uint16_t payloadAddress,
                       quint64 requestSerial, quint64 centerSerial, quint64 sdCardSerial,
-                      const QStringList &traceFragments, const TimeSyncSerials &timeSyncSerials);
+                      const QStringList &traceFragments, const TimeSyncSerials &timeSyncSerials, quint16 sourcePort);
     bool _writeCommand(const QString &command, const QJsonObject &data, QString *error,
-                       const QString &target = QStringLiteral("psdk"));
-    void _handleTimeSyncAck(const QJsonObject &object, const TimeSyncSerials &serials);
+                       const QString &target = QStringLiteral("psdk"), quint16 destinationPort = 0);
+    void _handleTimeSyncAck(const QJsonObject &object, const TimeSyncSerials &serials, quint16 sourcePort);
     void _reset(bool preserveTimeSyncResults);
     void _scheduleStartupTimeSync();
     bool _startupTimeSyncReady(std::size_t index) const;
@@ -237,6 +237,9 @@ private:
         QString time;
         QString message;
         quint64 serial = 0;
+        // Pin each attempt to the route selected at submission, even if the
+        // payload goes online/offline while its acknowledgement is in flight.
+        quint16 remotePort = 0;
         bool uncertain = false;
     };
     // Index 0 is the AI box (osdk); index 1 is the payload (psdk).
@@ -244,9 +247,13 @@ private:
     bool _startupTimeSyncEnabled = false;
     bool _startupTimeSyncQueued = false;
     QTimer _startupTimeSyncProbeTimer;
-    std::array<bool, 2> _timeSyncPeerSeen{};
-    // The configured box's UDP route can be ready before an SDK heartbeat.
-    // This permits an OSDK submission, not a successful time-sync result.
+    bool _payloadTimeSyncPeerSeen = false;
+    // Selected by receive/timeout events, shared by automatic and manual sync.
+    // Zero means that this endpoint's initial payload detection is in progress.
+    quint16 _onboardTimeSyncPort = 0;
+    bool _onboardRouteProbeSent = false;
+    // Report the first valid router telemetry packet once for diagnostics;
+    // this is independent of the startup time-sync submission conditions.
     bool _onboardTransportReady = false;
     // Deliberately survives endpoint reset/reconnection. A manual submission
     // also satisfies that device's one-time startup task.
@@ -271,8 +278,8 @@ private:
         // unusually fragmented frames. Entries contain sequence/length only.
         QStringList traceFragments;
     };
-    // The peer IP/port is checked before parsing. Keep different MAVLink senders
-    // and payload addresses separate even when the AI box relays them together.
+    // Keep the router and direct time service, MAVLink senders and payload
+    // addresses separate when reassembling their inner frames.
     QHash<quint64, ResponseStream> _responseStreams;
     quint64 _requestSerial = 0;
     quint64 _centerSerial = 0;

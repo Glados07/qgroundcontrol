@@ -145,7 +145,7 @@ class Manager(QObject):
     def synchronizeTime(self, target):
         self.actions.append(("time-sync", target))
         states = dict(self.values["timeSyncStates"])
-        states[target] = {"status": "pending", "time": "2026-11-14 09:30:10 UTC+08:00", "message": ""}
+        states[target] = dict(states.get(target, {}), status="pending", time="2026-11-14 09:30:10 UTC+08:00", message="")
         self.update(timeSyncStates=states)
         return True
 
@@ -746,6 +746,22 @@ Rectangle {
     assert manager.actions == before_time_sync
     manager.update(controlAvailable=True, pending=True)
     assert named("syncTime_osdk").isEnabled() and named("syncTime_psdk").isEnabled()
+    # The computer waits for the Controller's cached route. This does not gate
+    # the payload button or cause a request when detection finishes.
+    manager.update(timeSyncStates={"osdk": {"routeReady": False, "routePort": 0}})
+    assert not named("syncTime_osdk").isEnabled() and named("syncTime_psdk").isEnabled()
+    assert named("timeSyncStatus_osdk").property("text") == "Checking payload connection…"
+    assert manager.actions == before_time_sync
+    view.grabWindow().save(str(output / "rouke-time-sync-checking.png"))
+    manager.update(controlAvailable=False)
+    assert not named("syncTime_osdk").isEnabled() and not named("syncTime_psdk").isEnabled()
+    assert named("timeSyncStatus_osdk").property("text") == "Not synchronized"
+    manager.update(controlAvailable=True)
+    assert named("timeSyncStatus_osdk").property("text") == "Checking payload connection…"
+    manager.update(timeSyncStates={"osdk": {"routeReady": True, "routePort": 14603}})
+    assert not manager.values["sdkResponding"]
+    assert named("syncTime_osdk").isEnabled() and named("syncTime_psdk").isEnabled()
+    assert manager.actions == before_time_sync
     scroll_to(time_scroll, named("syncTime_osdk"))
     click_item(named("syncTime_osdk"))
     assert manager.actions[-1] == ("time-sync", "osdk")

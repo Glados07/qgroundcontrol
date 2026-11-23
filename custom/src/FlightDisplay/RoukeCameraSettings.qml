@@ -243,9 +243,12 @@ QtControls.Popup {
         property bool showSeparator: true
         readonly property var result: root.manager && root.manager.timeSyncStates
                                      ? root.manager.timeSyncStates[deviceTarget] || ({}) : ({})
+        readonly property bool routeReady: deviceTarget !== "osdk" || result.routeReady !== false
+        readonly property bool checkingRoute: Boolean(root.manager && root.manager.controlAvailable) && !routeReady
         readonly property string syncStatus: result.status || "idle"
         readonly property bool busy: syncStatus === "pending"
-        readonly property color statusColor: syncStatus === "success" ? "#23835f"
+        readonly property color statusColor: checkingRoute ? "#536777"
+                                             : syncStatus === "success" ? "#23835f"
                                              : syncStatus === "failed" ? "#a34049"
                                              : syncStatus === "timeout" || syncStatus === "uncertain" ? "#96621d"
                                              : busy ? "#176b83" : "#536777"
@@ -280,14 +283,15 @@ QtControls.Popup {
                                              ScreenTools.isMobile ? ScreenTools.minTouchPixels : 0)
                     Layout.preferredWidth: ScreenTools.defaultFontPixelWidth * 15
                     Layout.maximumWidth: syncContent.width * 0.5
-                    enabled: Boolean(root.manager && root.manager.controlAvailable) && !syncRow.busy
+                    enabled: Boolean(root.manager && root.manager.controlAvailable) && syncRow.routeReady && !syncRow.busy
                     onClicked: root.manager.synchronizeTime(syncRow.deviceTarget)
                 }
             }
             Text {
                 objectName: "timeSyncStatus_" + syncRow.deviceTarget
                 Layout.fillWidth: true
-                text: syncRow.result.message || (syncRow.busy ? qsTr("Waiting for device response") : qsTr("Not synchronized"))
+                text: syncRow.checkingRoute ? qsTr("Checking payload connection…")
+                                         : syncRow.result.message || (syncRow.busy ? qsTr("Waiting for device response") : qsTr("Not synchronized"))
                 color: syncRow.statusColor
                 font.family: ScreenTools.normalFontFamily
                 font.pointSize: ScreenTools.smallFontPointSize
@@ -667,7 +671,7 @@ QtControls.Popup {
                                         }
                                         Text {
                                             Layout.fillWidth: true
-                                            text: qsTr("Automatically synchronized once after connection at startup. You can synchronize again here.")
+                                            text: qsTr("Startup synchronization runs once per device. You can synchronize again here.")
                                             color: "#536777"
                                             font.family: ScreenTools.normalFontFamily
                                             font.pointSize: ScreenTools.smallFontPointSize
