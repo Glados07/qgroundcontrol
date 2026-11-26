@@ -2145,8 +2145,8 @@
         <translation>校时</translation>
     </message>
     <message>
-        <source>Startup synchronization runs once per device. You can synchronize again here.</source>
-        <translation>启动后各设备自动校时一次，也可在此手动同步。</translation>
+        <source>Each device is synchronized once per online cycle. You can synchronize again here.</source>
+        <translation>每轮设备上线后自动校时一次，也可在此手动同步。</translation>
     </message>
     <message>
         <source>Ground station time</source>

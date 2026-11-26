@@ -671,7 +671,7 @@ QtControls.Popup {
                                         }
                                         Text {
                                             Layout.fillWidth: true
-                                            text: qsTr("Startup synchronization runs once per device. You can synchronize again here.")
+                                            text: qsTr("Each device is synchronized once per online cycle. You can synchronize again here.")
                                             color: "#536777"
                                             font.family: ScreenTools.normalFontFamily
                                             font.pointSize: ScreenTools.smallFontPointSize

@@ -67,8 +67,8 @@ public:
     // Each click sends the current local civil time once to the chosen device.
     bool synchronizeTime(const QString &target, const QDateTime &localTime = QDateTime::currentDateTime());
     QVariantMap timeSyncStates() const;
-    // One automatic attempt per device: the computer once payload detection
-    // selects its route, the payload after its first valid communication.
+    // One automatic submission per device communication cycle. Computer
+    // discovery and payload heartbeats are independent of manual time sync.
     void enableStartupTimeSync();
 
     bool exitPayloadProgram();
@@ -110,9 +110,14 @@ private:
     bool _writeCommand(const QString &command, const QJsonObject &data, QString *error,
                        const QString &target = QStringLiteral("psdk"), quint16 destinationPort = 0);
     void _handleTimeSyncAck(const QJsonObject &object, const TimeSyncSerials &serials, quint16 sourcePort);
+    bool _synchronizeTime(const QString &target, const QDateTime &localTime, quint16 remotePort);
     void _reset(bool preserveTimeSyncResults);
     void _scheduleStartupTimeSync();
     bool _startupTimeSyncReady(std::size_t index) const;
+    bool _timeSyncPeerOnline(std::size_t index) const;
+    quint16 _automaticOnboardTimeSyncPort() const;
+    void _noteTimeSyncPeer(std::size_t index);
+    void _updateTimeSyncPeerState();
     void _updateStartupTimeSyncProbe();
     void _probeStartupTimeSyncPeers();
     void _timeout();
@@ -242,22 +247,32 @@ private:
         quint16 remotePort = 0;
         bool uncertain = false;
     };
-    // Index 0 is the AI box (osdk); index 1 is the payload (psdk).
+    // Index 0 is the onboard computer (osdk); index 1 is the payload (psdk).
     std::array<TimeSyncState, 2> _timeSync;
     bool _startupTimeSyncEnabled = false;
     bool _startupTimeSyncQueued = false;
     QTimer _startupTimeSyncProbeTimer;
-    bool _payloadTimeSyncPeerSeen = false;
-    // Selected by receive/timeout events, shared by automatic and manual sync.
+    QTimer _timeSyncPeerTimer;
+    struct TimeSyncPeer {
+        // Monotonic heartbeat age: OSDK comes from the standalone service,
+        // PSDK from the payload router. Each peer owns its submission cycle.
+        QElapsedTimer lastSeen;
+        quint64 cycle = 0;
+        bool online = false;
+        bool submitted = false;
+    };
+    std::array<TimeSyncPeer, 2> _timeSyncPeers;
+    QElapsedTimer _onboardTimeSyncObservation;
+    bool _payloadTimeSyncSuppressed = false;
+    QElapsedTimer _payloadMaintenanceQuiet;
+    // Manual route selected by payload receive/timeout events. Automatic sync
+    // selects an explicit route from its separate heartbeat observation window.
     // Zero means that this endpoint's initial payload detection is in progress.
     quint16 _onboardTimeSyncPort = 0;
     bool _onboardRouteProbeSent = false;
     // Report the first valid router telemetry packet once for diagnostics;
     // this is independent of the startup time-sync submission conditions.
     bool _onboardTransportReady = false;
-    // Deliberately survives endpoint reset/reconnection. A manual submission
-    // also satisfies that device's one-time startup task.
-    std::array<bool, 2> _startupTimeSyncHandled{};
     // This transport owns its MAVLink sequence/parser state. It must never
     // consume a QGC vehicle channel or alter the flight link's protocol flags.
     mavlink_status_t _txStatus{};

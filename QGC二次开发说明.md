@@ -737,12 +737,12 @@ F0 E0 | JSON 字节数 LE16 | UTF-8 紧凑 JSON | 00 | F1 E1
 
 接收路径为 `_readDatagrams()` → `_handleMessage()` → `StreamDecoder` → `_handleFrame()`：
 
-1. 限定配置的发送方 IP，接收原控制端口及 14603 校时服务端口，对字节流进行 MAVLink CRC/格式解析。原控制端口的普通 MAVLink 回流用于确认机载电脑的 UDP 控制端点可达；设备命令由 MAVLink 2 的 53022 承载。14603 仅接纳 `SYSID=1、COMPID=192` 的 53022 机载电脑校时回执。
+1. 限定配置的发送方 IP，接收原控制端口及 14603 独立服务端口，对字节流进行 MAVLink CRC/格式解析。普通 MAVLink 回流记录为网络诊断，设备命令由 MAVLink 2 的 53022 承载。14603 仅接纳 `SYSID=1、COMPID=192` 的机载电脑版本回执、心跳和校时回执，具体信封及用途见 3.4.5。
 2. `reserve` 是厂商确认未使用的保留字段，接收时只记录、不作为拒绝条件，发送仍置 0；继续校验 `data_len=1…128`。按 `发送方端口 + payload_addr + sysid + compid` 区分重组流，最多 8 条；未完成帧 3.5 s 无后续字节则清理。
 3. `StreamDecoder` 支持半帧、连帧及损坏后的帧头重新同步。完整 JSON 的 `source=psdk`、`target=msdk`、负载地址和信封合法后，才刷新负载响应状态；`source=osdk` 接纳发给 `msdk` 的 `get_version`、`time_sync` 回执及 `type=req/code=0` 的 `heartbeat`，不刷新 `sdkResponding`。
 4. ACK 匹配所在请求通道、命令名及本地请求版本；校时还匹配本次请求的远端端口。内层帧开始时快照本地版本，完整帧沿用该快照关联等待中的请求。
 
-合法载荷 `heartbeat` 刷新载荷在线状态，并满足载荷首次自动校时的通信条件；机载电脑的 SDK 回应独立处理。参数确认使用匹配的完整命令回执；C1 尾片与同源首片重组成完整内层帧后进入相同处理流程。
+合法载荷 `heartbeat` 刷新载荷在线状态及其自动校时通信周期；机载电脑通过 14603 独立服务返回的合法 `source=osdk` 心跳更新自身周期。参数确认使用匹配的完整命令回执；C1 尾片与同源首片重组成完整内层帧后进入相同处理流程。
 
 #### 3.4.5 动作、录像与状态管理
 
@@ -755,7 +755,7 @@ F0 E0 | JSON 字节数 LE16 | UTF-8 紧凑 JSON | 00 | F1 E1
 | 云台速度 | `gimbal_speed_ctrl`；yaw/pitch 为带符号的协议值，非零幅值 35～525、每档 35，0 停转；滚转固定 0，持续刷新不占相机 pending |
 | 云台回中 | `gimbal_center`，空 `data`；`gimbalCenterPending` 独立于相机请求 |
 | SD 查询 | `get_sdcard_capacity`，独立 pending、错误及新鲜度；不占用相机或回中通道 |
-| 设备校时 | `time_sync`，AI 盒子 `target=osdk`、负载 `target=psdk`；每个目标独立等待与结果，不占用相机或云台通道 |
+| 设备校时 | `time_sync`，机载电脑 `target=osdk`、载荷设备 `target=psdk`；每个目标独立等待与结果，不占用相机或云台通道 |
 | 重启载荷程序（后端接口） | `program_restart`，固定 `target=psdk`、空 `data`；复用相机命令通道等待负载 ACK，设置页不提供入口 |
 | 退出载荷程序 | `program_exit`，固定 `target=psdk`、空 `data`；复用相机命令通道等待负载 ACK |
 
@@ -769,35 +769,60 @@ F0 E0 | JSON 字节数 LE16 | UTF-8 紧凑 JSON | 00 | F1 E1
 
 **设备校时**：入口位于 Rouke 设置的独立“设备校时”页面，与相机参数、测距拍照同级。设置页统一使用“机载电脑”（`osdk`）和“载荷设备”（`psdk`）作为设备名称，控制页的设备分组标题也使用“载荷设备”。校时页显示本机当前时间与时区，并为两个设备分别显示提交时间、确认状态和“同步时间”按钮。手动操作要求有效 UDP 控制端点、本目标没有等待中的校时；机载电脑还需完成首次载荷检测并确定校时路由。两个目标不受对方的校时等待状态或相机参数命令阻塞。
 
-机载电脑校时路由由通信状态统一维护，缓存为 `_onboardTimeSyncPort`；自动校时和手动按钮均通过 `synchronizeTime()` 直接使用已选端口。IP 使用 `roukeUdpHost`（默认 `192.168.144.110`）：
+校时 IP 使用 `roukeUdpHost`（默认 `192.168.144.110`）。手动操作读取 `_onboardTimeSyncPort` 缓存，不在点击时重新探测；自动任务按照本轮机载电脑上线后的载荷心跳观察结果选择端口。两种入口最终调用 `_synchronizeTime()`，按本次选定端口提交：
 
-| 校时对象 | 载荷通信状态 | 目的端口 / 执行路径 |
+| 入口 / 对象 | 选路条件 | 目的端口 / 执行路径 |
 |---|---|---|
-| 机载电脑 `osdk` | 启动检测中，路由尚未确定 | 缓存端口为 0，等待载荷回应或 10 s 检测超时 |
-| 机载电脑 `osdk` | 收到有效载荷通信 | 缓存 `roukeUdpPort`（默认 8888），由现有通信路由处理 |
-| 机载电脑 `osdk` | 首次检测超时，或连续失联 10 s | 缓存固定端口 14603，由机载电脑运行的 `ai-box-time-sync --apply` 处理 |
-| 载荷设备 `psdk` | 使用载荷自身的校时条件 | `roukeUdpPort`（默认 8888），由现有通信路由处理 |
+| 自动 / 机载电脑 `osdk` | 机载电脑在线，载荷心跳有效 | `roukeUdpPort`（默认 8888） |
+| 自动 / 机载电脑 `osdk` | 机载电脑持续在线，观察满 10 s 仍无载荷心跳 | 固定端口 14603，由机载电脑的独立服务处理 |
+| 手动 / 机载电脑 `osdk` | 首次载荷检测中 | 缓存为 0，等待有效载荷回应或 10 s 检测超时 |
+| 手动 / 机载电脑 `osdk` | 收到有效载荷通信 | 缓存原控制端口，默认 8888 |
+| 手动 / 机载电脑 `osdk` | 首次检测超时，或有效载荷通信连续失联 10 s | 缓存 14603 |
+| 自动或手动 / 载荷设备 `psdk` | 满足对应入口的提交条件 | 原控制端口，默认 8888 |
 
-端口选择使用有效载荷通信状态，不使用视频状态。启动检测确定路由后，首次机载电脑自动校时使用该端口；后续每次有效载荷回应将缓存更新为原控制端口，连续 10 s 无有效回应将缓存更新为 14603。手动点击不发起探测，也不重新判断在线状态，仅复制缓存端口发送。一次请求的全部 53022 分片发往同一端口，`TimeSyncState::remotePort` 保存该端口直到本次确认结束；全局缓存路由在等待期间发生变化时，本次回执仍按提交时的端口匹配。相机、云台、参数查询及 `get_version` 继续使用原控制端口。
+手动选路使用 `_responseTimer` 维护的有效载荷通信状态，自动选路使用独立的载荷心跳状态，均不使用视频状态。一次请求的全部 53022 分片发往同一端口，`TimeSyncState::remotePort` 保存该端口直到本次确认结束；路由或设备在线状态在等待期间变化时，本次回执仍按提交时的端口匹配。相机、云台和参数查询继续使用原控制端口。
 
-14603 服务的回执使用 `SYSID=1、COMPID=192`，内层为 `source=osdk`、`target=msdk`、`type=ack`、`cmd=time_sync`；负载地址与请求一致，`code=0` 确认成功。该回执仅更新机载电脑校时，不使载荷控制栏上线。QGC 的发送身份仍为 `SYSID=255、COMPID=190`。
+**独立心跳发现**：`RoukeControlManager` 调用 `enableStartupTimeSync()` 启用自动检测。`RoukePayloadController::setConfiguration()` 建立有效 UDP 端点后，通过 `_probeStartupTimeSyncPeers()` 立即发送一次查询，随后每 5 s 发送：
 
-启动自动校时由 `RoukeControlManager` 调用 `enableStartupTimeSync()` 开启。`setConfiguration()` 在 UDP 端点配置就绪后调用 `_scheduleStartupTimeSync()`；先配置端点、后开启自动任务也使用相同入口。每个目标独立判断提交条件，满足后自动提交一次：
+| 目的地址 | 查询目标 | 用途 |
+|---|---|---|
+| `roukeUdpHost:14603`，默认 `192.168.144.110:14603` | `target=osdk` | 向 `ai-box-time-sync` 登记 QGC 回传端点，接收机载电脑持续心跳 |
+| `roukeUdpHost:roukeUdpPort`，默认 `192.168.144.110:8888` | `target=psdk` | 向原通信路由登记 QGC 回传端点，接收载荷心跳与命令回执 |
 
-| 目标 | 自动提交条件 |
+两项查询均使用 M400 3.6.10 `get_version`，请求信封为 `source=msdk`、`type=req`、`code=0`、`data={}`。机载电脑的 `ai-box-time-sync` 收到查询后，记录实际 UDP 源 IP 和源端口，从 14603 持续向该端点发送 M400 3.6.8 心跳：
+
+```json
+{"cmd":"heartbeat","code":0,"data":{},"msg":"","source":"osdk","target":"msdk","type":"req"}
+```
+
+请求与心跳均由 MAVLink 2 消息 53022 承载。QGC 发送身份为 `SYSID=255、COMPID=190`；14603 服务发送身份为 `SYSID=1、COMPID=192`，`payload_addr` 与查询一致。QGC 使用同一个 UDP socket 收发，本地端口默认由系统分配；服务随新查询更新回传端点，因此 QGC 重开、端口重建或网络地址变化后可重新建立心跳回路。查询在自动校时完成后继续发送，用于发现后上电的机载电脑和重新登记回传地址。服务持续发送心跳，QGC 无需回复心跳 ACK。
+
+**通信周期与自动提交**：自动任务使用两个设备各自的心跳时间，不依赖视频显示或参数查询结果。
+
+`_timeSyncPeers` 为两个设备分别记录单调时间 `lastSeen`、在线状态 `online`、周期号 `cycle` 和本轮自动提交标记 `submitted`。在线依据如下：
+
+| 目标 | 更新本设备在线时间的报文 |
 |---|---|
-| 机载电脑 | Rouke 控制端点有效，初始载荷检测已完成、缓存校时端口非 0 |
-| 载荷设备 | `source=psdk` 的完整合法内层报文，包括心跳、`get_version` 及其他命令回执 |
+| 机载电脑 | 配置 IP 的 14603 端口发来的合法 53022 心跳：`source=osdk`、`target=msdk`、`type=req`、`cmd=heartbeat`、`code=0`，身份为 `SYSID=1、COMPID=192` |
+| 载荷设备 | 配置 IP 的原控制端口发来的合法 53022 心跳：`source=psdk`、`target=msdk`、`type=req`、`cmd=heartbeat`、`code=0` |
 
-有效端点建立后，`_responseTimer` 开始 10 s 首次检测。数据报统一经 `readyRead` 接收；启动回调与超时判定发现待处理报文时，延后至接收完成再继续。如果尚无有效载荷回应，启动回调立即发送一次 `target=psdk` 的 `get_version` 探测。收到合法载荷回应即可完成检测、缓存原控制端口并调度机载电脑自动校时；10 s 内没有回应则缓存 14603 并调度自动校时。同一个定时器在后续每次有效载荷回应时重启，用于 10 s 失联判定。普通 MAVLink 回流和机载电脑自己的 SDK 回执不替代载荷在线证据。
+`_noteTimeSyncPeer()` 在设备首次出现或离线后重新出现心跳时开启新周期，只重置该设备的自动提交标记；持续心跳刷新 `lastSeen`。版本回执按版本消息处理，校时回执按当前校时请求处理。
 
-首次探测后，载荷尚未返回有效通信、且载荷启动校时任务未执行时，每 5 s 继续发送一次 M400 3.6.10 `get_version` 查询。查询固定 `source=msdk`、`target=psdk`、`type=req`、`data={}`，通过原控制端口发送，不占用相机、云台或校时的等待通道。载荷具备提交条件或已手动提交校时后，停止周期查询。端点重建会重新探测并更新缓存路由，独立于自动校时是否已经执行，保证手动校时可以使用新端点。
+自动调度通过 `_scheduleStartupTimeSync()` 执行：
 
-SDK 报文经过来源端点、MAVLink CRC、负载地址、内层帧和路由检查。`_scheduleStartupTimeSync()` 在当前接收批次结束后提交校时，同批旧回执不会确认刚发出的请求。每个目标在本次程序运行中自动尝试一次；此前已在有效端点手动提交过的目标记为已执行启动任务。发送失败、拒绝或超时后，由用户在设备校时页手动补发。自动任务完成标记不限制手动按钮：成功或超时后仍可再次点击，直接使用缓存端口；同一目标正在等待回执时保持最多 3.5 s 的请求互斥，两个设备独立等待。
+1. 首次收到机载电脑心跳时，启动固定 10 s 的 `_onboardTimeSyncObservation`。后续机载电脑心跳保持在线状态，观察截止时间固定。
+2. 载荷已有有效心跳，或在观察期内出现心跳时，经原控制端口为本轮尚未提交的机载电脑和载荷设备各发送一次 `time_sync`。载荷先上线时保存其状态，等机载电脑心跳到达后调度。
+3. 观察满 10 s，机载电脑仍在线且未收到有效载荷心跳时，仅向 14603 发送一次 `target=osdk` 校时，由 `ai-box-time-sync` 执行。
+4. 载荷稍后上线时，经原控制端口补发一次 `target=psdk` 校时；机载电脑保留本轮提交状态。
+5. 每个设备每个通信周期自动提交一次。发送失败、设备拒绝或超时后保留结果，后续可从设置页手动同步。
 
-校时成功由对应设备的 `time_sync` 回执确认。一台设备等待或超时，不影响另一台设备的发现、自动校时及手动操作。日志 `ROUKE_TIME_SYNC` 使用 `startup-direct` 表示机载电脑启动直连校时，`startup-payload-online` 表示载荷在线时的机载电脑启动校时，`startup-connected` 表示载荷设备首次通信后的自动校时。发送时记录 `peer`、`remotePort`、`payloadResponding`，回执和超时均记录本轮端口及结果。
+`_timeSyncPeerTimer` 每秒检查心跳有效期，连续 10 s 无本设备心跳即转为离线；新心跳开启下一周期。QGC 持续打开时，无人机断电再上电会重新进入检测；若此次未安装载荷，机载电脑的 10 s 观察结束后使用 14603。单个设备重新上线时，另一个仍在线设备保留本轮提交状态。协议以心跳静默 10 s 划分通信周期，因此超过 10 s 的断链恢复也会开启新周期，短于 10 s 的断电重启可能仍属于原周期。QGC 重开时重新建立周期；同一远端 IP、端口及负载地址的短暂端点重建保留周期与最近结果，按已流逝的心跳时间继续判断。
 
-手动调用路径为 `RoukeCameraSettings` → `RoukeControlManager::synchronizeTime(target)` → `RoukePayloadController::synchronizeTime(target, localTime)` → `_writeCommand()`。Controller 在调用时取得本机当地时间，将年、月、日及 24 小时制时、分、秒分别填入整数 `year/month/day/hour/minute/second`；通过现有 53022 独立 UDP、连续分片和当前 `payload_addr` 发送。校时沿用 M400 3.6.1，目标由内层路由字段选择：
+接收与调度均运行在 Controller 所在线程的事件循环中，由 `readyRead` 和定时器配合。收到的数据先完成来源端点、MAVLink CRC、负载地址及内层信封检查，再更新心跳状态；调度遇到待接收报文时，等正常接收完成后再提交校时。机载电脑心跳只更新自身周期，载荷控制栏在线状态仍由载荷通信维护。手动校时不修改自动提交标记；同一目标已有手动请求等待时，自动任务在该请求结束后重新检查条件，两个目标各自独立等待。
+
+日志 `ROUKE_TIME_SYNC` 用 `peer-online/peer-offline` 和 `cycle` 标识各设备周期变化；`online-payload-present` 表示载荷在线时的机载电脑自动校时，`online-direct` 表示独立端口自动校时，`online-payload` 表示载荷自动校时。提交记录目标、周期及选定端口，发送记录 `peer`、`remotePort`、`payloadResponding`，回执和超时记录本轮端口及结果。
+
+手动调用路径为 `RoukeCameraSettings` → `RoukeControlManager::synchronizeTime(target)` → `RoukePayloadController::synchronizeTime(target, localTime)` → `_synchronizeTime()` → `_writeCommand()`；自动调度直接将观察结果选定的端口交给 `_synchronizeTime()`。Controller 在实际提交时取得本机当地时间，将年、月、日及 24 小时制时、分、秒分别填入整数 `year/month/day/hour/minute/second`；通过现有 53022 独立 UDP、连续分片和当前 `payload_addr` 发送。校时沿用 M400 3.6.1，目标由内层路由字段选择：
 
 | 校时对象 | 请求信封 | 对应回执 |
 |---|---|---|
@@ -806,7 +831,7 @@ SDK 报文经过来源端点、MAVLink CRC、负载地址、内层帧和路由�
 
 `timeSyncStates` 按 `osdk/psdk` 分开保存状态、本机提交时间、结果文字、`routeReady` 和 `routePort`，通过 `stateChanged` 更新 QML。机载电脑检测中 `routeReady=false`，按钮暂不可用并显示检测状态；路由确定后恢复原有校时按钮状态，载荷设备按钮独立工作。每次校时请求完整发送成功后，清除本目标上一轮的未确认标志、递增本地请求版本，并独立等待 3.5 s。回执通过来源 IP、本次请求目的端口、负载地址、路由、命令和请求版本匹配后，`code=0` 进入 `success`，显示“设备已确认校时”；`code=1` 进入 `failed`，显示设备拒绝；无回执进入 `timeout`。超时、发送失败或连接中断后，用户可重新点击“同步时间”，新一轮使用已更新的缓存路由，并根据自己的回执更新结果。未重新提交时，迟到回执不覆盖已有结果。
 
-同一远端 IP、端口和负载地址的端点重建保留最近结果，正在等待的校时改为中断失败；切换远端设备清除显示状态，启动任务执行标记继续保留。协议回执不携带请求编号或校准后的时间，QGC 按目标、命令和当前等待窗口关联回执，本地版本用于排除已经开始接收的旧分片及同批旧报文。重试后才抵达的完整旧回执无法与新回执严格区分；“设备已确认校时”表示收到设备的成功确认，未额外回读设备时钟。
+同端点重建时保留最近结果，等待中的请求改为中断失败，切换远端设备时重新建立状态。协议回执未携带请求编号或校准后的时间，QGC 按目标、命令和当前等待窗口关联回执；本地请求版本用于隔离已开始接收的旧分片和同批旧报文。“设备已确认校时”表示收到本次等待窗口内的成功 ACK。
 
 校时使用 PC 或 Android 的当地日期时间，部署时先设置正确的本机时间和时区。Controller 在实际提交时取得年、月、日、时、分、秒，按 M400 字段直接发送给目标设备。
 
@@ -816,7 +841,7 @@ SDK 报文经过来源端点、MAVLink CRC、负载地址、内层帧和路由�
 |---|---|---|---|
 | 退出程序 | `exitPayloadProgram()` | 3.6.7 `program_exit` | `programExitStatus` |
 
-Manager 先取消当前遥控云台输入，再交给 Controller 发送 `program_exit` 请求。请求固定 `source=msdk`、`target=psdk`、`type=req`、`code=0`、`data={}`，复用独立 UDP 端点、MAVLink 53022 和内层分帧处理，一次点击提交一次。提交后清除未发送的参数读取队列，结束本轮三个参数初始化阶段及负载启动校时任务；后续参数读取可从设置页手动触发。
+Manager 先取消当前遥控云台输入，再交给 Controller 发送 `program_exit` 请求。请求固定 `source=msdk`、`target=psdk`、`type=req`、`code=0`、`data={}`，复用独立 UDP 端点、MAVLink 53022 和内层分帧处理，一次点击提交一次。提交后清除未发送的参数读取队列，结束本轮三个参数初始化阶段，并抑制载荷自动校时，包括尚未收到首次载荷心跳的情况；载荷心跳连续静默 10 s 后重新出现时解除抑制，开始新的载荷通信周期。后续参数读取可从设置页手动触发。
 
 退出状态通过 `stateChanged` 驱动页面。提交后为 `pending`，等待期间按钮禁用；匹配 `source=psdk`、`target=msdk`、`type=ack`、`cmd=program_exit` 的当前回执后，`code=0` 为 `success`、拒绝为 `failed`。成功时显示绿色“退出指令已确认”。3.5 s 未收到回执为 `timeout`，发生过超时或部分发送的后续成功回执沿用命令通道的 `uncertain` 状态，页面提示核对载荷后台。命令由用户点击触发，不自动重发；页面打开、切换、重新打开均只显示状态。
 
@@ -833,7 +858,7 @@ Manager 先取消当前遥控云台输入，再交给 Controller 发送 `program
 | `Gimbal/GimbalControlSettings.h/.cc`、JSON；`UI/AppSettings/GimbalControlSettingsGroup.qml` | 连接端点、地址码、速度上限和反向 Fact |
 | `FlightDisplay/RoukeCameraControl.qml` | 一级栏动作、图像源菜单、录像按钮、设置弹层生命周期 |
 | `FlightDisplay/RoukeCameraSettings.qml`、`RoukeCameraParameter.qml`、`RoukeCameraButton.qml` | 竖向导航、四个独立滚动设置页、草稿/报告值、读取与应用门控、退出程序动作与结果；新增参数同步修改此处与后端参数表 |
-| `Gimbal/RoukeControlManager.h/.cc` | QML 接口、启动校时与手动校时、`restartPayloadProgram()/exitPayloadProgram()`、状态转发、初始化与 Video 2 首帧通知、SD 轮询、本地照片和录像 |
+| `Gimbal/RoukeControlManager.h/.cc` | QML 接口、设备在线校时与手动校时、`restartPayloadProgram()/exitPayloadProgram()`、状态转发、初始化与 Video 2 首帧通知、SD 轮询、本地照片和录像 |
 | `Gimbal/RoukePayloadController.h/.cc` | 有限参数队列、确认缓存与写后回读；双目标 `synchronizeTime()/timeSyncStates()`、`programRestartStatus()/programExitStatus()`、连接判定与 `_scheduleStartupTimeSync()`；`setConfiguration()`、`sendCommand()`、`_writeCommand()`、接收/ACK 与请求生命周期 |
 | `Gimbal/RoukeProtocol.h/.cc` | JSON 信封及请求目标、内层帧、128 字节切分、`StreamDecoder` |
 | `Gimbal/RoukeRawMavlinkTrace.h`；`RoukePayloadController.cc`、`CustomPlugin.cc` 的原始观察入口 | 限量 HEX、商家样例精确匹配和每入口累计诊断；不参与业务接纳 |
@@ -1726,7 +1751,7 @@ ctest --test-dir build/rouke-mavlink-test -C Release --output-on-failure
 
 | 变更范围 | 检查入口 | 主要覆盖 |
 |---|---|---|
-| Rouke 协议与控制 | `check_rouke_payload` | MAVLink 头文件、内层帧、UDP 分片/重组、参数事务、通道控制、校时目标/回执隔离、启动载荷检测与缓存路由、8888/14603 回执及跨端口分片隔离、10 s 载荷失联、手动补发与载荷首次通信后独立自动校时、重启/退出报文与互斥及回执状态 |
+| Rouke 协议与控制 | `check_rouke_payload` | MAVLink 头文件、内层帧、UDP 分片/重组、参数事务、通道控制、14603 查询登记与 OSDK/PSDK 心跳判定、10 s 观察及独立通信周期自动校时、晚开机/晚载荷/断电后无载荷重上电、QGC 重开与回传端点更新、手动与自动请求隔离、8888/14603 身份与跨端口分片隔离、重启/退出报文与互斥及回执状态 |
 | A8 SDK 与倍率 | `check_siyi_protocol` | SDK 帧、CRC、命令字段和倍率策略 |
 | 本地媒体 | `check_gimbal_media_session_policy`、`check_gimbal_photo_capture_policy` | 会话状态、拍照源和录像处理规则 |
 | 初始化文件下载 | `check_file_download_recovery` | HTTP 超时、异常状态、重定向、有效缓存零请求命中、资源上下文变化、持久强制更新与失败不回退、完成回调重入 |
@@ -1782,7 +1807,7 @@ python custom/test/FlightDisplay/RoukeCameraControlTest.py --output debug/rouke-
 
 #### 采集流程
 
-完整操作见 [Rouke 校时诊断采集说明](custom/tools/rouke-diagnostics-capture-使用说明.md)。无载荷和有载荷分别新建一组，记录载荷是否上电、是否接入；启动 SSH 采集前先关闭 QGC 或断开其控制连接，避免首次自动校时先发生。在仓库根目录执行，将账号和地址换成实际值：
+完整操作见 [Rouke 校时诊断采集说明](custom/tools/rouke-diagnostics-capture-使用说明.md)。无载荷和有载荷分别新建一组，记录设备上电、链路接通及载荷心跳出现的时间；启动 SSH 采集前先关闭 QGC 或断开其控制连接，确保采集包含在线探测及自动校时。无载荷测试先确认 QGC 向 14603 发送 `get_version`、服务向实际 QGC 源端点持续返回 OSDK 心跳，再检查首个心跳后 10 s 的校时请求；保持心跳时检查只自动提交一次，断电超过 10 s 后重上电检查新周期。在仓库根目录执行，将账号和地址换成实际值：
 
 ```sh
 osdk_host='user@机载电脑IP'
@@ -1820,7 +1845,7 @@ SSH 采集在远端后台运行，断开 SSH 后继续，设备掉电或重启�
 
 | 索引 / 原始数据 | 阅读顺序 | 能确认的节点 |
 |---|---|---|
-| QGC `index-time-sync.txt` | 按 target、trigger、result、code、serial 检查自动触发、发送、回应及超时 | 地面站校时请求和确认过程，不能代替读取设备时间 |
+| QGC `index-time-sync.txt` | 按 peer-online/peer-offline、cycle、target、trigger、result、code、serial 检查在线周期、自动提交及确认 | 地面站校时请求和确认过程，不能代替读取设备时间 |
 | SSH `clock-samples.txt`、`snapshot-start.txt`、`snapshot-finish.txt`、进程/网络快照 | 用本设备 boot/uptime 对齐约每秒的 epoch/wall，核对进程、可读执行文件哈希、socket 与路由 | 实际系统时间变化及本轮设备运行环境 |
 | SSH `control.pcap*`、`journal.txt`、`capture-status.txt` | 对照控制端口网络包、系统日志与工具/权限缺项 | 对应远端节点的收发和执行证据；缺文件不能视作无通信 |
 | `index-video.txt` | 按 URI、receiver / generation 关联 RTSP 协商 → 压缩源首帧 → decoder 输出 → sink 首帧 | 收流、解码、显示分别进行到哪一步 |

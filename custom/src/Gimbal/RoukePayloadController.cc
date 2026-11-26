@@ -165,6 +165,9 @@ RoukePayloadController::RoukePayloadController(QObject *parent)
     _startupTimeSyncProbeTimer.setInterval(kStartupTimeSyncProbeIntervalMs);
     _startupTimeSyncProbeTimer.setTimerType(Qt::PreciseTimer);
     connect(&_startupTimeSyncProbeTimer, &QTimer::timeout, this, &RoukePayloadController::_probeStartupTimeSyncPeers);
+    _timeSyncPeerTimer.setSingleShot(true);
+    _timeSyncPeerTimer.setTimerType(Qt::PreciseTimer);
+    connect(&_timeSyncPeerTimer, &QTimer::timeout, this, &RoukePayloadController::_updateTimeSyncPeerState);
     for (std::size_t index = 0; index < _timeSync.size(); ++index) {
         auto &state = _timeSync[index];
         state.timer = new QTimer(this);
@@ -178,6 +181,7 @@ RoukePayloadController::RoukePayloadController(QObject *parent)
             state.message = tr("No time synchronization response. Check the connection and retry.");
             qCWarning(RoukePayloadLog) << "ROUKE_TIME_SYNC target" << (index == 0 ? "osdk" : "psdk")
                 << "result timeout serial" << state.serial << "remotePort" << state.remotePort;
+            _scheduleStartupTimeSync();
             emit stateChanged();
         });
     }
@@ -314,7 +318,13 @@ void RoukePayloadController::_reset(bool preserveTimeSyncResults)
     }
     _startupTimeSyncQueued = false;
     _startupTimeSyncProbeTimer.stop();
-    _payloadTimeSyncPeerSeen = false;
+    _timeSyncPeerTimer.stop();
+    if (!preserveTimeSyncResults) {
+        _timeSyncPeers = {};
+        _onboardTimeSyncObservation.invalidate();
+        _payloadTimeSyncSuppressed = false;
+        _payloadMaintenanceQuiet.invalidate();
+    }
     _onboardTimeSyncPort = 0;
     _onboardRouteProbeSent = false;
     _onboardTransportReady = false;
@@ -536,7 +546,9 @@ bool RoukePayloadController::sendCommand(const QString &command, const QJsonObje
         for (auto it = _parameterVerification.begin(); it != _parameterVerification.end(); ++it) {
             if (it.value().toString() == QStringLiteral("verifying")) it.value() = QStringLiteral("unverified");
         }
-        _startupTimeSyncHandled[1] = true;
+        _timeSyncPeers[1].submitted = true;
+        _payloadTimeSyncSuppressed = true;
+        _payloadMaintenanceQuiet.start();
         _updateStartupTimeSyncProbe();
     }
     if (const auto *parameter = parameterForCommand(command)) {
@@ -680,18 +692,78 @@ void RoukePayloadController::enableStartupTimeSync()
 
 bool RoukePayloadController::_startupTimeSyncReady(std::size_t index) const
 {
-    return index == 0 ? _onboardTimeSyncPort != 0 : _payloadTimeSyncPeerSeen;
+    if (!_timeSyncPeerOnline(0) || _timeSyncPeers[index].submitted
+        || _timeSync[index].status == QStringLiteral("pending")) return false;
+    return index == 0 ? _automaticOnboardTimeSyncPort() != 0 : _timeSyncPeerOnline(1);
+}
+
+bool RoukePayloadController::_timeSyncPeerOnline(std::size_t index) const
+{
+    const auto &peer = _timeSyncPeers[index];
+    return peer.online && peer.lastSeen.isValid() && peer.lastSeen.elapsed() < kResponseTimeoutMs;
+}
+
+quint16 RoukePayloadController::_automaticOnboardTimeSyncPort() const
+{
+    if (!_timeSyncPeerOnline(0)) return 0;
+    if (_timeSyncPeerOnline(1)) return _port;
+    return _onboardTimeSyncObservation.isValid()
+        && _onboardTimeSyncObservation.elapsed() >= kResponseTimeoutMs ? kOnboardTimeSyncPort : 0;
+}
+
+void RoukePayloadController::_noteTimeSyncPeer(std::size_t index)
+{
+    auto &peer = _timeSyncPeers[index];
+    if (index == 1 && _payloadTimeSyncSuppressed) {
+        // Maintenance can precede the first heartbeat. Require a full quiet
+        // interval before a subsequent heartbeat starts another automatic task.
+        if (_payloadMaintenanceQuiet.isValid() && _payloadMaintenanceQuiet.elapsed() >= kResponseTimeoutMs) {
+            _payloadTimeSyncSuppressed = false;
+        } else {
+            _payloadMaintenanceQuiet.start();
+        }
+    }
+    if (!_timeSyncPeerOnline(index)) {
+        ++peer.cycle;
+        peer.online = true;
+        peer.submitted = index == 1 && _payloadTimeSyncSuppressed;
+        if (index == 0) _onboardTimeSyncObservation.start();
+        qCInfo(RoukePayloadLog) << "ROUKE_TIME_SYNC peer-online"
+            << (index == 0 ? "osdk" : "psdk") << "cycle" << peer.cycle;
+    }
+    peer.lastSeen.start();
+}
+
+void RoukePayloadController::_updateTimeSyncPeerState()
+{
+    if (!_startupTimeSyncEnabled || !available()) return;
+    // Allow normal readyRead delivery before declaring a peer disconnected.
+    if (_socket.hasPendingDatagrams()) {
+        _timeSyncPeerTimer.start(1);
+        return;
+    }
+    for (std::size_t index = 0; index < _timeSyncPeers.size(); ++index) {
+        auto &peer = _timeSyncPeers[index];
+        if (peer.online && !_timeSyncPeerOnline(index)) {
+            peer.online = false;
+            qCInfo(RoukePayloadLog) << "ROUKE_TIME_SYNC peer-offline"
+                << (index == 0 ? "osdk" : "psdk") << "cycle" << peer.cycle;
+        }
+    }
+    _scheduleStartupTimeSync();
+    _timeSyncPeerTimer.start(1000);
 }
 
 void RoukePayloadController::_updateStartupTimeSyncProbe()
 {
-    const bool needed = !_payloadTimeSyncPeerSeen && !_startupTimeSyncHandled[1];
-    if (!_startupTimeSyncEnabled || !available() || !needed) {
+    if (!_startupTimeSyncEnabled || !available()) {
         _startupTimeSyncProbeTimer.stop();
+        _timeSyncPeerTimer.stop();
     } else if (!_startupTimeSyncProbeTimer.isActive()) {
-        // Continue discovering a payload that may connect after the computer's
-        // startup synchronization has completed through the direct service.
+        // Read-only discovery continues after synchronization to identify the
+        // next communication cycle, including aircraft powered on later.
         _startupTimeSyncProbeTimer.start();
+        _timeSyncPeerTimer.start(1000);
     }
 }
 
@@ -699,8 +771,11 @@ void RoukePayloadController::_probeStartupTimeSyncPeers()
 {
     _updateStartupTimeSyncProbe();
     if (!_startupTimeSyncProbeTimer.isActive()) return;
-    // M400 3.6.10: read-only payload discovery, independent of other commands.
+    // Register this socket's return address with the standalone computer
+    // service. It starts periodic OSDK heartbeats after receiving get_version.
     QString error;
+    (void) _writeCommand(QStringLiteral("get_version"), {}, &error, QStringLiteral("osdk"), kOnboardTimeSyncPort);
+    // Also teaches the original router this socket's return endpoint.
     (void) _writeCommand(QStringLiteral("get_version"), {}, &error);
 }
 
@@ -708,9 +783,9 @@ void RoukePayloadController::_scheduleStartupTimeSync()
 {
     _updateStartupTimeSyncProbe();
     if (!_startupTimeSyncEnabled || _startupTimeSyncQueued || !available()) return;
-    bool needed = _onboardTimeSyncPort == 0 && !_onboardRouteProbeSent;
+    bool needed = !_onboardRouteProbeSent;
     for (std::size_t index = 0; index < _timeSync.size(); ++index) {
-        needed = needed || (_startupTimeSyncReady(index) && !_startupTimeSyncHandled[index]);
+        needed = needed || _startupTimeSyncReady(index);
     }
     if (!needed) return;
     _startupTimeSyncQueued = true;
@@ -730,18 +805,19 @@ void RoukePayloadController::_scheduleStartupTimeSync()
         }
         _startupTimeSyncQueued = false;
         if (!available()) return;
-        if (_onboardTimeSyncPort == 0 && !_onboardRouteProbeSent) {
+        if (!_onboardRouteProbeSent) {
             _onboardRouteProbeSent = true;
-            QString error;
-            (void) _writeCommand(QStringLiteral("get_version"), {}, &error);
+            _probeStartupTimeSyncPeers();
         }
         for (std::size_t index = 0; index < _timeSync.size(); ++index) {
-            if (!_startupTimeSyncReady(index) || _startupTimeSyncHandled[index]) continue;
-            _startupTimeSyncHandled[index] = true;
+            if (!_startupTimeSyncReady(index)) continue;
+            const quint16 remotePort = index == 0 ? _automaticOnboardTimeSyncPort() : _port;
+            _timeSyncPeers[index].submitted = true;
             const QString target = index == 0 ? QStringLiteral("osdk") : QStringLiteral("psdk");
             qCInfo(RoukePayloadLog) << "ROUKE_TIME_SYNC target" << target << "trigger"
-                << (index == 0 ? (_responding ? "startup-payload-online" : "startup-direct") : "startup-connected");
-            (void) synchronizeTime(target);
+                << (index == 0 ? (remotePort == _port ? "online-payload-present" : "online-direct") : "online-payload")
+                << "cycle" << _timeSyncPeers[index].cycle << "remotePort" << remotePort;
+            (void) _synchronizeTime(target, QDateTime::currentDateTime(), remotePort);
             if (configurationSerial != _configurationSerial) return;
         }
     });
@@ -749,10 +825,15 @@ void RoukePayloadController::_scheduleStartupTimeSync()
 
 bool RoukePayloadController::synchronizeTime(const QString &target, const QDateTime &localTime)
 {
-    if (target != QStringLiteral("osdk") && target != QStringLiteral("psdk")) return false;
     // Initial detection and later liveness events own route selection. A
     // button click only uses the cached route; it never probes the payload.
     if (target == QStringLiteral("osdk") && _onboardTimeSyncPort == 0) return false;
+    return _synchronizeTime(target, localTime, target == QStringLiteral("osdk") ? _onboardTimeSyncPort : _port);
+}
+
+bool RoukePayloadController::_synchronizeTime(const QString &target, const QDateTime &localTime, quint16 remotePort)
+{
+    if (target != QStringLiteral("osdk") && target != QStringLiteral("psdk")) return false;
     auto &state = _timeSync[target == QStringLiteral("osdk") ? 0 : 1];
     if (state.status == QStringLiteral("pending")) return false;
     if (!localTime.isValid() || localTime.date().year() < 1 || localTime.date().year() > 9999) {
@@ -767,14 +848,8 @@ bool RoukePayloadController::synchronizeTime(const QString &target, const QDateT
                           {QStringLiteral("day"), date.day()}, {QStringLiteral("hour"), time.hour()},
                           {QStringLiteral("minute"), time.minute()}, {QStringLiteral("second"), time.second()}};
     QString error;
-    // Invalid dates and unavailable endpoints do not consume the startup task.
-    // A real send attempt does, even if it fails or later times out.
-    if (available()) {
-        _startupTimeSyncHandled[target == QStringLiteral("osdk") ? 0 : 1] = true;
-        _updateStartupTimeSyncProbe();
-    }
     state.time = localTime.toString(QStringLiteral("yyyy-MM-dd HH:mm:ss t"));
-    state.remotePort = target == QStringLiteral("osdk") ? _onboardTimeSyncPort : _port;
+    state.remotePort = remotePort;
     if (!_writeCommand(QStringLiteral("time_sync"), data, &error, target, state.remotePort)) {
         state.status = QStringLiteral("failed");
         state.message = error;
@@ -818,6 +893,7 @@ void RoukePayloadController::_handleTimeSyncAck(const QJsonObject &object, const
     }
     qCInfo(RoukePayloadLog) << "ROUKE_TIME_SYNC target" << source
         << "result" << state.status << "code" << code << "serial" << state.serial << "remotePort" << sourcePort;
+    _scheduleStartupTimeSync();
     emit stateChanged();
 }
 
@@ -1283,7 +1359,7 @@ void RoukePayloadController::_handleMessage(const mavlink_message_t &message, qu
                                            quint64 centerSerial, quint64 sdCardSerial,
                                            const TimeSyncSerials &timeSyncSerials, quint16 sourcePort)
 {
-    // This endpoint serves only OSDK clock acknowledgements. Its sender IDs
+    // This endpoint serves OSDK discovery and clock acknowledgements. Its sender IDs
     // do not change the ground station's own MAVLink identity or router rules.
     if (sourcePort == kOnboardTimeSyncPort
         && (message.magic != MAVLINK_STX || message.msgid != MAVLINK_MSG_ID_VK_PAYLOAD_DATA_RELAY
@@ -1405,7 +1481,7 @@ void RoukePayloadController::_handleFrame(const QJsonObject &object, uint16_t pa
         && object.value(QStringLiteral("type")).toString() == QStringLiteral("req")
         && object.value(QStringLiteral("code")).toInt(-1) == 0;
     const bool boxHeartbeat = source == QStringLiteral("osdk") && heartbeat;
-    if ((sourcePort == kOnboardTimeSyncPort && !boxTimeAck)
+    if ((sourcePort == kOnboardTimeSyncPort && !boxTimeAck && !boxVersionAck && !boxHeartbeat)
         || (source != QStringLiteral("psdk") && !boxTimeAck && !boxHeartbeat && !boxVersionAck)
         || object.value(QStringLiteral("target")).toString() != QStringLiteral("msdk")) {
         ++_receiveDiagnostics.rejectedRoute;
@@ -1423,12 +1499,17 @@ void RoukePayloadController::_handleFrame(const QJsonObject &object, uint16_t pa
     // AI-box time ACKs must not make a disconnected payload appear online or
     // trigger its camera initialization reads.
     if (source == QStringLiteral("psdk")) {
-        _payloadTimeSyncPeerSeen = true;
         _responding = true;
         _onboardTimeSyncPort = _port;
         _responseTimer.start(kResponseTimeoutMs);
         if (_parameterInitializationStages) _initializeParameterStage(4);
     }
+    // The independent service heartbeat owns the computer's online cycle;
+    // router traffic and version replies have their own command semantics.
+    if (boxHeartbeat && sourcePort == kOnboardTimeSyncPort) {
+        _noteTimeSyncPeer(0);
+    }
+    if (source == QStringLiteral("psdk") && heartbeat) _noteTimeSyncPeer(1);
     _scheduleStartupTimeSync();
     if (boxHeartbeat) {
         qCDebug(RoukePayloadTraceLog) << "ROUKE_RX cmd heartbeat source osdk" << "payloadAddress" << payloadAddress;
