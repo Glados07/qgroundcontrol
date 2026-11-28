@@ -525,7 +525,7 @@ QtControls.Popup {
             spacing: ScreenTools.defaultFontPixelHeight * 0.45
             RoukeCameraButton {
                 objectName: "exitPayloadProgramButton"
-                Layout.alignment: Qt.AlignRight
+                Layout.alignment: Qt.AlignLeft
                 Layout.preferredWidth: Math.min(root.settingsActionWidth, programContent.width)
                 Layout.minimumWidth: Layout.preferredWidth
                 Layout.maximumWidth: Layout.preferredWidth
@@ -987,7 +987,7 @@ QtControls.Popup {
                             }
                             ParameterGroup {
                                 title: qsTr("Payload device")
-                                iconName: "power"
+                                iconName: "payloadRouke"
                                 ProgramControlRow { }
                             }
                         }

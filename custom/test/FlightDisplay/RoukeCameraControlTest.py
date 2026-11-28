@@ -483,9 +483,17 @@ Rectangle {
         for kind, entries in (("Value fields", fields), ("Action buttons", actions)):
             reference = entries[0]
             for entry in entries[1:]:
-                assert all(abs(actual - expected) <= 1 for actual, expected in zip(entry[1:], reference[1:])), (
-                    kind + " share dimensions and column alignment across all four pages",
+                assert all(abs(actual - expected) <= 1 for actual, expected in zip(entry[1:3], reference[1:3])), (
+                    kind + " share dimensions across all four pages",
                     view.width(), view.height(), style.scale_value, reference, entry)
+                if entry[0] == "exitPayloadProgramButton":
+                    assert abs(entry[3] - entry[1] - fields[0][3]) <= 1, (
+                        "Exit program shares the value fields' left edge", view.width(),
+                        view.height(), style.scale_value, fields[0], entry)
+                else:
+                    assert abs(entry[3] - reference[3]) <= 1, (
+                        kind + " share column alignment across all four pages",
+                        view.width(), view.height(), style.scale_value, reference, entry)
         assert abs(fields[0][2] - actions[0][2]) <= 1, "Fields and actions share one row height"
 
     def assert_popup_layout(popup):
