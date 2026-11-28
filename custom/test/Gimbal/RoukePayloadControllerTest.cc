@@ -158,6 +158,13 @@ QJsonObject ack(const QString &command, int code = 0)
             {"cmd", command}, {"code", code}, {"msg", ""}, {"data", QJsonObject{}}};
 }
 
+QJsonObject tofPush(const QJsonValue &distance = 42)
+{
+    return {{"source", "psdk"}, {"target", "msdk"}, {"type", "req"},
+            {"cmd", "push_ranging_result"}, {"code", 0}, {"msg", ""},
+            {"data", QJsonObject{{"distance", distance}}}};
+}
+
 void sendFragment(QUdpSocket &box, const RoukePayloadController &controller, const QByteArray &fragment,
                   int address = 7, int system = 42, int component = 77, int sequence = 0)
 {
@@ -396,6 +403,173 @@ class RoukePayloadControllerTest : public QObject
 {
     Q_OBJECT
 private slots:
+    void tofPushReassemblesAndPublishesOnlyTelemetryChanges()
+    {
+        QUdpSocket box;
+        QVERIFY(box.bind(QHostAddress(QHostAddress::LocalHost), quint16(0)));
+        RoukePayloadController controller;
+        controller.setConfiguration(true, "127.0.0.1", box.localPort(), 0, 7);
+        QSignalSpy state(&controller, &RoukePayloadController::stateChanged);
+        QSignalSpy values(&controller, &RoukePayloadController::tofDistanceChanged);
+        QVERIFY(!controller.tofDistanceKnown());
+
+        const auto frame = rawFrame(tofPush());
+        auto wire = fragmentBytes(frame.left(41), 7, 42, 77, 0, -1, 0xA1);
+        QCOMPARE(box.writeDatagram(wire, QHostAddress::LocalHost, controller.boundPort()), qint64(wire.size()));
+        QTest::qWait(30);
+        QVERIFY(!controller.tofDistanceKnown());
+        QVERIFY(!controller.responding());
+        wire = fragmentBytes(frame.mid(41), 7, 42, 77, 1, -1, 0xC1);
+        QCOMPARE(box.writeDatagram(wire, QHostAddress::LocalHost, controller.boundPort()), qint64(wire.size()));
+        QTRY_VERIFY(controller.tofDistanceKnown());
+        QCOMPARE(controller.tofDistanceMeters(), 42);
+        QVERIFY(controller.responding());
+        QCOMPARE(values.count(), 1);
+        QCOMPARE(state.count(), 1);
+
+        for (int index = 0; index < 20; ++index) sendStream(box, controller, tofPush());
+        QTest::qWait(50);
+        QCOMPARE(values.count(), 1); // Same reading refreshes freshness without repainting.
+        QCOMPARE(state.count(), 1);
+        sendStream(box, controller, tofPush(0));
+        QTRY_COMPARE(controller.tofDistanceMeters(), 0);
+        QVERIFY(controller.tofDistanceKnown());
+        QCOMPARE(values.count(), 2);
+        QCOMPARE(state.count(), 1);
+        sendStream(box, controller, tofPush(std::numeric_limits<int>::max()));
+        QTRY_COMPARE(controller.tofDistanceMeters(), std::numeric_limits<int>::max());
+        QCOMPARE(state.count(), 1);
+        QVERIFY(!box.hasPendingDatagrams()); // Push reception issues no query or ACK.
+    }
+
+    void tofPushRejectsInvalidEnvelopeAndValues_data()
+    {
+        QTest::addColumn<QJsonObject>("object");
+        const auto add = [](const char *name, const char *field, const QJsonValue &value) {
+            auto object = tofPush();
+            object[field] = value;
+            QTest::newRow(name) << object;
+        };
+        add("target-osdk", "target", "osdk");
+        add("source-osdk", "source", "osdk");
+        add("ack", "type", "ack");
+        add("error-code", "code", 1);
+        add("fractional-code", "code", 0.5);
+        add("string-code", "code", "0");
+        add("missing-code", "code", QJsonValue());
+        add("missing-distance", "data", QJsonObject{});
+        for (const auto &entry : QList<QPair<const char *, QJsonValue>>{
+                 {"negative", -1}, {"fraction", 1.25}, {"text", "42"}, {"boolean", true},
+                 {"null", QJsonValue()}, {"overflow", double(std::numeric_limits<int>::max()) + 1}}) {
+            QTest::newRow(entry.first) << tofPush(entry.second);
+        }
+    }
+
+    void tofPushRejectsInvalidEnvelopeAndValues()
+    {
+        QFETCH(QJsonObject, object);
+        QUdpSocket box;
+        QVERIFY(box.bind(QHostAddress(QHostAddress::LocalHost), quint16(0)));
+        RoukePayloadController controller;
+        controller.setConfiguration(true, "127.0.0.1", box.localPort(), 0, 7);
+        QSignalSpy values(&controller, &RoukePayloadController::tofDistanceChanged);
+        sendStream(box, controller, object);
+        QTest::qWait(30);
+        QVERIFY(!controller.responding());
+        QVERIFY(!controller.tofDistanceKnown());
+        QCOMPARE(values.count(), 0);
+        sendStream(box, controller, tofPush(23));
+        QTRY_VERIFY(controller.tofDistanceKnown());
+        sendStream(box, controller, object);
+        QTest::qWait(30);
+        QCOMPARE(controller.tofDistanceMeters(), 23);
+        QCOMPARE(values.count(), 1);
+    }
+
+    void tofPushDoesNotCompleteOrModifyCameraCommand()
+    {
+        QUdpSocket box;
+        QVERIFY(box.bind(QHostAddress(QHostAddress::LocalHost), quint16(0)));
+        RoukePayloadController controller;
+        controller.setConfiguration(true, "127.0.0.1", box.localPort(), 0, 7);
+        QVERIFY(controller.setCameraParameter("whiteBalance", 5));
+        QCOMPARE(receiveRequest(box).value("cmd").toString(), QStringLiteral("lr1_white_balance"));
+        QVERIFY(!controller.setCameraParameter("unknown", 1));
+        const QString error = controller.lastError();
+        const auto parameters = controller.cameraParameters();
+        QSignalSpy finished(&controller, &RoukePayloadController::commandFinished);
+        sendStream(box, controller, tofPush(30));
+        QTRY_VERIFY(controller.tofDistanceKnown());
+        QVERIFY(controller.pending());
+        QCOMPARE(controller.pendingParameter(), QStringLiteral("whiteBalance"));
+        QCOMPARE(controller.cameraParameters(), parameters);
+        QCOMPARE(controller.lastError(), error);
+        QCOMPARE(finished.count(), 0);
+    }
+
+    void tofPushKeepsNormalEndpointAndPayloadFilters()
+    {
+        QUdpSocket box, service;
+        QVERIFY(box.bind(QHostAddress(QHostAddress::LocalHost), quint16(0)));
+        QVERIFY(service.bind(QHostAddress(QHostAddress::LocalHost), quint16(14603), QUdpSocket::DontShareAddress));
+        RoukePayloadController controller;
+        controller.setConfiguration(true, "127.0.0.1", box.localPort(), 0, 7);
+        sendTimeServiceReply(service, controller, tofPush());
+        sendStream(box, controller, tofPush(), 8);
+        auto wire = fragmentBytes(rawFrame(tofPush()));
+        wire[wire.size() - 1] = wire.at(wire.size() - 1) ^ 1;
+        box.writeDatagram(wire, QHostAddress::LocalHost, controller.boundPort());
+        QTest::qWait(50);
+        QVERIFY(!controller.responding());
+        QVERIFY(!controller.tofDistanceKnown());
+        sendStream(box, controller, tofPush());
+        QTRY_VERIFY(controller.tofDistanceKnown());
+    }
+
+    void tofPushClearsOnEndpointChangeAndDisable()
+    {
+        QUdpSocket box;
+        QVERIFY(box.bind(QHostAddress(QHostAddress::LocalHost), quint16(0)));
+        RoukePayloadController controller;
+        controller.setConfiguration(true, "127.0.0.1", box.localPort(), 0, 7);
+        sendStream(box, controller, tofPush());
+        QTRY_VERIFY(controller.tofDistanceKnown());
+        controller.setConfiguration(true, "127.0.0.1", box.localPort(), 0, 8);
+        QVERIFY(!controller.tofDistanceKnown());
+        sendStream(box, controller, tofPush(11), 8);
+        QTRY_VERIFY(controller.tofDistanceKnown());
+        QCOMPARE(controller.tofDistanceMeters(), 11);
+        controller.setConfiguration(false, "127.0.0.1", box.localPort(), 0, 8);
+        QVERIFY(!controller.tofDistanceKnown());
+    }
+
+    void tofPushExpiresIndependentlyOfHeartbeat_data()
+    {
+        QTest::addColumn<bool>("keepAlive");
+        QTest::newRow("heartbeat-continues") << true;
+        QTest::newRow("payload-disconnected") << false;
+    }
+
+    void tofPushExpiresIndependentlyOfHeartbeat()
+    {
+        QFETCH(bool, keepAlive);
+        QUdpSocket box;
+        QVERIFY(box.bind(QHostAddress(QHostAddress::LocalHost), quint16(0)));
+        RoukePayloadController controller;
+        controller.setConfiguration(true, "127.0.0.1", box.localPort(), 0, 7);
+        sendStream(box, controller, tofPush());
+        QTRY_VERIFY(controller.tofDistanceKnown());
+        QTimer traffic;
+        connect(&traffic, &QTimer::timeout, &traffic, [&]() {
+            if (keepAlive) sendStream(box, controller, clockHeartbeat());
+            // Invalid readings must not extend the measurement's lifetime.
+            sendStream(box, controller, tofPush(-1));
+        });
+        traffic.start(500);
+        QTRY_VERIFY_WITH_TIMEOUT(!controller.tofDistanceKnown(), 11500);
+        QCOMPARE(controller.responding(), keepAlive);
+    }
+
     void programRestartUsesPayloadWireAndKeepsExitIndependent()
     {
         QUdpSocket box, stranger;

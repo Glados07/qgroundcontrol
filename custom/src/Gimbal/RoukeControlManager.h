@@ -34,6 +34,8 @@ class RoukeControlManager : public QObject
     Q_PROPERTY(QString lastError READ lastError NOTIFY stateChanged)
     Q_PROPERTY(QVariantMap cameraParameters READ cameraParameters NOTIFY stateChanged)
     Q_PROPERTY(QVariantMap cameraParameterVerification READ cameraParameterVerification NOTIFY stateChanged)
+    Q_PROPERTY(bool tofDistanceKnown READ tofDistanceKnown NOTIFY tofDistanceChanged)
+    Q_PROPERTY(int tofDistanceMeters READ tofDistanceMeters NOTIFY tofDistanceChanged)
     Q_PROPERTY(QVariantMap timeSyncStates READ timeSyncStates NOTIFY stateChanged)
     Q_PROPERTY(QString programExitStatus READ programExitStatus NOTIFY stateChanged)
     Q_PROPERTY(QString programRestartStatus READ programRestartStatus NOTIFY stateChanged)
@@ -69,6 +71,8 @@ public:
     QString lastError() const { return _controller.lastError(); }
     QVariantMap cameraParameters() const { return _controller.cameraParameters(); }
     QVariantMap cameraParameterVerification() const { return _controller.cameraParameterVerification(); }
+    bool tofDistanceKnown() const { return _controller.tofDistanceKnown(); }
+    int tofDistanceMeters() const { return _controller.tofDistanceMeters(); }
     QVariantMap timeSyncStates() const { return _controller.timeSyncStates(); }
     QString programExitStatus() const { return _controller.programExitStatus(); }
     QString programRestartStatus() const { return _controller.programRestartStatus(); }
@@ -117,6 +121,7 @@ public:
 signals:
     void enabledChanged();
     void stateChanged();
+    void tofDistanceChanged();
     void localMediaStorageEnabledChanged();
     void localRecordingStateChanged();
     void recordingSessionStateChanged();

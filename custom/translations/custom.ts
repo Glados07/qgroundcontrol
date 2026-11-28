@@ -1966,6 +1966,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>TOF live distance</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>TRIGGER CONTROL</source>
         <translation type="unfinished"></translation>
     </message>

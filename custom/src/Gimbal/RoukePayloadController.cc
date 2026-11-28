@@ -31,6 +31,7 @@ static_assert(sizeof(mavlink_vk_payload_data_relay_t::data) == 128,
 constexpr int kCommandTimeoutMs = 3500;
 constexpr int kResponseTimeoutMs = 10000;
 constexpr int kSdCardFreshnessMs = 25000;
+constexpr int kTofFreshnessMs = 10000;
 constexpr int kStartupTimeSyncProbeIntervalMs = 5000;
 constexpr quint16 kOnboardTimeSyncPort = 14603;
 constexpr uint8_t kOnboardTimeSyncSystemId = 1;
@@ -199,6 +200,10 @@ RoukePayloadController::RoukePayloadController(QObject *parent)
     _sdCardQueryTimer.setInterval(kCommandTimeoutMs);
     _sdCardFreshnessTimer.setSingleShot(true);
     _sdCardFreshnessTimer.setInterval(kSdCardFreshnessMs);
+    _tofFreshnessTimer.setSingleShot(true);
+    _tofFreshnessTimer.setInterval(kTofFreshnessMs);
+    _tofFreshnessTimer.setTimerType(Qt::PreciseTimer);
+    connect(&_tofFreshnessTimer, &QTimer::timeout, this, [this]() { _setTofDistance(false); });
     _receiveDiagnosticTimer.setInterval(kReceiveDiagnosticIntervalMs);
     _receiveDiagnosticTimer.setTimerType(Qt::PreciseTimer);
     connect(&_receiveDiagnosticTimer, &QTimer::timeout, this, [this]() {
@@ -228,6 +233,7 @@ RoukePayloadController::RoukePayloadController(QObject *parent)
             return;
         }
         _responding = false;
+        _setTofDistance(false);
         _onboardTimeSyncPort = kOnboardTimeSyncPort;
         _recordingKnown = false;
         _viewKnown = false;
@@ -373,6 +379,7 @@ void RoukePayloadController::_reset(bool preserveTimeSyncResults)
     _sdCardQueryTimer.stop();
     _sdCardFreshnessTimer.stop();
     _sdCardQueryPending = false;
+    _setTofDistance(false);
     _sdCardStatusKnown = false;
     _sdCardInserted = false;
     _sdCardError.clear();
@@ -974,6 +981,18 @@ void RoukePayloadController::_setSdCardState(bool known, bool inserted)
     emit stateChanged();
 }
 
+void RoukePayloadController::_setTofDistance(bool known, int meters)
+{
+    if (!known) {
+        _tofFreshnessTimer.stop();
+        meters = 0;
+    }
+    if (_tofDistanceKnown == known && _tofDistanceMeters == meters) return;
+    _tofDistanceKnown = known;
+    _tofDistanceMeters = meters;
+    emit tofDistanceChanged();
+}
+
 void RoukePayloadController::_handleSdCardAck(const QJsonObject &object, quint64 sdCardSerial)
 {
     if (!_sdCardQueryPending || sdCardSerial != _sdCardRequestSerial) return;
@@ -1481,11 +1500,22 @@ void RoukePayloadController::_handleFrame(const QJsonObject &object, uint16_t pa
         && object.value(QStringLiteral("type")).toString() == QStringLiteral("req")
         && object.value(QStringLiteral("code")).toInt(-1) == 0;
     const bool boxHeartbeat = source == QStringLiteral("osdk") && heartbeat;
+    const bool tofPush = object.value(QStringLiteral("cmd")).toString() == QStringLiteral("push_ranging_result");
     if ((sourcePort == kOnboardTimeSyncPort && !boxTimeAck && !boxVersionAck && !boxHeartbeat)
         || (source != QStringLiteral("psdk") && !boxTimeAck && !boxHeartbeat && !boxVersionAck)
         || object.value(QStringLiteral("target")).toString() != QStringLiteral("msdk")) {
         ++_receiveDiagnostics.rejectedRoute;
         return;
+    }
+    const QJsonValue distance = object.value(QStringLiteral("data")).toObject().value(QStringLiteral("distance"));
+    if (tofPush) {
+        // M400 3.1.31 forwarded to msdk reports integer metres, including zero.
+        const QJsonValue code = object.value(QStringLiteral("code"));
+        const double meters = distance.toDouble(-1);
+        if (object.value(QStringLiteral("type")).toString() != QStringLiteral("req")
+            || !code.isDouble() || code.toDouble() != 0
+            || !distance.isDouble() || !std::isfinite(meters) || std::floor(meters) != meters
+            || meters < 0 || meters > std::numeric_limits<int>::max()) return;
     }
     if (source == QStringLiteral("psdk")) _discoveredPayloadAddress = payloadAddress;
     // Discovery is informational only; never guess or auto-assign an address.
@@ -1496,6 +1526,7 @@ void RoukePayloadController::_handleFrame(const QJsonObject &object, uint16_t pa
     }
     ++_receiveDiagnostics.matchedFrames;
     _lastMatchedFrameAge.restart();
+    const bool wasResponding = _responding;
     // AI-box time ACKs must not make a disconnected payload appear online or
     // trigger its camera initialization reads.
     if (source == QStringLiteral("psdk")) {
@@ -1511,6 +1542,13 @@ void RoukePayloadController::_handleFrame(const QJsonObject &object, uint16_t pa
     }
     if (source == QStringLiteral("psdk") && heartbeat) _noteTimeSyncPeer(1);
     _scheduleStartupTimeSync();
+    if (tofPush) {
+        _tofFreshnessTimer.start();
+        _setTofDistance(true, distance.toInt());
+        // Telemetry has its own notification and never completes a command.
+        if (!wasResponding) emit stateChanged();
+        return;
+    }
     if (boxHeartbeat) {
         qCDebug(RoukePayloadTraceLog) << "ROUKE_RX cmd heartbeat source osdk" << "payloadAddress" << payloadAddress;
         return;

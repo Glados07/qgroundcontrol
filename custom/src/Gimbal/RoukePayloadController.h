@@ -50,6 +50,8 @@ public:
     // Missing keys represent unknown values.
     QVariantMap cameraParameters() const { return _cameraParameters; }
     QVariantMap cameraParameterVerification() const { return _parameterVerification; }
+    bool tofDistanceKnown() const { return _tofDistanceKnown; }
+    int tofDistanceMeters() const { return _tofDistanceMeters; }
     // Manager starts this workflow once the configured endpoint is available.
     // The controller owns all deduplication and the finite per-session stages.
     void initializeCameraParameters();
@@ -93,6 +95,7 @@ public:
 
 signals:
     void stateChanged();
+    void tofDistanceChanged();
     void commandFinished(const QString &command, bool success);
     void gimbalCenterFinished(bool success);
     void gimbalControlError();
@@ -128,6 +131,7 @@ private:
                             const QJsonObject &response);
     void _invalidateParameter(const QString &command);
     void _setSdCardState(bool known, bool inserted);
+    void _setTofDistance(bool known, int meters = 0);
     void _handleSdCardAck(const QJsonObject &object, quint64 sdCardSerial);
     QString _recordingEndpointKey() const;
     void _logTimeoutDiagnostics(const QString &command);
@@ -232,6 +236,9 @@ private:
     QTimer _gimbalCenterTimer;
     QTimer _sdCardQueryTimer;
     QTimer _sdCardFreshnessTimer;
+    QTimer _tofFreshnessTimer;
+    bool _tofDistanceKnown = false;
+    int _tofDistanceMeters = 0;
     bool _sdCardQueryPending = false;
     bool _sdCardStatusKnown = false;
     bool _sdCardInserted = false;

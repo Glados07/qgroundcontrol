@@ -1777,7 +1777,7 @@
     </message>
     <message>
         <source>Time synchronization was interrupted by a connection change. Use Sync time to try again.</source>
-        <translation>连接变更中断了校时，请点击“同步时间”重试。</translation>
+        <translation>连接变更中断了校时，请点击“校时”重试。</translation>
     </message>
 </context>
 <context>
@@ -2021,6 +2021,10 @@
         <translation>小</translation>
     </message>
     <message>
+        <source>TOF live distance</source>
+        <translation>TOF 实时测距</translation>
+    </message>
+    <message>
         <source>TRIGGER CONTROL</source>
         <translation>拍照触发</translation>
     </message>
@@ -2138,7 +2142,7 @@
     </message>
     <message>
         <source>Sync time</source>
-        <translation>同步时间</translation>
+        <translation>校时</translation>
     </message>
     <message>
         <source>Synchronizing…</source>

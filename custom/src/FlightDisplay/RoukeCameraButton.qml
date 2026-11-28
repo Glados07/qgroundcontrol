@@ -28,7 +28,7 @@ QtControls.Button {
     implicitWidth: iconOnly ? implicitHeight : contentItem.implicitWidth + leftPadding + rightPadding
     leftPadding: ScreenTools.defaultFontPixelWidth * 1.25
     rightPadding: leftPadding
-    topPadding: ScreenTools.defaultFontPixelHeight * 0.3
+    topPadding: compact ? 0 : ScreenTools.defaultFontPixelHeight * 0.3
     bottomPadding: topPadding
     hoverEnabled: true
     font.pointSize: ScreenTools.defaultFontPointSize
