@@ -21,6 +21,7 @@ class UniRcChannelController;
 class DualVideoManager;
 class FlyViewCustomSettings;
 class FuelCellControllerManager;
+class FuelCellMonitorManager;
 class GimbalAzimuthProvider;
 class GimbalCenterCoordinator;
 class GimbalModeController;
@@ -56,6 +57,7 @@ class CustomPlugin : public QGCCorePlugin
     Q_PROPERTY(QObject *external3DMapManager READ external3DMapManager CONSTANT)
     Q_PROPERTY(QObject *flyViewCustomSettings READ flyViewCustomSettings CONSTANT)
     Q_PROPERTY(QObject *fuelCellController READ fuelCellController CONSTANT)
+    Q_PROPERTY(QObject *fuelCellMonitor READ fuelCellMonitor CONSTANT)
     Q_PROPERTY(QObject *gimbalAzimuthProvider READ gimbalAzimuthProvider CONSTANT)
     Q_PROPERTY(QObject *gimbalControlSettings READ gimbalControlSettings CONSTANT)
     Q_PROPERTY(QObject *gimbalControlManager READ gimbalControlManager CONSTANT)
@@ -92,6 +94,7 @@ public:
     QObject *flyViewCustomSettings();
     FlyViewCustomSettings *flyViewCustomSettingsFactGroup();
     QObject *fuelCellController();
+    QObject *fuelCellMonitor();
 
     QObject *gimbalAzimuthProvider();
     GimbalAzimuthProvider *gimbalAzimuthProviderObject();
@@ -115,6 +118,7 @@ private:
     void _ensureExternal3DMapManager();
     void _ensureFlyViewCustomSettings();
     void _ensureFuelCellController();
+    void _ensureFuelCellMonitor();
     void _ensureGimbalAzimuthProvider();
     void _ensureGimbalControlSettings();
     void _ensureGimbalControlManager();
@@ -135,6 +139,7 @@ private:
     External3DMapManager *_external3DMapManager = nullptr;
     FlyViewCustomSettings *_flyViewCustomSettings = nullptr;
     FuelCellControllerManager *_fuelCellController = nullptr;
+    FuelCellMonitorManager *_fuelCellMonitor = nullptr;
     GimbalAzimuthProvider *_gimbalAzimuthProvider = nullptr;
     GimbalControlSettings *_gimbalControlSettings = nullptr;
     GimbalControlManager *_gimbalControlManager = nullptr;

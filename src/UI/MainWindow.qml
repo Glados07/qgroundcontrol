@@ -35,6 +35,7 @@ ApplicationWindow {
     Component.onCompleted: {
         // Start the sequence of first run prompt(s)
         firstRunPromptManager.nextPrompt()
+        syncFuelCellAlerts()
     }
 
     /// Saves main window position and size and re-opens it in the same position and size next time
@@ -540,9 +541,32 @@ ApplicationWindow {
     //-------------------------------------------------------------------------
     //-- Critical Vehicle Message Popup
 
+    readonly property var _fuelCellMonitor: QGroundControl.corePlugin
+                                               && QGroundControl.corePlugin.fuelCellMonitor !== undefined
+                                               ? QGroundControl.corePlugin.fuelCellMonitor : null
+
+    Connections {
+        target: mainWindow._fuelCellMonitor
+        function onAlertsChanged() { mainWindow.syncFuelCellAlerts() }
+    }
+
+    function syncFuelCellAlerts() {
+        criticalVehicleMessagePopup.fuelAlerts = _fuelCellMonitor ? _fuelCellMonitor.alerts : []
+        if (criticalVehicleMessagePopup.fuelAlerts.length > 0) {
+            closeIndicatorDrawer()
+            criticalVehicleMessagePopup.open()
+        } else if (!criticalVehicleMessagePopup.criticalVehicleMessage.length) {
+            criticalVehicleMessagePopup.close()
+        }
+    }
+
     function showCriticalVehicleMessage(message) {
         closeIndicatorDrawer()
-        if (criticalVehicleMessagePopup.visible || QGroundControl.videoManager.fullScreen) {
+        if (criticalVehicleMessagePopup.visible && criticalVehicleMessagePopup.fuelAlerts.length > 0
+                && !criticalVehicleMessagePopup.criticalVehicleMessage.length) {
+            // Keep a vehicle error visible alongside any fuel-cell warning.
+            criticalVehicleMessagePopup.criticalVehicleMessage = message
+        } else if (criticalVehicleMessagePopup.visible || QGroundControl.videoManager.fullScreen) {
             // We received additional warning message while an older warning message was still displayed.
             // When the user close the older one drop the message indicator tool so they can see the rest of them.
             criticalVehicleMessagePopup.additionalCriticalMessagesReceived = true
@@ -555,15 +579,43 @@ ApplicationWindow {
 
     Popup {
         id:                 criticalVehicleMessagePopup
-        y:                  ScreenTools.toolbarHeight + ScreenTools.defaultFontPixelHeight
+        y:                  QGroundControl.videoManager.fullScreen && fuelAlerts.length > 0
+                                ? ScreenTools.defaultFontPixelHeight
+                                : ScreenTools.toolbarHeight + ScreenTools.defaultFontPixelHeight
         x:                  Math.round((mainWindow.width - width) * 0.5)
         width:              mainWindow.width  * 0.55
-        height:             criticalVehicleMessageText.contentHeight + ScreenTools.defaultFontPixelHeight * 2
+        height:             criticalVehicleMessageContent.implicitHeight + ScreenTools.defaultFontPixelHeight * 2
         modal:              false
         focus:              true
 
         property alias  criticalVehicleMessage:             criticalVehicleMessageText.text
         property bool   additionalCriticalMessagesReceived: false
+        property var    fuelAlerts:                         []
+        property bool   _dismissingMessages:                false
+        readonly property string alertTitle: {
+            if (criticalVehicleMessage.length) {
+                return qsTr("Vehicle Error")
+            }
+            for (var i = 0; i < fuelAlerts.length; ++i) {
+                if (fuelAlerts[i].severity <= 3) { // MAV_SEVERITY_ERROR or higher
+                    return qsTr("燃料电池严重警告")
+                }
+            }
+            return qsTr("燃料电池警告")
+        }
+
+        onAboutToHide: {
+            if (_dismissingMessages) {
+                return
+            }
+            _dismissingMessages = true
+            if (mainWindow._fuelCellMonitor && fuelAlerts.length > 0) {
+                mainWindow._fuelCellMonitor.dismissAlerts()
+            }
+            criticalVehicleMessage = ""
+            additionalCriticalMessagesReceived = false
+            _dismissingMessages = false
+        }
 
         background: Rectangle {
             anchors.fill:   parent
@@ -588,7 +640,7 @@ ApplicationWindow {
                 QGCLabel {
                     id:                 vehicleWarningLabel
                     anchors.centerIn:   parent
-                    text:               qsTr("Vehicle Error")
+                    text:               criticalVehicleMessagePopup.alertTitle
                     font.pointSize:     ScreenTools.smallFontPointSize
                     color:              qgcPal.alertText
                 }
@@ -619,24 +671,44 @@ ApplicationWindow {
             }
         }
 
-        QGCLabel {
-            id:                 criticalVehicleMessageText
+        Column {
+            id:                 criticalVehicleMessageContent
             width:              criticalVehicleMessagePopup.width - ScreenTools.defaultFontPixelHeight
             anchors.centerIn:   parent
-            wrapMode:           Text.WordWrap
-            color:              qgcPal.alertText
-            textFormat:         TextEdit.RichText
+            spacing:            ScreenTools.defaultFontPixelHeight
+
+            QGCLabel {
+                id:                 criticalVehicleMessageText
+                width:              parent.width
+                visible:            text.length > 0
+                wrapMode:           Text.WordWrap
+                color:              qgcPal.alertText
+                textFormat:         TextEdit.RichText
+            }
+
+            Repeater {
+                model: criticalVehicleMessagePopup.fuelAlerts
+                delegate: QGCLabel {
+                    required property var modelData
+                    width:      criticalVehicleMessageContent.width
+                    text:       modelData.text
+                    wrapMode:   Text.WordWrap
+                    color:      qgcPal.alertText
+                    textFormat: Text.PlainText
+                }
+            }
         }
 
         MouseArea {
             anchors.fill: parent
             onClicked: {
+                const hadVehicleMessage = criticalVehicleMessagePopup.criticalVehicleMessage.length > 0
+                const additionalMessages = criticalVehicleMessagePopup.additionalCriticalMessagesReceived
                 criticalVehicleMessagePopup.close()
-                if (criticalVehicleMessagePopup.additionalCriticalMessagesReceived) {
-                    criticalVehicleMessagePopup.additionalCriticalMessagesReceived = false;
-                    flyView.dropMainStatusIndicatorTool();
-                } else {
-                    QGroundControl.multiVehicleManager.activeVehicle.resetErrorLevelMessages();
+                if (additionalMessages) {
+                    flyView.dropMainStatusIndicatorTool()
+                } else if (hadVehicleMessage && QGroundControl.multiVehicleManager.activeVehicle) {
+                    QGroundControl.multiVehicleManager.activeVehicle.resetErrorLevelMessages()
                 }
             }
         }

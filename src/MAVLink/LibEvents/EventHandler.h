@@ -45,6 +45,8 @@ public:
     }
 
 signals:
+    // Delivered once by the receive protocol, before metadata-dependent parsing.
+    void rawEventReceived(const mavlink_event_t &event);
     void healthAndArmingChecksUpdated();
 
 private:

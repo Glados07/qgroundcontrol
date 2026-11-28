@@ -48,7 +48,10 @@ EventHandler::EventHandler(QObject* parent, const QString& profile, handle_event
         return QString::fromStdString(str).toHtmlEscaped().toStdString(); };
 
     events::ReceiveProtocol::Callbacks callbacks{error_cb, _sendRequestCB,
-        std::bind(&EventHandler::gotEvent, this, std::placeholders::_1), timeout_cb};
+        [this](const mavlink_event_t &event) {
+            emit rawEventReceived(event);
+            gotEvent(event);
+        }, timeout_cb};
     _protocol = new events::ReceiveProtocol(callbacks, ourSystemId, ourComponentId, systemId, componentId);
 
     connect(&_timer, &QTimer::timeout, this, [this]() { _protocol->timerEvent(); });
