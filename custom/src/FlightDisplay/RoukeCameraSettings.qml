@@ -4,11 +4,13 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls as QtControls
+import QGroundControl
 import QGroundControl.ScreenTools
 
 QtControls.Popup {
     id: root
     required property var manager
+    property var gimbalControlSettings: QGroundControl.corePlugin ? QGroundControl.corePlugin.gimbalControlSettings : null
     property Item anchorItem
     property int selectedPage: 0
     property int resetSerial: 0
@@ -23,6 +25,10 @@ QtControls.Popup {
                                             parent ? parent.height - minimumUsableHeight - edgeMargin : edgeMargin))
     readonly property bool connected: Boolean(manager && manager.sdkResponding)
     property date localClock: new Date()
+    FontLoader {
+        id: speedNumericFont
+        source: "qrc:/Custom/fonts/QGCCameraNumeric-SemiBold.ttf"
+    }
     objectName: "settingsPopup"
     parent: QtControls.Overlay.overlay
     width: Math.min(ScreenTools.defaultFontPixelWidth * 60, parent ? Math.max(0, parent.width - edgeMargin * 2) : 480)
@@ -319,6 +325,141 @@ QtControls.Popup {
             color: "#d4dfe7"
         }
     }
+    component SpeedLimitRow: Item {
+        id: speedRow
+        required property var fact
+        required property string axis
+        required property string title
+        property bool showSeparator: true
+        readonly property bool valid: Boolean(fact && speedEditor.acceptableInput
+                                               && speedEditor.text.trim().length
+                                               && Number(speedEditor.text) >= Number(fact.min)
+                                               && Number(speedEditor.text) <= Number(fact.max))
+        readonly property bool modified: Boolean(fact && Number(speedEditor.text) !== Number(fact.rawValue))
+        objectName: "speedLimit_" + axis
+        width: parent.width
+        implicitHeight: speedContent.implicitHeight + ScreenTools.defaultFontPixelHeight * 0.7
+        function syncValue() { speedEditor.text = fact ? String(fact.rawValue) : "" }
+        function applyValue() {
+            if (!valid || !modified) return
+            fact.rawValue = Number(speedEditor.text)
+            syncValue()
+        }
+        onFactChanged: syncValue()
+        Component.onCompleted: syncValue()
+        Connections {
+            target: speedRow.fact
+            function onRawValueChanged() { speedRow.syncValue() }
+        }
+        CameraControlFont { id: speedFont }
+        ColumnLayout {
+            id: speedContent
+            x: ScreenTools.defaultFontPixelWidth * 0.65
+            y: ScreenTools.defaultFontPixelHeight * 0.3
+            width: parent.width - x * 2
+            spacing: ScreenTools.defaultFontPixelHeight * 0.35
+            GridLayout {
+                Layout.fillWidth: true
+                columns: speedContent.width >= ScreenTools.defaultFontPixelWidth * 28 ? 2 : 1
+                columnSpacing: ScreenTools.defaultFontPixelWidth
+                rowSpacing: ScreenTools.defaultFontPixelHeight * 0.2
+                Text {
+                    Layout.fillWidth: true
+                    text: speedRow.title
+                    color: "#152733"
+                    font.family: speedFont.status === FontLoader.Ready ? speedFont.name : ScreenTools.normalFontFamily
+                    font.styleName: ""
+                    font.pointSize: ScreenTools.defaultFontPointSize
+                    font.weight: Font.DemiBold
+                    wrapMode: Text.Wrap
+                }
+                Rectangle {
+                    implicitWidth: levelLabel.implicitWidth + ScreenTools.defaultFontPixelWidth * 1.4
+                    implicitHeight: levelLabel.implicitHeight + ScreenTools.defaultFontPixelHeight * 0.4
+                    radius: ScreenTools.defaultFontPixelHeight * 0.35
+                    color: "#e5f0f2"
+                    Text {
+                        id: levelLabel
+                        objectName: "level_speed_" + speedRow.axis
+                        anchors.centerIn: parent
+                        text: speedRow.fact ? qsTr("Current: level %1").arg(Math.floor(Number(speedRow.fact.rawValue) / 35)) : "—"
+                        color: "#155b70"
+                        font.family: ScreenTools.normalFontFamily
+                        font.pointSize: ScreenTools.smallFontPointSize
+                        font.weight: Font.DemiBold
+                    }
+                }
+            }
+            GridLayout {
+                Layout.fillWidth: true
+                columns: speedContent.width >= ScreenTools.defaultFontPixelWidth * 22 ? 2 : 1
+                columnSpacing: ScreenTools.defaultFontPixelWidth * 0.65
+                rowSpacing: ScreenTools.defaultFontPixelHeight * 0.25
+                QtControls.TextField {
+                    id: speedEditor
+                    objectName: "editor_speed_" + speedRow.axis
+                    Accessible.name: speedRow.title
+                    Layout.alignment: Qt.AlignLeft
+                    Layout.preferredWidth: Math.min(ScreenTools.defaultFontPixelWidth * 13, speedContent.width)
+                    Layout.preferredHeight: speedApply.implicitHeight
+                    enabled: Boolean(speedRow.fact)
+                    color: "#152733"
+                    selectionColor: "#c5e1e9"
+                    selectedTextColor: "#152733"
+                    font.family: speedNumericFont.status === FontLoader.Ready ? speedNumericFont.name : ScreenTools.normalFontFamily
+                    font.styleName: ""
+                    font.pointSize: ScreenTools.defaultFontPointSize
+                    font.weight: Font.DemiBold
+                    font.kerning: false
+                    font.letterSpacing: 0
+                    horizontalAlignment: TextInput.AlignHCenter
+                    leftPadding: ScreenTools.defaultFontPixelWidth
+                    rightPadding: leftPadding
+                    hoverEnabled: true
+                    inputMethodHints: Qt.ImhDigitsOnly
+                    validator: IntValidator {
+                        bottom: speedRow.fact ? Number(speedRow.fact.min) : 35
+                        top: speedRow.fact ? Number(speedRow.fact.max) : 525
+                    }
+                    onAccepted: speedRow.applyValue()
+                    background: Rectangle {
+                        radius: ScreenTools.defaultFontPixelHeight * 0.35
+                        color: "#dfe8ee"
+                        border.color: speedEditor.activeFocus ? "#6f9eaf" : speedEditor.hovered ? "#a7bfce" : "#c5d3df"
+                    }
+                }
+                RoukeCameraButton {
+                    id: speedApply
+                    objectName: "apply_speed_" + speedRow.axis
+                    Layout.alignment: Qt.AlignLeft
+                    text: qsTr("Apply")
+                    iconName: "apply"
+                    compact: true
+                    enabled: speedRow.valid && speedRow.modified
+                    onClicked: speedRow.applyValue()
+                }
+            }
+            Text {
+                Layout.fillWidth: true
+                visible: Boolean(speedRow.fact) && !speedRow.valid
+                text: speedRow.fact ? qsTr("Enter a value from %1 to %2").arg(speedRow.fact.min).arg(speedRow.fact.max) : ""
+                color: "#a34049"
+                font.family: ScreenTools.normalFontFamily
+                font.pointSize: ScreenTools.smallFontPointSize
+                wrapMode: Text.Wrap
+            }
+        }
+        Rectangle {
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.bottom: parent.bottom
+            anchors.leftMargin: speedContent.x
+            anchors.rightMargin: speedContent.x
+            height: 1
+            color: "#dce3ea"
+            visible: speedRow.showSeparator
+        }
+    }
     component ProgramControlRow: Item {
         id: programRow
         readonly property string status: root.manager ? root.manager.programExitStatus : "idle"
@@ -449,7 +590,7 @@ QtControls.Popup {
                         }
                         NavigationButton {
                             objectName: "controlTab"
-                            pageIndex: 3; iconName: "power"
+                            pageIndex: 3; iconName: "control"
                             text: qsTr("Control")
                             Accessible.name: qsTr("Control")
                         }
@@ -705,6 +846,32 @@ QtControls.Popup {
                         Column {
                             id: controlColumn
                             width: parent.width - (root.iconOnlyNavigation ? 4 : ScreenTools.defaultFontPixelWidth * 1.3)
+                            spacing: ScreenTools.defaultFontPixelHeight * 0.5
+                            ParameterGroup {
+                                title: qsTr("Gimbal speed")
+                                iconName: "speed"
+                                SpeedLimitRow {
+                                    fact: root.gimbalControlSettings ? root.gimbalControlSettings.roukeYawSpeedLimit : null
+                                    axis: "yaw"
+                                    title: qsTr("Maximum yaw speed")
+                                }
+                                SpeedLimitRow {
+                                    fact: root.gimbalControlSettings ? root.gimbalControlSettings.roukePitchSpeedLimit : null
+                                    axis: "pitch"
+                                    title: qsTr("Maximum pitch speed")
+                                    showSeparator: false
+                                }
+                                Text {
+                                    x: ScreenTools.defaultFontPixelWidth * 0.65
+                                    width: parent.width - x * 2
+                                    bottomPadding: ScreenTools.defaultFontPixelHeight * 0.4
+                                    text: qsTr("35–525 · 35 per level")
+                                    color: "#536777"
+                                    font.family: ScreenTools.normalFontFamily
+                                    font.pointSize: ScreenTools.smallFontPointSize
+                                    wrapMode: Text.Wrap
+                                }
+                            }
                             ParameterGroup {
                                 title: qsTr("Payload device")
                                 iconName: "power"

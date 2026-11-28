@@ -2157,6 +2157,34 @@
         <translation>控制</translation>
     </message>
     <message>
+        <source>Gimbal speed</source>
+        <translation>云台速度</translation>
+    </message>
+    <message>
+        <source>Maximum yaw speed</source>
+        <translation>最大偏转速度</translation>
+    </message>
+    <message>
+        <source>Maximum pitch speed</source>
+        <translation>最大俯仰速度</translation>
+    </message>
+    <message>
+        <source>Current: level %1</source>
+        <translation>当前 %1 档</translation>
+    </message>
+    <message>
+        <source>35–525 · 35 per level</source>
+        <translation>35–525 · 每35对应1档</translation>
+    </message>
+    <message>
+        <source>Apply</source>
+        <translation>应用</translation>
+    </message>
+    <message>
+        <source>Enter a value from %1 to %2</source>
+        <translation>请输入 %1–%2 范围内的数值</translation>
+    </message>
+    <message>
         <source>Exiting…</source>
         <translation>退出中…</translation>
     </message>

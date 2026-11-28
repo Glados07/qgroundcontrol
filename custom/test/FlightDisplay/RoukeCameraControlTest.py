@@ -172,12 +172,24 @@ class Manager(QObject):
 
 
 
+class SpeedFact(ui.Fact):
+    # Expose production Fact bounds alongside the shared value/notify contract.
+    min = Property("QVariant", lambda self: self.data["min"], constant=True)
+    max = Property("QVariant", lambda self: self.data["max"], constant=True)
+
+
 class Core(QObject):
     def __init__(self, manager):
         super().__init__()
         self.manager = manager
+        metadata = ui.facts("custom/src/Gimbal/GimbalControl.SettingsGroup.json")
+        self.gimbal = {
+            name: SpeedFact(metadata[name].get_value(), metadata[name].data)
+            for name in ("roukeYawSpeedLimit", "roukePitchSpeedLimit")
+        }
 
-    corePlugin = Property("QVariantMap", lambda self: {"roukeControlManager": self.manager}, constant=True)
+    corePlugin = Property("QVariantMap", lambda self: {
+        "roukeControlManager": self.manager, "gimbalControlSettings": self.gimbal}, constant=True)
 
 
 def assert_no_qml_warnings(warnings):
@@ -370,7 +382,8 @@ Rectangle {
 
     def assert_offline_dispatch_disabled():
         commands = [item for item in host.findChildren(QObject)
-                    if item.objectName().startswith(("read_", "apply_"))]
+                    if item.objectName().startswith(("read_", "apply_"))
+                    and not item.objectName().startswith("apply_speed_")]
         assert commands, "Parameter command controls must be present"
         for item in commands:
             expected = (item.objectName().startswith("read_")
@@ -797,6 +810,64 @@ Rectangle {
     click_item(named("controlTab"))
     assert popup.property("selectedPage") == 3 and control_scroll.isVisible()
     assert manager.actions == before_exit
+
+    # Both UI entries share the production settings Facts. Changes received
+    # through the other entry update this page; local applies update that same
+    # object even while no payload is connected, without camera commands.
+    yaw_fact = core.gimbal["roukeYawSpeedLimit"]
+    pitch_fact = core.gimbal["roukePitchSpeedLimit"]
+    original_speeds = (yaw_fact.get_value(), pitch_fact.get_value())
+    for axis, fact in (("yaw", yaw_fact), ("pitch", pitch_fact)):
+        assert named("editor_speed_" + axis).property("text") == str(fact.get_value())
+        assert named("editor_speed_" + axis).isEnabled()
+        assert not named("apply_speed_" + axis).isEnabled()
+    yaw_fact.set_value(420)
+    QTest.qWait(40)
+    assert named("editor_speed_yaw").property("text") == "420"
+    assert "12" in named("level_speed_yaw").property("text")
+    assert not named("apply_speed_yaw").isEnabled()
+    assert pitch_fact.get_value() == original_speeds[1]
+    yaw_editor, yaw_apply = named("editor_speed_yaw"), named("apply_speed_yaw")
+    scroll_to(control_scroll, yaw_editor)
+    for invalid in ("0", "34", "526", "", "35.5"):
+        # Programmatic replacement exercises the submit guard as well as the
+        # native validator, which prevents typing some invalid strings.
+        yaw_editor.setProperty("text", invalid)
+        QTest.qWait(30)
+        assert not yaw_apply.isEnabled(), invalid
+        invoke(yaw_editor, "accepted")
+        assert yaw_fact.get_value() == 420, invalid
+    type_value(yaw_editor, "35")
+    click_item(yaw_apply)
+    assert yaw_fact.get_value() == 35
+    assert not yaw_apply.isEnabled()
+    assert "1" in named("level_speed_yaw").property("text")
+    type_value(yaw_editor, "139")
+    click_item(yaw_apply)
+    assert yaw_fact.get_value() == 139
+    assert "3" in named("level_speed_yaw").property("text"), "Protocol levels use integer division by 35"
+    pitch_editor = named("editor_speed_pitch")
+    scroll_to(control_scroll, pitch_editor)
+    type_value(pitch_editor, "525")
+    QTest.keyClick(view, Qt.Key_Return)
+    QTest.qWait(60)
+    assert pitch_fact.get_value() == 525, "Enter applies the same Fact as the button"
+    assert "15" in named("level_speed_pitch").property("text")
+    assert not named("apply_speed_pitch").isEnabled()
+    assert yaw_fact.get_value() == 139
+    assert manager.actions == before_exit, "Speed limits are local settings, not camera SET commands"
+    invoke(root, "closeTransientUi")
+    click_item(named("settingsButton"))
+    click_item(named("controlTab"))
+    assert named("editor_speed_yaw").property("text") == "139"
+    assert named("editor_speed_pitch").property("text") == "525"
+    yaw_fact.set_value(original_speeds[0])
+    pitch_fact.set_value(original_speeds[1])
+    QTest.qWait(40)
+    assert named("editor_speed_yaw").property("text") == str(original_speeds[0])
+    assert named("editor_speed_pitch").property("text") == str(original_speeds[1])
+    assert manager.actions == before_exit
+
     exit_button = named("exitPayloadProgramButton")
     exit_status = named("programExitStatus")
     assert not any(item.objectName() in ("restartPayloadProgramButton", "programRestartStatus")
@@ -902,6 +973,19 @@ Rectangle {
             elif tab_name == "rangeTab":
                 assert_input_fits(named("editor_distanceThreshold"))
             elif tab_name == "controlTab":
+                for axis in ("yaw", "pitch"):
+                    editor = named("editor_speed_" + axis)
+                    action = named("apply_speed_" + axis)
+                    scroll_to(control_scroll, editor)
+                    assert_input_fits(editor)
+                    for item in (editor, action):
+                        position = item.mapToItem(control_scroll, QPointF())
+                        assert position.x() >= -1 and position.x() + item.width() <= control_scroll.width() + 1, (
+                            "Speed controls must fit the page width", axis, width, scale)
+                        assert item.width() >= 36 * scale and item.height() >= 36 * scale
+                    label = named("level_speed_" + axis)
+                    assert label.property("paintedWidth") <= label.width() + 1
+                    assert label.property("paintedHeight") <= label.height() + 1
                 manager.update(programExitStatus="uncertain")
                 scroll_to(control_scroll, exit_button)
                 position = exit_button.mapToItem(control_scroll, QPointF())
@@ -964,7 +1048,7 @@ Rectangle {
     QTest.qWait(30)
     assert_no_qml_warnings(warnings)
     print("PASS: camera actions, cache-only page lifecycle, offline GET-only probe, SET/readback states, separate ISO report/setting domains, retained drafts, explicit parameter dispatch, default-Off trigger, "
-          "range validation, explicit input codes/ranges, confirmed refresh hiding and recovery, set-only hints, independent time-sync actions/status, payload exit action/results with pending-request gating and no restart control, four-page navigation, scrolling, compact top-aligned popup/low-anchor fallback, popup lifecycle, resize/font layouts, bundled semibold glyphs; no QML warnings")
+          "range validation, explicit input codes/ranges, confirmed refresh hiding and recovery, set-only hints, independent time-sync actions/status, shared yaw/pitch speed Facts with bounded apply/Enter and offline editing, payload exit action/results with pending-request gating and no restart control, four-page navigation, scrolling, compact top-aligned popup/low-anchor fallback, popup lifecycle, resize/font layouts, bundled semibold glyphs; no QML warnings")
     view.close()
 
 

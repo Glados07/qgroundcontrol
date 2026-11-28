@@ -640,23 +640,23 @@ Video 2 RTSP → DualVideoManager → 显示与本地媒体
 | `roukeUdpHost` / `roukeUdpPort` | `192.168.144.110` / 8888 | AI 盒子 IPv4 UDP 端点 |
 | `roukeLocalPort` | 0 | 0 为自动分配；回包需返回实际绑定端口，也可配置固定本地端口 |
 | `roukePayloadAddress` | 0 | 53022 的 `payload_addr`，范围 0～65535；-1 显式禁止发送控制命令 |
-| `roukeYawSpeedLimit` / `roukePitchSpeedLimit` | 350 / 175 | CH11/12 满量程的协议值，默认分别为 10 档 / 5 档；范围 35～525、步长 35，对应 1～15 档 |
+| `roukeYawSpeedLimit` / `roukePitchSpeedLimit` | 350 / 105 | CH11/12 满量程的协议值，默认分别为 10 档 / 3 档；范围 35～525、步长 35，对应 1～15 档 |
 | `roukeYawReversed` / `roukePitchReversed` | false / false | 两轴分别反向 |
 | `Video/secondaryRtspUrl` | `rtsp://192.168.144.100:8554/live` | Video 2 视频地址 |
 
 `payload_addr` 是负载地址码，独立于 IP 和 UDP 端口。默认值只影响未保存的键；已有 -1 仍表示禁控。负载端及 AI 转发节点需支持相同的 53022 定义和回复路径，回复来自已配置远端 IP/端口并返回 QGC 的本地 socket。MAVLink 定义和构建版本的维护落点见本节末表。
 
-飞行视图中的 Rouke 设置保留连接字段、两轴速度上限与方向反向开关。地址备注简述默认值 0 与 -1 禁控；速度备注说明 35～525、每档 35，以及 175 对应 5 档、350 对应 10 档；本地 UDP 端口的 0 自动分配含义直接放在字段标题中。
+飞行视图中的 Rouke 设置保留连接字段、两轴速度上限与方向反向开关。地址备注简述默认值 0 与 -1 禁控；速度备注说明 35～525、每档 35，以及 175 对应 5 档、350 对应 10 档；本地 UDP 端口的 0 自动分配含义直接放在字段标题中。两轴速度上限同时提供“Rouke 控制栏 → 设置 → 控制”入口，两处编辑同一组 SettingsFact，修改后同步显示并持久保存。
 
-速度上限保存正数，方向由通道杆量和轴反向设置决定。初始化设置时，已保存的上限低于 35 则恢复该轴默认值，高于 525 则限制为 525，其余按整除 35 向下对齐到有效档位；通道控制器使用同一规则。有效的已保存上限继续沿用用户设置，未保存俯仰上限时使用默认 175。满杆速度及中位停转的计算见 [3.7.3](#unirc)。
+速度上限保存正数，方向由通道杆量和轴反向设置决定。初始化设置时，已保存的上限通过 `RoukeGimbalSpeed::normalizeLimit()` 归一：低于 35 使用对应轴回退常量，高于 525 限制为 525，其余按整除 35 向下对齐到有效档位；通道控制器使用同一规则。首次使用的值由 JSON 元数据提供，已保存的有效值继续沿用。满杆速度及中位停转的计算见 [3.7.3](#unirc)。
 
 主栏采用三行双列：图像源/回中、对焦/设置、拍照/录像，对焦位于拍照正上方。`online = enabled && sdkResponding`；普通设备动作要求在线，单个相机请求等待期间禁止叠加相机动作，回中使用独立等待状态。失联关闭图像源菜单，保留已打开设置及未提交草稿；已有录像停止意图仍保留停止入口。
 
 设置入口打开 `RoukeCameraSettings.qml`，提供“相机参数”“测距拍照”“设备校时”“控制”四个同级页面，默认选中“相机参数”。`FlyViewTopRightColumnLayout` 将一级控制栏的可视区域（含负载选择器）传给 `settingsAnchorItem`，设置层在其左侧弹出并保持顶部对齐。弹层按字体缩放限制宽高，优先利用锚点下方的空间；下方不足以容纳可操作的内容区时向上调整，始终限制在窗口内。
 
-设置层采用左侧竖向图标导航，图标配简短文字标识页面，选中项通过底色与强调色区分；导航区域可独立纵向滚动，便于继续增加设置页面。顶部标题与底部通信状态固定，右侧各页面分别纵向滚动。`RoukeCameraSettings` 内的 `ParameterGroup` 以白色圆角卡片承载功能分组：相机页包括曝光与色彩、对焦与镜头、图像输出，测距页包括拍照触发和距离参数，设备校时页显示本机时间及两个目标的校时操作，控制页提供载荷设备的“退出程序”操作和执行状态；分组标题配小型图标底块。卡片内参数行收紧上下留白，标题与确认值并排，输入框、读取和应用操作紧凑排列；窄窗口自动换行。输入框通过 `TextMetrics` 订阅字体加载与字号变化后的文本宽度，保留完整整数与单位的空间；移动端按钮保持最小触控尺寸。离线允许浏览、切页、编辑草稿；有效 UDP 配置允许读取，应用参数还要求 `sdkResponding`。本地媒体后端独立管理，一级栏发起新动作仍遵守上述在线门控。
+设置层采用左侧竖向图标导航，图标配简短文字标识页面，选中项通过底色与强调色区分；导航区域可独立纵向滚动，便于继续增加设置页面。顶部标题与底部通信状态固定，右侧各页面分别纵向滚动。`RoukeCameraSettings` 内的 `ParameterGroup` 以白色圆角卡片承载功能分组：相机页包括曝光与色彩、对焦与镜头、图像输出，测距页包括拍照触发和距离参数，设备校时页显示本机时间及两个目标的校时操作，控制页分为“云台速度”和“载荷设备”，分别提供两轴最大速度设置及“退出程序”操作和执行状态；分组标题配小型图标底块。卡片内参数行收紧上下留白，标题与确认值并排，输入框、读取和应用操作紧凑排列；窄窗口自动换行。输入框通过 `TextMetrics` 订阅字体加载与字号变化后的文本宽度，保留完整整数与单位的空间；移动端按钮保持最小触控尺寸。离线允许浏览、切页、编辑草稿和修改本地速度上限；有效 UDP 配置允许读取，相机参数应用还要求 `sdkResponding`。本地媒体后端独立管理，一级栏发起新动作仍遵守上述在线门控。
 
-页面由 `selectedPage` 连接左侧 `NavigationButton` 与右侧 `StackLayout`。扩展设置页时，在导航列追加 `pageIndex/text/iconName`，在内容栈追加同索引的独立 `Flickable`，并更新完整页标题；导航和内容使用各自滚动区域，无需横向压缩已有入口。设备校时使用时钟图标，控制页使用电源图标，各入口分别提供完整的可访问名称。极窄窗口下导航收为纯图标，右侧保留完整页标题，鼠标悬停可查看入口名称。
+页面由 `selectedPage` 连接左侧 `NavigationButton` 与右侧 `StackLayout`。扩展设置页时，在导航列追加 `pageIndex/text/iconName`，在内容栈追加同索引的独立 `Flickable`，并更新完整页标题；导航和内容使用各自滚动区域，无需横向压缩已有入口。设备校时使用时钟图标，控制页使用四向箭头图标，云台速度分组使用双箭头速率图标，“退出程序”保留电源图标，各入口分别提供完整的可访问名称。极窄窗口下导航收为纯图标，右侧保留完整页标题，鼠标悬停可查看入口名称。
 
 `RoukeCameraSettings`、`RoukeCameraParameter` 与 `RoukeCameraButton` 统一灰色外层、白色卡片和深色文字的层次。卡片边框与行分隔线区分参数区域，导航选中项采用白底、深青色图标和左侧短标记。数值框和下拉框共用 `EditorSurface`，统一浅灰蓝底色（`#dfe8ee`）、1 像素细边框、小圆角、字号与尺寸规则；悬停和聚焦仅调整边框颜色。两类控件宽度取选项基准宽度与完整整数所需宽度的较大值，高度统一跟随操作按钮，单位和下拉箭头在右侧各自预留空间。可用的应用按钮常态底色与参数框一致，搭配深色文字；悬停和按下时调整底色，禁用时灰显。读取按钮使用圆形底块；确认、等待及核对失败状态通过徽标底色和状态文字表示。下拉菜单、提示气泡和滚动条保持一致的浅色样式，内容无需滚动时隐藏滚动条。
 
@@ -835,6 +835,12 @@ F0 E0 | JSON 字节数 LE16 | UTF-8 紧凑 JSON | 00 | F1 E1
 
 校时使用 PC 或 Android 的当地日期时间，部署时先设置正确的本机时间和时区。Controller 在实际提交时取得年、月、日、时、分、秒，按 M400 字段直接发送给目标设备。
 
+**云台速度设置**：入口为“应用设置 → 飞行视图 → Rouke”和“Rouke 控制栏 → 设置 → 控制 → 云台速度”。控制页的 `SpeedLimitRow` 直接使用 `QGroundControl.corePlugin.gimbalControlSettings` 暴露的 `roukeYawSpeedLimit` 和 `roukePitchSpeedLimit`，对应 CH11 偏转与 CH12 俯仰的满杆速度上限。两个入口共用 Fact、元数据和持久化值；任一入口写入后，另一入口通过 Fact 变更信号同步显示。
+
+每轴以“最大速度标题、当前档位、数值框、应用按钮”组成一行，沿用浅灰蓝输入底色与细边框。速度输入框使用内置 `QGC Camera Numeric` 半粗数字字体，保留原数字字形并统一两侧留白，关闭字偶距和额外字距；数字间的可见间隔一致，标题及其他参数框沿用原字体。数字字体由 `custom/tools/generate_camera_numeric_font.py` 从现有相机字体生成，通过 QRC 加载。数值框从 Fact 的 `min/max` 读取合法范围 35～525；点击“应用”或按 Enter 将合法整数写入 `rawValue`，档位按 `floor(rawValue / 35)` 显示。输入未改变时应用按钮禁用，范围提示集中放在分组底部。页面打开时读取当前 Fact 值，已保存的速度和应用设置保持一致；载荷离线时仍可修改该本地设置。
+
+更新路径为 `SpeedLimitRow` → `SettingsFact::rawValue` → `rawValueChanged` → `RoukeControlManager::_gimbalSettingsChanged()` → `RoukeGimbalController::setConfiguration()`。SettingsFact 保存配置，Manager 更新两轴上限及反向状态，通道控制器按新上限处理后续杆量。云台速度设置使用本地 Fact 更新流程；相机参数读取、写入和设备回执由各自命令通道处理。
+
 **载荷程序控制**：入口为“柔克相机控制栏 → 设置 → 控制”，在“载荷设备”分组中提供“退出程序”按钮及执行结果。退出用于进入载荷后台更新执行文件前终止载荷应用；有效 UDP 控制端点且相机命令通道空闲时允许点击。
 
 | 操作 | Manager / Controller 入口 | M400 命令 | 页面状态 |
@@ -857,7 +863,7 @@ Manager 先取消当前遥控云台输入，再交给 Controller 发送 `program
 |---|---|
 | `Gimbal/GimbalControlSettings.h/.cc`、JSON；`UI/AppSettings/GimbalControlSettingsGroup.qml` | 连接端点、地址码、速度上限和反向 Fact |
 | `FlightDisplay/RoukeCameraControl.qml` | 一级栏动作、图像源菜单、录像按钮、设置弹层生命周期 |
-| `FlightDisplay/RoukeCameraSettings.qml`、`RoukeCameraParameter.qml`、`RoukeCameraButton.qml` | 竖向导航、四个独立滚动设置页、草稿/报告值、读取与应用门控、退出程序动作与结果；新增参数同步修改此处与后端参数表 |
+| `FlightDisplay/RoukeCameraSettings.qml`、`RoukeCameraParameter.qml`、`RoukeCameraButton.qml` | 竖向导航、四个独立滚动设置页、草稿/报告值、读取与应用门控、共享速度 Fact 编辑、退出程序动作与结果；新增相机参数同步修改此处与后端参数表 |
 | `Gimbal/RoukeControlManager.h/.cc` | QML 接口、设备在线校时与手动校时、`restartPayloadProgram()/exitPayloadProgram()`、状态转发、初始化与 Video 2 首帧通知、SD 轮询、本地照片和录像 |
 | `Gimbal/RoukePayloadController.h/.cc` | 有限参数队列、确认缓存与写后回读；双目标 `synchronizeTime()/timeSyncStates()`、`programRestartStatus()/programExitStatus()`、连接判定与 `_scheduleStartupTimeSync()`；`setConfiguration()`、`sendCommand()`、`_writeCommand()`、接收/ACK 与请求生命周期 |
 | `Gimbal/RoukeProtocol.h/.cc` | JSON 信封及请求目标、内层帧、128 字节切分、`StreamDecoder` |
@@ -1177,16 +1183,16 @@ v ∈ [1400,1600]：speed = 0
     speed = sign(offset) × level × 35 × (反向 ? -1 : 1)
 ```
 
-满量程采用 SDK 默认 1050～1950，中值为 1500；死区外的剩余行程为 350，超出标称端点但仍在合理范围内的值按满量程饱和。yaw 默认上限为 350（10 档），pitch 默认上限为 175（5 档），两轴均可设置到最高 525（15 档），滚转固定 0。以下为默认上限且未启用反向时，同一通道输入分别映射到两轴的结果：
+满量程采用 SDK 默认 1050～1950，中值为 1500；死区外的剩余行程为 350，超出标称端点但仍在合理范围内的值按满量程饱和。yaw 默认上限为 350（10 档），pitch 默认上限为 105（3 档），两轴均可设置到最高 525（15 档），滚转固定 0。以下为默认上限且未启用反向时，同一通道输入分别映射到两轴的结果：
 
 | 通道输入 | yaw 协议值 | pitch 协议值 | 含义 |
 |---|---|---|---|
-| 1050 | -350 | -175 | 反方向满杆 |
+| 1050 | -350 | -105 | 反方向满杆 |
 | 1399 | -35 | -35 | 刚越过负向死区，最低有效档 |
 | 1400～1600 | 0 | 0 | 中位停转 |
 | 1601 | 35 | 35 | 刚越过正向死区，最低有效档 |
-| 1775 | 175 | 105 | 死区外半行程，按最近整数档取整 |
-| 1950 | 350 | 175 | 正方向满杆 |
+| 1775 | 175 | 70 | 死区外半行程，按最近整数档取整 |
+| 1950 | 350 | 105 | 正方向满杆 |
 
 `sendGimbalSpeed()` 在发送入口校验两轴：接受 0 或绝对值在 35～525 内的整数，对范围内非 35 倍数按有符号整数除法对齐后再编码。成功 ACK 依据命令及 `code` 判断，回执中的速度字段按设备报告值保存，供协议诊断使用。
 
@@ -1760,7 +1766,7 @@ ctest --test-dir build/rouke-mavlink-test -C Release --output-on-failure
 | UniRC | `check_unirc_protocol`、`check_unirc_link_status`、`check_unirc_serial_port` | 帧解析、动作策略、图传数据有效期和串口行为 |
 | 视频恢复与路由 | `check_a8_rtsp_recovery_policy`、`check_android_h265_decoder_route_policy` | 恢复条件、重试和候选选择规则 |
 | 硬解格式适配 | [AndroidHardwareAdapterIntegration](custom/test/VideoManager/VideoReceiver/GStreamer/AndroidHardwareAdapterIntegration/README.md) 独立工程 | 真实 GStreamer parser / decodebin 与生产适配器的输入输出契约 |
-| 相机栏及设置 | `custom/test/FlightDisplay/CameraControlPreviewTest.py`、`RoukeCameraControlTest.py` | 生产 QML 资源、主画面联动与手动选择、在线/离线、动作分发、双列布局、弹窗和滚动 |
+| 相机栏及设置 | `custom/test/FlightDisplay/CameraControlPreviewTest.py`、`RoukeCameraControlTest.py` | 生产 QML 资源、主画面联动与手动选择、在线/离线、动作分发、双列布局、弹窗和滚动；控制页两轴速度与共享 Fact 双向同步、35～525 校验、档位显示、离线修改及小屏大字体适配 |
 | PIP、罗盘及图传界面 | `DualPipResizeTest.py`、`GimbalCompassTest.py`、`GimbalModeUiTest.py`、`UniRcLinkIndicatorTest.py` | 布局、主画面身份、状态绑定和显示条件；分别位于 `custom/test/FlightDisplay/`、`Gimbal/`、`UI/` |
 | 设置页适配 | [FlyViewSettingsLayout](custom/test/UI/FlyViewSettingsLayout/README.md) | 多尺寸、主题、字号、Fact 写回及通道布局 |
 
@@ -1790,7 +1796,7 @@ python custom/test/FlightDisplay/RoukeCameraControlTest.py --output debug/rouke-
 | Viewer3D | OSM / 外部模型加载、坐标配准、飞行器与任务显示；有 WebEngine 的平台检查 Google 来源切换 |
 | 双视频 | 两路同时播放，分别确认实际 decoder 和 sink 出帧；切换主辅窗、缩放、前后台、断网重连时状态正确，正常一路保持工作 |
 | A8 相机 | SDK 在线/离线、倍率能力、点按/长按变倍、拍照、录像启停、SD 状态；视频与控制分别断开后核对界面 |
-| Rouke 相机 | 53022 双向收发；设置页四项读取和逐项写入确认；视角、对焦、回中、拍照、录像切换；控制页重启/退出的载荷执行及回执；离线设置浏览及重连状态 |
+| Rouke 相机 | 53022 双向收发；设置页四项读取和逐项写入确认；视角、对焦、回中、拍照、录像切换；两个入口的速度上限同步及后续通道控制；控制页退出程序的载荷执行及回执；离线设置浏览及重连状态 |
 | 本地媒体 | 两路保存来源正确，图库文件可打开；A8 断流分段续录、Rouke 断流结束；检查退出收尾、容量限制和发布恢复 |
 | 云台姿态与模式 | 控制权申请、回中/俯视、模式设置和回读、外部操作同步；切换 Vehicle / 云台时取消旧动作 |
 | UniRC 输入与动作 | UART2 / Bluetooth 各自验证 16 通道；CH9/10、CH11/12/14 的方向、边沿、中位保护；输入失鲜、禁用、后台与接口切换时停止 |
