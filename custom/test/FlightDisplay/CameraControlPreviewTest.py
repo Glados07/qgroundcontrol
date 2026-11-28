@@ -715,8 +715,10 @@ Rectangle {
             camera.setProperty("contentY", max(0, camera.property("contentHeight") - camera.height()) * fraction)
             capture(label)
         click("rangeTab")
-        assert named("parameter_triggerPhoto").property("draftValue") == 0
         assert not named("parameter_triggerPhoto").property("known")
+        assert not named("parameter_triggerPhoto").property("valid")
+        assert named("choice_triggerPhoto").property("currentIndex") == -1
+        assert named("choice_triggerPhoto").property("contentItem").property("text") == ""
         capture("07-range-default")
         ranging = named("rangeSettingsScroll")
         ranging.setProperty("contentY", max(0, ranging.property("contentHeight") - ranging.height()))
@@ -850,7 +852,10 @@ Rectangle {
                                                        ranging.property("contentHeight") - ranging.height())))
             QTest.qWait(60)
         reveal_field("choice_triggerPhoto")
-        assert named("parameter_triggerPhoto").property("draftValue") == 0
+        assert not named("parameter_triggerPhoto").property("known")
+        assert not named("parameter_triggerPhoto").property("valid")
+        assert named("choice_triggerPhoto").property("currentIndex") == -1
+        assert named("choice_triggerPhoto").property("contentItem").property("text") == ""
         click("choice_triggerPhoto")
         QTest.keyClick(view, Qt.Key_End)
         QTest.keyClick(view, Qt.Key_Return)
@@ -862,7 +867,7 @@ Rectangle {
                                                               named("apply_triggerPhoto").height() / 2))
         QTest.mouseClick(view, Qt.LeftButton, Qt.NoModifier, QPoint(round(point.x()), round(point.y())))
         assert payload.actions == before, "Offline trigger drafts must never send a capture command"
-        # Return to the requested default before capturing the user preview.
+        # Select Off explicitly before capturing the user preview.
         reveal_field("choice_triggerPhoto")
         click("choice_triggerPhoto")
         QTest.keyClick(view, Qt.Key_Home)
@@ -871,13 +876,13 @@ Rectangle {
         assert named("parameter_triggerPhoto").property("draftValue") == 0
         if width == 800 and scale == 1:
             capture("offline-range-settings")
-        reveal_field("editor_shootingDistance")
-        click("editor_shootingDistance")
+        reveal_field("editor_distanceThreshold")
+        click("editor_distanceThreshold")
         QTest.keyClick(view, Qt.Key_A, Qt.ControlModifier)
-        QTest.keyClick(view, Qt.Key_3)
+        QTest.keyClick(view, Qt.Key_5)
         QTest.keyClick(view, Qt.Key_0)
-        assert named("parameter_shootingDistance").property("draftValue") == 30
-        assert not named("apply_shootingDistance").isEnabled()
+        assert named("parameter_distanceThreshold").property("draftValue") == 50
+        assert not named("apply_distanceThreshold").isEnabled()
         assert payload.actions == before
         click("cameraTab")
         payload.update(sdkResponding=True)

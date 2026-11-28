@@ -1990,14 +1990,6 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Shooting distance</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>20–40 m</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Trigger distance threshold</source>
         <translation type="unfinished"></translation>
     </message>

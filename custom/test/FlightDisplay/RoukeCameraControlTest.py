@@ -29,6 +29,7 @@ from PySide6.QtTest import QTest
 
 class Manager(QObject):
     changed = Signal()
+    stateChanged = Signal()
     recordingSessionStateChanged = Signal()
 
     enabled = Property(bool, lambda self: self.values["enabled"], notify=changed)
@@ -90,6 +91,7 @@ class Manager(QObject):
     def update(self, **values):
         self.values.update(values)
         self.changed.emit()
+        self.stateChanged.emit()
         self.recordingSessionStateChanged.emit()
         QTest.qWait(30)
 
@@ -213,7 +215,7 @@ def assert_control_fonts(named):
         assert all(raw.supportsCharacter(ord(character)) for character in text if not character.isspace()), text
 
     for key in ("iso", "whiteBalance", "focusMode", "focusValue", "shutterSpeed", "aperture",
-                "imageQuality", "imageSize", "triggerPhoto", "shootingDistance", "distanceThreshold"):
+                "imageQuality", "imageSize", "photoMode", "triggerPhoto", "distanceThreshold"):
         parameter = named("parameter_" + key)
         title = next(child for child in ui.descendants(parameter)
                      if child.property("text") == parameter.property("title"))
@@ -327,6 +329,17 @@ Rectangle {
     def click(text):
         click_item(button(text))
 
+    def assert_apply_indicator(key, succeeded):
+        # Allow visual bindings to settle after the synchronous result capture.
+        QTest.qWait(20)
+        control = named("apply_" + key)
+        assert control.property("showApplyIndicator"), key
+        assert control.property("iconName") != "apply", "Apply must not retain its checkmark"
+        assert control.property("applySucceeded") == succeeded, key
+        dot = next(item for item in ui.descendants(control.property("contentItem"))
+                   if item.objectName() == "applyIndicator")
+        assert dot.property("color").name() == ("#23835f" if succeeded else "#a3afb8"), key
+
     def invoke(item, method):
         assert QMetaObject.invokeMethod(item, method), method
         QTest.qWait(80)
@@ -414,26 +427,52 @@ Rectangle {
         assert_popup_layout(offline_popup)
         assert named("cameraSettingsScroll").height() > 80
     root.setProperty("settingsAnchorItem", root)
-    set_only_keys = ("focusMode", "shutterSpeed", "aperture", "imageQuality",
-                     "triggerPhoto", "shootingDistance", "distanceThreshold")
-    for key in set_only_keys:
-        assert "Set only; no read command." in named("hint_" + key).property("text"), key
-    for key in ("iso", "whiteBalance", "focusValue", "imageSize"):
+    camera_keys = ("iso", "whiteBalance", "shutterSpeed", "aperture", "focusMode", "focusValue", "imageQuality", "imageSize")
+    range_keys = ("photoMode", "triggerPhoto", "distanceThreshold")
+    for key in camera_keys + range_keys:
         assert "Set only; no read command." not in named("hint_" + key).property("text"), key
-    for key, bounds in (("iso", "0–34"), ("whiteBalance", "0–14"),
-                        ("focusMode", "0–4"), ("imageQuality", "1–4"), ("imageSize", "0–3"),
-                        ("shootingDistance", "20–40 m"), ("distanceThreshold", "30–15000 cm")):
-        assert bounds in named("hint_" + key).property("text"), (key, bounds)
+    for key in ("shutterSpeed", "aperture", "focusValue", "photoMode", "triggerPhoto"):
+        assert named("hint_" + key).property("text") == "", "Rows without a defined index range omit supplementary notes"
+    assert named("hint_distanceThreshold").property("text") == "Integer: 30–15000 cm", "Distance hints only show the range and unit"
+    camera_index_ranges = (("iso", "0–34"), ("whiteBalance", "0–14"),
+                           ("focusMode", "0–4"), ("imageQuality", "1–4"), ("imageSize", "0–3"))
+    for key, bounds in camera_index_ranges:
+        assert named("hint_" + key).property("text") == "Index " + bounds, (key, bounds)
     for key in ("shutterSpeed", "aperture"):
-        assert "valid range awaits vendor confirmation" in named("hint_" + key).property("text")
-        assert named("editor_" + key).property("placeholderText") == "Vendor index"
         assert "2147483647" not in named("hint_" + key).property("text"), "Software int bounds are not device ranges"
-    for key in ("focusMode", "imageQuality", "imageSize", "triggerPhoto"):
+    option_labels = {
+        "focusMode": (0, ("AF-S", "AF-A", "AF-C", "DMF", "MF")),
+        "imageQuality": (1, ("Light", "Standard", "Fine", "Extra fine")),
+        "imageSize": (0, ("Large", "Medium", "Small", "VGA")),
+        "photoMode": (0, ("Manual capture", "TOF capture")),
+        "triggerPhoto": (0, ("Off", "On")),
+    }
+    for key, (first_value, labels) in option_labels.items():
         options = named("parameter_" + key).property("options")
         if hasattr(options, "toVariant"):
             options = options.toVariant()
-        for option in options:
-            assert option["text"].startswith(str(option["value"]) + " · "), (key, option)
+        assert options == [{"text": label, "value": value} for value, label in enumerate(labels, first_value)], (
+            "Options show names while retaining numeric protocol values", key, options)
+    for key in camera_keys + range_keys:
+        assert not named("parameter_" + key).property("known"), key
+        assert not named("parameter_" + key).property("valid"), "Unconfirmed parameters have no default selection"
+        assert named("editor_" + key).property("placeholderText") == "", key
+        if key in option_labels:
+            assert named("choice_" + key).property("currentIndex") == -1, key
+            assert named("choice_" + key).property("contentItem").property("text") == "", key
+        else:
+            assert named("editor_" + key).property("text") == "", key
+    for key, value in (("whiteBalance", 5), ("shutterSpeed", 8), ("aperture", 3), ("focusValue", 1200)):
+        manager.acknowledge(key, value)
+        assert named("editor_" + key).property("text") == str(value), "Confirmed raw values populate untouched editors"
+        assert not named("parameter_" + key).property("dirty")
+    for key, value, label in (("focusMode", 2, "AF-C"), ("imageQuality", 3, "Fine"),
+                              ("imageSize", 0, "Large"), ("photoMode", 1, "TOF capture"),
+                              ("triggerPhoto", 0, "Off")):
+        manager.acknowledge(key, value)
+        assert named("choice_" + key).property("displayText") == label, "Confirmed indices select their names"
+        assert named("confirmed_" + key).property("text").endswith(f"{value} · {label}"), key
+        assert not named("parameter_" + key).property("dirty")
     assert named("read_iso").isVisible(), "Unknown parameters retain a read action"
     # Reported ISO and its setting code are independent domains, even when
     # the reported number happens to fit the editor's 0..34 range.
@@ -451,18 +490,37 @@ Rectangle {
     click_disabled(named("read_iso"))
     click_disabled(named("apply_iso"))
     click_item(named("rangeTab"))
-    assert named("parameter_triggerPhoto").property("draftValue") == 0
+    range_drafts = named("rangeSettingsScroll")
+    assert not any(item.objectName() in ("tofDistanceValue", "parameter_shootingDistance")
+                   for item in ui.descendants(view.contentItem())), "Range page must omit TOF telemetry and shooting distance"
+    for editor in ("choice_triggerPhoto", "editor_distanceThreshold"):
+        assert abs(named(editor).width() - named("choice_photoMode").width()) < 1, "Range editors must align"
+    assert not named("parameter_photoMode").property("known")
+    assert not named("parameter_photoMode").property("valid"), "No unconfirmed default photo mode"
+    assert named("choice_photoMode").property("currentIndex") == -1
+    assert not named("read_photoMode").isVisible(), "Photo mode has no documented GET command"
+    scroll_to(range_drafts, named("choice_photoMode"))
+    click_item(named("choice_photoMode"))
+    QTest.keyClick(view, Qt.Key_Home)
+    QTest.keyClick(view, Qt.Key_Return)
+    QTest.qWait(60)
+    assert named("parameter_photoMode").property("draftValue") == 0
+    assert named("choice_photoMode").property("displayText") == "Manual capture"
+    click_disabled(named("apply_photoMode"))
+    assert not named("parameter_triggerPhoto").property("valid")
+    assert named("choice_triggerPhoto").property("currentIndex") == -1
+    assert named("choice_triggerPhoto").property("contentItem").property("text") == ""
     assert not named("parameter_triggerPhoto").property("known")
+    scroll_to(range_drafts, named("choice_triggerPhoto"))
     click_item(named("choice_triggerPhoto"))
     QTest.keyClick(view, Qt.Key_End)
     QTest.keyClick(view, Qt.Key_Return)
     QTest.qWait(60)
     assert named("parameter_triggerPhoto").property("draftValue") == 1
     click_disabled(named("apply_triggerPhoto"))
-    range_drafts = named("rangeSettingsScroll")
-    scroll_to(range_drafts, named("editor_shootingDistance"))
-    type_value(named("editor_shootingDistance"), "30")
-    assert named("parameter_shootingDistance").property("draftValue") == 30
+    scroll_to(range_drafts, named("editor_distanceThreshold"))
+    type_value(named("editor_distanceThreshold"), "30")
+    assert named("parameter_distanceThreshold").property("draftValue") == 30
     assert_offline_dispatch_disabled()
     assert manager.actions == [], "Offline editing must not read, write, or enable capture"
     click_item(named("cameraTab"))
@@ -553,6 +611,8 @@ Rectangle {
     click_item(named("settingsButton"))
     QTest.qWait(150)
     assert not named("parameter_iso").property("known")
+    assert named("parameter_photoMode").property("draftValue") == 0, "Reopen preserves an unsent mode selection"
+    assert not named("parameter_photoMode").property("known")
     assert named("parameter_triggerPhoto").property("draftValue") == 1, "Reopen preserves an unsent selection"
     assert named("parameter_iso").property("draftValue") == 14, "Reopen preserves an unsent numeric edit"
     assert not named("parameter_triggerPhoto").property("known")
@@ -567,14 +627,18 @@ Rectangle {
     # An ISO SET reads back the physical ISO without comparing it with the
     # submitted setting code or silently settling the editor's draft.
     type_value(named("editor_iso"), "20")
+    assert_apply_indicator("iso", False)
     click_item(named("apply_iso"))
+    assert_apply_indicator("iso", False)
     assert manager.actions[-1] == ("set", "iso", 20)
     assert "Applying" in named("confirmed_iso").property("text")
     assert named("read_iso").isVisible() and not named("read_iso").isEnabled()
     manager.accept_write("iso")
+    assert_apply_indicator("iso", False)
     assert "Verifying" in named("confirmed_iso").property("text")
     apply_position = named("apply_iso").mapToScene(QPointF()).x()
     manager.acknowledge("iso", 1600, "reported")
+    assert_apply_indicator("iso", True)
     assert named("parameter_iso").property("confirmedValue") == 1600
     assert named("parameter_iso").property("draftValue") == 20
     assert named("parameter_iso").property("dirty")
@@ -584,6 +648,7 @@ Rectangle {
     assert not named("read_iso").isVisible(), "Confirmed online reports hide their refresh button"
     assert abs(named("apply_iso").mapToScene(QPointF()).x() - apply_position) <= 1, "Hiding refresh must not shift Apply"
     manager.update(sdkResponding=False)
+    assert_apply_indicator("iso", False)
     assert named("read_iso").isVisible(), "A stale offline report must permit an explicit read probe"
     click_item(named("read_iso"))
     assert "Waiting for payload" in named("confirmed_iso").property("text")
@@ -591,6 +656,7 @@ Rectangle {
     assert named("parameter_iso").property("draftValue") == 20
     assert named("parameter_iso").property("dirty"), "Equal digits do not make an ISO value a setting code"
     manager.update(sdkResponding=True)
+    assert_apply_indicator("iso", False)
     assert not named("read_iso").isVisible()
     manager.update(sdkResponding=False)
     click_item(named("read_iso"))
@@ -606,14 +672,17 @@ Rectangle {
     type_value(named("editor_whiteBalance"), "12")
     assert manager.actions == previous_actions
     click_item(named("apply_whiteBalance"))
+    assert_apply_indicator("whiteBalance", False)
     assert manager.actions[-1] == ("set", "whiteBalance", 12)
     assert not named("parameter_whiteBalance").property("known")
     assert not named("apply_whiteBalance").isEnabled()
     assert "Applying" in named("confirmed_whiteBalance").property("text")
     manager.accept_write("whiteBalance")
+    assert_apply_indicator("whiteBalance", False)
     assert "Verifying" in named("confirmed_whiteBalance").property("text")
     assert not named("parameter_whiteBalance").property("known"), "SET ACK must not invent a readback value"
     manager.acknowledge("whiteBalance", 10, "mismatch")
+    assert_apply_indicator("whiteBalance", False)
     assert named("parameter_whiteBalance").property("confirmedValue") == 10
     assert named("parameter_whiteBalance").property("draftValue") == 12
     assert "Value differs" in named("confirmed_whiteBalance").property("text")
@@ -636,6 +705,7 @@ Rectangle {
     assert "Last confirmed: 6" in named("confirmed_whiteBalance").property("text")
     manager.update(pending=False, pendingParameter="", cameraParameterVerification={"iso": "reported", "whiteBalance": "unverified"},
                    lastError="Readback timed out")
+    assert_apply_indicator("whiteBalance", False)
     assert named("parameter_whiteBalance").property("draftValue") == 12
     assert named("parameter_whiteBalance").property("confirmedValue") == 6
     assert "Not verified" in named("confirmed_whiteBalance").property("text")
@@ -646,6 +716,7 @@ Rectangle {
     manager.update(sdkResponding=True, lastError="")
     click_item(named("read_whiteBalance"))
     manager.acknowledge("whiteBalance", 12, "verified")
+    assert_apply_indicator("whiteBalance", False)  # A later GET is not a new successful Apply.
     assert named("parameter_whiteBalance").property("draftValue") == 12
     assert not named("parameter_whiteBalance").property("dirty"), "Matching GET completes the submitted draft"
     assert not named("read_whiteBalance").isVisible(), "Verified readback hides refresh"
@@ -655,12 +726,21 @@ Rectangle {
     manager.update(sdkResponding=True)
     type_value(named("editor_whiteBalance"), "12")
     click_item(named("apply_whiteBalance"))
+    assert_apply_indicator("whiteBalance", False)
+    manager.accept_write("whiteBalance")
+    assert_apply_indicator("whiteBalance", False)
+    manager.acknowledge("whiteBalance", 12, "verified")
+    assert_apply_indicator("whiteBalance", True)
+    click_item(named("apply_whiteBalance"))  # Resubmitting an unchanged value clears the old success.
+    assert_apply_indicator("whiteBalance", False)
     assert named("read_whiteBalance").isVisible() and not named("read_whiteBalance").isEnabled()
     manager.update(pending=False, pendingParameter="", cameraParameterVerification={"iso": "reported", "whiteBalance": "unverified"},
                    lastError="Payload rejected white balance")
+    assert_apply_indicator("whiteBalance", False)
     assert named("parameter_whiteBalance").property("draftValue") == 12, "Rejected input remains editable"
     assert named("parameter_whiteBalance").property("confirmedValue") == 12
     manager.update(lastError="")
+    assert_apply_indicator("whiteBalance", False)
 
     # Reach lower camera cards through the actual scrollable viewport and
     # open an enum menu so delegate/binding failures cannot remain hidden.
@@ -672,6 +752,18 @@ Rectangle {
     assert camera_scroll.property("contentY") > 0, (
         "Camera page must scroll", camera_scroll.width(), camera_scroll.height(),
         camera_scroll.property("contentHeight"), point, popup.property("visible"))
+    for key, label in (("focusMode", "MF"), ("imageQuality", "Extra fine")):
+        scroll_to(camera_scroll, named("choice_" + key))
+        click_item(named("choice_" + key))
+        QTest.keyClick(view, Qt.Key_End)
+        QTest.keyClick(view, Qt.Key_Return)
+        QTest.qWait(60)
+        assert named("choice_" + key).property("displayText") == label
+        click_item(named("apply_" + key))
+        assert manager.actions[-1] == ("set", key, 4), "Name-only options retain the encoded SET value"
+        manager.acknowledge(key, 4)
+        assert named("confirmed_" + key).property("text") == "Confirmed: 4 · " + label
+        assert_apply_indicator(key, True)
     scroll_to(camera_scroll, named("editor_focusValue"))
     type_value(named("editor_focusValue"), "2147483647")
     assert named("parameter_focusValue").property("valid")
@@ -682,21 +774,47 @@ Rectangle {
     QTest.keyClick(view, Qt.Key_Return)
     QTest.qWait(60)
     click_item(named("apply_imageSize"))
-    assert manager.actions[-1] == ("set", "imageSize", 0), "L uses wire value 0"
+    assert manager.actions[-1] == ("set", "imageSize", 0), "Large uses wire value 0"
     manager.accept_write("imageSize")
     manager.acknowledge("imageSize", 0, "verified")
+    assert named("choice_imageSize").property("displayText") == "Large"
+    assert named("confirmed_imageSize").property("text") == "Confirmed: 0 · Large"
+    assert_apply_indicator("imageSize", True)
 
     previous_actions = list(manager.actions)
     click_item(named("rangeTab"))
     assert popup.property("selectedPage") == 1
     assert manager.actions == previous_actions
-    scroll_to(range_scroll, named("editor_shootingDistance"))
-    type_value(named("editor_shootingDistance"), "19")
-    assert not named("apply_shootingDistance").isEnabled(), "Distance below 20 m is invalid"
-    type_value(named("editor_shootingDistance"), "40")
-    click_item(named("apply_shootingDistance"))
-    assert manager.actions[-1] == ("set", "shootingDistance", 40)
-    manager.acknowledge("shootingDistance", 40)
+    scroll_to(range_scroll, named("choice_photoMode"))
+    click_item(named("choice_photoMode"))
+    QTest.keyClick(view, Qt.Key_End)
+    QTest.keyClick(view, Qt.Key_Return)
+    QTest.qWait(60)
+    assert named("parameter_photoMode").property("draftValue") == 1
+    assert_apply_indicator("photoMode", False)
+    assert manager.actions == previous_actions, "Choosing TOF mode must not dispatch a command"
+    click_item(named("apply_photoMode"))
+    assert_apply_indicator("photoMode", False)
+    assert manager.actions == previous_actions + [("set", "photoMode", 1)]
+    assert not named("parameter_photoMode").property("known"), "Only an ACK confirms the selected mode"
+    assert not named("apply_photoMode").isEnabled()
+    manager.acknowledge("photoMode", 1)
+    assert_apply_indicator("photoMode", True)
+    assert_apply_indicator("triggerPhoto", False)
+    assert named("parameter_photoMode").property("confirmedValue") == 1
+    assert named("choice_photoMode").property("displayText") == "TOF capture"
+    assert named("confirmed_photoMode").property("text") == "Confirmed: 1 · TOF capture"
+    assert not named("parameter_photoMode").property("dirty")
+    assert not named("parameter_triggerPhoto").property("known"), "Mode ACK must not confirm or apply the trigger switch"
+    assert manager.actions == previous_actions + [("set", "photoMode", 1)], "Set-only mode must not request a readback"
+    click_item(named("apply_photoMode"))
+    assert_apply_indicator("photoMode", False)
+    manager.values.update(pending=False, pendingParameter="", lastError="Mode rejected")
+    manager.changed.emit()
+    manager.stateChanged.emit()
+    # A subsequent command may clear the shared error in the same event-loop turn.
+    manager.update(lastError="")
+    assert_apply_indicator("photoMode", False)
     scroll_to(range_scroll, named("editor_distanceThreshold"))
     type_value(named("editor_distanceThreshold"), "29")
     assert not named("apply_distanceThreshold").isEnabled(), "Threshold below 30 cm is invalid"
@@ -717,16 +835,25 @@ Rectangle {
     assert manager.actions[-1] == ("set", "triggerPhoto", 1)
     assert not named("parameter_triggerPhoto").property("known")
     manager.acknowledge("triggerPhoto", 1)
+    assert_apply_indicator("triggerPhoto", True)
+    assert named("choice_triggerPhoto").property("displayText") == "On"
+    assert named("confirmed_triggerPhoto").property("text") == "Confirmed: 1 · On"
+    assert named("parameter_photoMode").property("confirmedValue") == 1
+    assert manager.actions == previous_actions + [("set", "triggerPhoto", 1)], "Trigger switch must not resend the mode"
 
     # Simulate payload failure: the acknowledged value remains authoritative.
     click_item(named("choice_triggerPhoto"))
     QTest.keyClick(view, Qt.Key_Home)
     QTest.keyClick(view, Qt.Key_Return)
     QTest.qWait(60)
+    assert_apply_indicator("triggerPhoto", False)
     click_item(named("apply_triggerPhoto"))
+    assert_apply_indicator("triggerPhoto", False)
     manager.update(pending=False, pendingParameter="", lastError="Payload rejected the parameter")
+    assert_apply_indicator("triggerPhoto", False)
     assert named("parameter_triggerPhoto").property("confirmedValue") == 1
     manager.update(lastError="")
+    assert_apply_indicator("triggerPhoto", False)
 
     click_item(named("choice_triggerPhoto"))
     combo_popup = next(child for child in named("choice_triggerPhoto").findChildren(QObject)
@@ -736,6 +863,12 @@ Rectangle {
     QTest.qWait(350)
     assert not popup.property("visible")
     assert not combo_popup.property("visible"), "Nested choice menus must close with their parent"
+    assert manager.values["cameraParameters"]["photoMode"] == 1
+    assert manager.values["cameraParameters"]["triggerPhoto"] == 1
+    assert not manager.values["localMediaStorageEnabled"]
+    previous_actions = list(manager.actions)
+    click_item(named("photoButton"))
+    assert manager.actions == previous_actions + ["photo"], "TOF mode and enabled trigger must keep manual photo dispatch available"
     click_item(named("settingsButton"))
     assert popup.property("selectedPage") == 0, "Reopening defaults to camera parameters"
     assert camera_scroll.property("contentY") == 0
@@ -821,6 +954,7 @@ Rectangle {
         assert named("editor_speed_" + axis).property("text") == str(fact.get_value())
         assert named("editor_speed_" + axis).isEnabled()
         assert not named("apply_speed_" + axis).isEnabled()
+        assert_apply_indicator("speed_" + axis, False)
     yaw_fact.set_value(420)
     QTest.qWait(40)
     assert named("editor_speed_yaw").property("text") == "420"
@@ -840,10 +974,13 @@ Rectangle {
     type_value(yaw_editor, "35")
     click_item(yaw_apply)
     assert yaw_fact.get_value() == 35
+    assert_apply_indicator("speed_yaw", True)
     assert not yaw_apply.isEnabled()
     assert "1" in named("level_speed_yaw").property("text")
     type_value(yaw_editor, "139")
+    assert_apply_indicator("speed_yaw", False)
     click_item(yaw_apply)
+    assert_apply_indicator("speed_yaw", True)
     assert yaw_fact.get_value() == 139
     assert "3" in named("level_speed_yaw").property("text"), "Protocol levels use integer division by 35"
     pitch_editor = named("editor_speed_pitch")
@@ -852,6 +989,7 @@ Rectangle {
     QTest.keyClick(view, Qt.Key_Return)
     QTest.qWait(60)
     assert pitch_fact.get_value() == 525, "Enter applies the same Fact as the button"
+    assert_apply_indicator("speed_pitch", True)
     assert "15" in named("level_speed_pitch").property("text")
     assert not named("apply_speed_pitch").isEnabled()
     assert yaw_fact.get_value() == 139
@@ -866,6 +1004,8 @@ Rectangle {
     QTest.qWait(40)
     assert named("editor_speed_yaw").property("text") == str(original_speeds[0])
     assert named("editor_speed_pitch").property("text") == str(original_speeds[1])
+    assert_apply_indicator("speed_yaw", False)
+    assert_apply_indicator("speed_pitch", False)
     assert manager.actions == before_exit
 
     exit_button = named("exitPayloadProgramButton")
@@ -908,14 +1048,26 @@ Rectangle {
         QTest.qWait(30)
         assert button("拍照").isEnabled()
         assert exit_button.property("text") == "退出程序"
-        for key in set_only_keys:
-            assert "仅支持设置，协议无读取命令。" in named("hint_" + key).property("text"), key
+        for key in camera_keys + range_keys:
+            assert "仅支持设置，协议无读取命令。" not in named("hint_" + key).property("text"), key
+        for key, bounds in camera_index_ranges:
+            assert named("hint_" + key).property("text") == "索引范围：" + bounds, (key, bounds)
+        for key in ("shutterSpeed", "aperture", "focusValue"):
+            assert named("hint_" + key).property("text") == ""
+        for key, value, label in (("focusMode", 4, "MF"), ("imageQuality", 4, "超精细"), ("imageSize", 0, "大")):
+            assert named("choice_" + key).property("displayText") == label
+            assert named("confirmed_" + key).property("text") == f"已确认：{value} · {label}"
+        assert named("choice_photoMode").property("displayText") == "TOF 触发拍照"
+        assert named("confirmed_photoMode").property("text") == "已确认：1 · TOF 触发拍照"
+        assert named("confirmed_triggerPhoto").property("text") == "已确认：1 · 开启"
+        assert named("choice_triggerPhoto").property("displayText") == "关闭", "Retranslation must retain the unsent draft"
+        assert named("parameter_triggerPhoto").property("draftValue") == 0
         manager.update(sdkResponding=False)
         assert "上次确认：12" in named("confirmed_whiteBalance").property("text")
         assert "尚未完成核对" in named("confirmed_whiteBalance").property("text")
         assert "已读回" in named("confirmed_iso").property("text")
         assert "上次确认：1600" in named("confirmed_iso").property("text")
-        assert "设置编码 0–34" in named("hint_iso").property("text")
+        assert named("hint_iso").property("text") == "索引范围：0–34"
         assert_control_fonts(named)
         manager.update(sdkResponding=True)
     view.grabWindow().save(str(output / "rouke-panel.png"))
@@ -928,17 +1080,25 @@ Rectangle {
     click_item(named("controlTab"))
     QTest.qWait(100)
     view.grabWindow().save(str(output / "rouke-control-settings.png"))
-    # A clean unknown-device preview shows the user's requested Off default,
-    # rather than leaving the deliberately enabled test state in every image.
+    # Reset acknowledged selections for a clean unknown-device preview. Untouched
+    # unknown fields stay blank; no draft is submitted or inferred from a default.
     invoke(root, "closeTransientUi")
     QTest.qWait(350)
     parameters = dict(manager.values["cameraParameters"])
+    for key in ("photoMode", "triggerPhoto"):
+        named("parameter_" + key).setProperty("dirty", False)
+    parameters.pop("photoMode", None)
     parameters.pop("triggerPhoto", None)
     manager.update(cameraParameters=parameters)
     click_item(named("settingsButton"))
     click_item(named("rangeTab"))
+    assert not named("parameter_photoMode").property("known")
+    assert not named("parameter_photoMode").property("valid")
     assert not named("parameter_triggerPhoto").property("known")
-    assert named("parameter_triggerPhoto").property("draftValue") == 0
+    assert not named("parameter_triggerPhoto").property("valid")
+    for key in ("photoMode", "triggerPhoto"):
+        assert named("choice_" + key).property("currentIndex") == -1
+        assert named("choice_" + key).property("contentItem").property("text") == ""
     QTest.qWait(160)
     view.grabWindow().save(str(output / "rouke-range-default.png"))
 
@@ -1047,8 +1207,8 @@ Rectangle {
     view.setSource(QUrl())
     QTest.qWait(30)
     assert_no_qml_warnings(warnings)
-    print("PASS: camera actions, cache-only page lifecycle, offline GET-only probe, SET/readback states, separate ISO report/setting domains, retained drafts, explicit parameter dispatch, default-Off trigger, "
-          "range validation, explicit input codes/ranges, confirmed refresh hiding and recovery, set-only hints, independent time-sync actions/status, shared yaw/pitch speed Facts with bounded apply/Enter and offline editing, payload exit action/results with pending-request gating and no restart control, four-page navigation, scrolling, compact top-aligned popup/low-anchor fallback, popup lifecycle, resize/font layouts, bundled semibold glyphs; no QML warnings")
+    print("PASS: camera actions, cache-only page lifecycle, offline GET-only probe, SET/readback states, separate ISO report/setting domains, retained drafts, explicit parameter dispatch, independent photo mode/trigger with manual capture available, blank unconfirmed editors, compact range page with mode/trigger/threshold, "
+          "range validation, index-only camera hints and name-only options with encoded dispatch, indexed confirmation badges and confirmed-value editor synchronization, confirmed refresh hiding and recovery, apply status dots after successful confirmation/local save with pending/failure/edit resets, independent time-sync actions/status, shared yaw/pitch speed Facts with bounded apply/Enter and offline editing, payload exit action/results with pending-request gating and no restart control, four-page navigation, scrolling, compact top-aligned popup/low-anchor fallback, popup lifecycle, resize/font layouts, bundled semibold glyphs; no QML warnings")
     view.close()
 
 

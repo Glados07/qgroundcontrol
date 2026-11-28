@@ -17,6 +17,8 @@ QtControls.Button {
     property bool iconAbove: false
     property string iconName: ""
     property string symbol: ""
+    property bool showApplyIndicator: false
+    property bool applySucceeded: false
     readonly property color accent: "#176b83"
     readonly property color foreground: !enabled ? "#8b98a3" : destructive ? "#c73d4d" : "#152733"
     readonly property real iconSize: ScreenTools.defaultFontPixelHeight * (iconOnly ? 1.05 : 0.9)
@@ -85,12 +87,26 @@ QtControls.Button {
         rowSpacing: ScreenTools.defaultFontPixelHeight * 0.2
         columnSpacing: ScreenTools.defaultFontPixelWidth * 0.75
         CameraControlIcon {
-            visible: root.iconName.length > 0
+            visible: !root.showApplyIndicator && root.iconName.length > 0
             Layout.preferredWidth: root.iconSize
             Layout.preferredHeight: root.iconSize
             Layout.alignment: Qt.AlignCenter
             kind: root.iconName
             color: root.foreground
+        }
+        Item {
+            visible: root.showApplyIndicator
+            Layout.preferredWidth: root.iconSize
+            Layout.preferredHeight: root.iconSize
+            Layout.alignment: Qt.AlignCenter
+            Rectangle {
+                objectName: "applyIndicator"
+                anchors.centerIn: parent
+                width: Math.max(5, ScreenTools.defaultFontPixelHeight * 0.32)
+                height: width
+                radius: width / 2
+                color: root.applySucceeded ? "#23835f" : "#a3afb8"
+            }
         }
         Text {
             visible: !root.iconOnly

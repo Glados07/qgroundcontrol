@@ -2684,12 +2684,14 @@ private slots:
             << QJsonObject({{"quality", 4}});
         QTest::newRow("size-zero-is-large") << QString("imageSize") << 0 << QString("lr1_image_size")
             << QJsonObject({{"operate", 1}, {"size", 0}});
+        QTest::newRow("photo-mode-manual") << QString("photoMode") << 0 << QString("lr1_photo_mode")
+            << QJsonObject({{"mode", 0}});
+        QTest::newRow("photo-mode-tof") << QString("photoMode") << 1 << QString("lr1_photo_mode")
+            << QJsonObject({{"mode", 1}});
         QTest::newRow("trigger-off") << QString("triggerPhoto") << 0 << QString("lr1_trigger_photo")
             << QJsonObject({{"enable", 0}});
         QTest::newRow("trigger-on") << QString("triggerPhoto") << 1 << QString("lr1_trigger_photo")
             << QJsonObject({{"enable", 1}});
-        QTest::newRow("distance-metres") << QString("shootingDistance") << 20 << QString("lr1_shooting_distance")
-            << QJsonObject({{"distance_m", 20}});
         QTest::newRow("threshold-centimetres") << QString("distanceThreshold") << 15000 << QString("lr1_distance_threshold")
             << QJsonObject({{"distance_cm", 15000}});
     }
@@ -2722,6 +2724,52 @@ private slots:
         QVERIFY(finished.last().at(1).toBool());
         controller.setConfiguration(false, "127.0.0.1", box.localPort(), 0, 7);
         QVERIFY(controller.cameraParameters().isEmpty());
+    }
+
+    void photoModeAndTriggerRemainIndependentOfManualCapture()
+    {
+        QUdpSocket box;
+        QVERIFY(box.bind(QHostAddress(QHostAddress::LocalHost), quint16(0)));
+        RoukePayloadController controller;
+        controller.setConfiguration(true, "127.0.0.1", box.localPort(), 0, 7);
+        completeParameterInitialization(box, controller);
+        QVERIFY(!controller.cameraParameters().contains("photoMode"));
+        QVERIFY(!controller.cameraParameters().contains("triggerPhoto"));
+
+        QVERIFY(controller.setCameraParameter("photoMode", 1));
+        auto request = receiveStreamRequest(box);
+        QCOMPARE(request.value("cmd").toString(), QString("lr1_photo_mode"));
+        QCOMPARE(request.value("data").toObject(), QJsonObject({{"mode", 1}}));
+        QVERIFY(!controller.cameraParameters().contains("photoMode"));
+        sendStream(box, controller, ack("lr1_photo_mode"));
+        QTRY_VERIFY(!controller.pending());
+        QCOMPARE(controller.cameraParameters().value("photoMode").toInt(), 1);
+        QVERIFY(!controller.cameraParameters().contains("triggerPhoto"));
+        QTest::qWait(80);
+        QVERIFY(!box.hasPendingDatagrams()); // No trigger change or unsupported mode read.
+
+        QVERIFY(controller.setCameraParameter("triggerPhoto", 1));
+        request = receiveStreamRequest(box);
+        QCOMPARE(request.value("cmd").toString(), QString("lr1_trigger_photo"));
+        QCOMPARE(request.value("data").toObject(), QJsonObject({{"enable", 1}}));
+        sendStream(box, controller, ack("lr1_trigger_photo"));
+        QTRY_VERIFY(!controller.pending());
+        QCOMPARE(controller.cameraParameters().value("triggerPhoto").toInt(), 1);
+        QCOMPARE(controller.cameraParameters().value("photoMode").toInt(), 1);
+        QTest::qWait(80);
+        QVERIFY(!box.hasPendingDatagrams()); // Enabling the trigger does not resend the mode.
+
+        QVERIFY(controller.takePhoto());
+        request = receiveStreamRequest(box);
+        QCOMPARE(request.value("source").toString(), QString("msdk"));
+        QCOMPARE(request.value("target").toString(), QString("psdk"));
+        QCOMPARE(request.value("cmd").toString(), QString("lr1_take_photo"));
+        QVERIFY(request.value("data").toObject().isEmpty());
+        sendStream(box, controller, ack("lr1_take_photo"));
+        QTRY_VERIFY(!controller.pending());
+        QCOMPARE(controller.photoCount(), 1);
+        QCOMPARE(controller.cameraParameters().value("photoMode").toInt(), 1);
+        QCOMPARE(controller.cameraParameters().value("triggerPhoto").toInt(), 1);
     }
 
     void cameraParameterReads_data()
@@ -3095,8 +3143,10 @@ private slots:
         controller.setConfiguration(true, "127.0.0.1", box.localPort(), 0, 7);
         const QList<QPair<QString, QVariant>> invalid = {
             {"iso", -1}, {"iso", 35}, {"iso", 1600}, {"whiteBalance", 15}, {"focusMode", 5},
+            {"photoMode", -1}, {"photoMode", 2}, {"photoMode", 0.5},
+            {"photoMode", QString("1")}, {"photoMode", true},
             {"imageQuality", 0}, {"imageQuality", 5}, {"imageSize", 4}, {"triggerPhoto", 2},
-            {"shootingDistance", 19}, {"shootingDistance", 41},
+            {"shootingDistance", 20}, // Removed parameter, including a previously valid value.
             {"distanceThreshold", 29}, {"distanceThreshold", 15001},
             {"shutterSpeed", -1}, {"aperture", -1}, {"focusValue", -1},
             {"iso", 2.5}, {"iso", QString("2")}, {"iso", true}, {"missing", 0},
@@ -3106,6 +3156,7 @@ private slots:
             QVERIFY2(!controller.setCameraParameter(item.first, item.second), qPrintable(item.first));
             QVERIFY(!controller.pending());
         }
+        QVERIFY(!controller.requestCameraParameter("photoMode"));
         QVERIFY(!controller.requestCameraParameter("triggerPhoto"));
         QVERIFY(!controller.requestCameraParameter("aperture"));
         QVERIFY(!controller.requestCameraParameter("missing"));

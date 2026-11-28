@@ -55,7 +55,7 @@ struct CameraParameter {
     const char *readCommand;
 };
 
-// M400 sections 3.1.5-9, 17-18, 20-21 and 23-25. These are SET domains:
+// M400 sections 3.1.4-9, 18, 20-21 and 23-25. These are SET domains:
 // ISO uses an encoded index, while its GET reports the actual ISO value.
 // No index-to-ISO mapping is documented. Other values retain their documented
 // indices/raw integers; INT_MAX is a representation limit, not a capability.
@@ -68,8 +68,8 @@ constexpr CameraParameter kCameraParameters[] = {
     {"aperture",         "lr1_aperture",           "aperture_index", 0, std::numeric_limits<int>::max(), nullptr, nullptr},
     {"imageQuality",     "lr1_image_quality",      "quality",        1, 4, nullptr, nullptr},
     {"imageSize",        "lr1_image_size",         "size",           0, 3, "operate", "lr1_image_size"},
+    {"photoMode",        "lr1_photo_mode",         "mode",           0, 1, nullptr, nullptr},
     {"triggerPhoto",     "lr1_trigger_photo",      "enable",         0, 1, nullptr, nullptr},
-    {"shootingDistance", "lr1_shooting_distance",  "distance_m",    20, 40, nullptr, nullptr},
     {"distanceThreshold","lr1_distance_threshold", "distance_cm", 30, 15000, nullptr, nullptr},
 };
 

@@ -1917,10 +1917,6 @@
         <translation>编辑参数后，逐项应用至相机。</translation>
     </message>
     <message>
-        <source>Set capture distance and trigger conditions.</source>
-        <translation>设置拍摄距离与自动触发条件。</translation>
-    </message>
-    <message>
         <source>EXPOSURE &amp; COLOR</source>
         <translation>曝光与色彩</translation>
     </message>
@@ -1938,7 +1934,23 @@
     </message>
     <message>
         <source>Index 0–14</source>
-        <translation>索引 0–14</translation>
+        <translation>索引范围：0–14</translation>
+    </message>
+    <message>
+        <source>Index 0–34</source>
+        <translation>索引范围：0–34</translation>
+    </message>
+    <message>
+        <source>Index 0–4</source>
+        <translation>索引范围：0–4</translation>
+    </message>
+    <message>
+        <source>Index 1–4</source>
+        <translation>索引范围：1–4</translation>
+    </message>
+    <message>
+        <source>Index 0–3</source>
+        <translation>索引范围：0–3</translation>
     </message>
     <message>
         <source>Shutter speed</source>
@@ -1997,16 +2009,16 @@
         <translation>图片大小</translation>
     </message>
     <message>
-        <source>L · Large</source>
-        <translation>L · 大</translation>
+        <source>Large</source>
+        <translation>大</translation>
     </message>
     <message>
-        <source>M · Medium</source>
-        <translation>M · 中</translation>
+        <source>Medium</source>
+        <translation>中</translation>
     </message>
     <message>
-        <source>S · Small</source>
-        <translation>S · 小</translation>
+        <source>Small</source>
+        <translation>小</translation>
     </message>
     <message>
         <source>TRIGGER CONTROL</source>
@@ -2015,6 +2027,18 @@
     <message>
         <source>Trigger capture</source>
         <translation>触发拍照</translation>
+    </message>
+    <message>
+        <source>Photo mode</source>
+        <translation>拍照模式</translation>
+    </message>
+    <message>
+        <source>Manual capture</source>
+        <translation>手动拍照</translation>
+    </message>
+    <message>
+        <source>TOF capture</source>
+        <translation>TOF 触发拍照</translation>
     </message>
     <message>
         <source>Off</source>
@@ -2031,14 +2055,6 @@
     <message>
         <source>DISTANCE PARAMETERS</source>
         <translation>距离参数</translation>
-    </message>
-    <message>
-        <source>Shooting distance</source>
-        <translation>拍摄距离</translation>
-    </message>
-    <message>
-        <source>20–40 m</source>
-        <translation>20–40 m</translation>
     </message>
     <message>
         <source>Trigger distance threshold</source>
@@ -2095,10 +2111,6 @@
     <message>
         <source>0 = Off, 1 = On. Off by default; apply to confirm.</source>
         <translation>0=关闭，1=开启。默认关闭，点击应用后确认。</translation>
-    </message>
-    <message>
-        <source>Integer: 20–40 m</source>
-        <translation>整数范围：20–40 m</translation>
     </message>
     <message>
         <source>Integer: 30–15000 cm</source>

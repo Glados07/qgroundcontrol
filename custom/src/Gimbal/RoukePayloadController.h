@@ -47,7 +47,7 @@ public:
     bool gimbalCenterPending() const { return _gimbalCenterPending; }
     // Values acknowledged by writes or explicitly reported by reads in this
     // endpoint session. Reads cannot prove which transaction produced a report.
-    // Missing keys must be unknown, including the default-off trigger draft.
+    // Missing keys represent unknown values.
     QVariantMap cameraParameters() const { return _cameraParameters; }
     QVariantMap cameraParameterVerification() const { return _parameterVerification; }
     // Manager starts this workflow once the configured endpoint is available.

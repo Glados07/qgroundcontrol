@@ -143,6 +143,7 @@ QtControls.Popup {
         }
     }
     component Parameter: RoukeCameraParameter {
+        showReadSupportHint: false
         width: parent.width
         manager: root.manager
         resetSerial: root.resetSerial
@@ -336,20 +337,24 @@ QtControls.Popup {
                                                && Number(speedEditor.text) >= Number(fact.min)
                                                && Number(speedEditor.text) <= Number(fact.max))
         readonly property bool modified: Boolean(fact && Number(speedEditor.text) !== Number(fact.rawValue))
+        property var appliedValue: undefined
         objectName: "speedLimit_" + axis
         width: parent.width
         implicitHeight: speedContent.implicitHeight + ScreenTools.defaultFontPixelHeight * 0.7
         function syncValue() { speedEditor.text = fact ? String(fact.rawValue) : "" }
         function applyValue() {
             if (!valid || !modified) return
-            fact.rawValue = Number(speedEditor.text)
+            const requestedValue = Number(speedEditor.text)
+            appliedValue = undefined
+            fact.rawValue = requestedValue
             syncValue()
+            if (Number(fact.rawValue) === requestedValue) appliedValue = requestedValue
         }
-        onFactChanged: syncValue()
+        onFactChanged: { appliedValue = undefined; syncValue() }
         Component.onCompleted: syncValue()
         Connections {
             target: speedRow.fact
-            function onRawValueChanged() { speedRow.syncValue() }
+            function onRawValueChanged() { speedRow.appliedValue = undefined; speedRow.syncValue() }
         }
         CameraControlFont { id: speedFont }
         ColumnLayout {
@@ -422,6 +427,7 @@ QtControls.Popup {
                         top: speedRow.fact ? Number(speedRow.fact.max) : 525
                     }
                     onAccepted: speedRow.applyValue()
+                    onTextEdited: speedRow.appliedValue = undefined
                     background: Rectangle {
                         radius: ScreenTools.defaultFontPixelHeight * 0.35
                         color: "#dfe8ee"
@@ -433,7 +439,9 @@ QtControls.Popup {
                     objectName: "apply_speed_" + speedRow.axis
                     Layout.alignment: Qt.AlignLeft
                     text: qsTr("Apply")
-                    iconName: "apply"
+                    showApplyIndicator: true
+                    applySucceeded: speedRow.valid && !speedRow.modified && speedRow.appliedValue !== undefined
+                                    && Number(speedRow.fact.rawValue) === speedRow.appliedValue
                     compact: true
                     enabled: speedRow.valid && speedRow.modified
                     onClicked: speedRow.applyValue()
@@ -647,7 +655,7 @@ QtControls.Popup {
                                     title: qsTr("ISO")
                                     minimum: 0; maximum: 34; readable: true
                                     syncReportedValueToDraft: false
-                                    hint: qsTr("Set code 0–34; reported ISO is shown separately.")
+                                    hint: qsTr("Index 0–34")
                                 }
                                 Parameter {
                                     parameterKey: "whiteBalance"
@@ -658,15 +666,11 @@ QtControls.Popup {
                                 Parameter {
                                     parameterKey: "shutterSpeed"
                                     title: qsTr("Shutter speed")
-                                    inputPlaceholder: qsTr("Vendor index")
-                                    hint: qsTr("Vendor index; valid range awaits vendor confirmation.")
                                 }
                                 Parameter {
                                     parameterKey: "aperture"
                                     showSeparator: false
                                     title: qsTr("Aperture")
-                                    inputPlaceholder: qsTr("Vendor index")
-                                    hint: qsTr("Vendor index; valid range awaits vendor confirmation.")
                                 }
                             }
                             ParameterGroup {
@@ -676,16 +680,15 @@ QtControls.Popup {
                                     parameterKey: "focusMode"
                                     title: qsTr("Focus mode")
                                     minimum: 0; maximum: 4
-                                    options: [ { text: "0 · AF-S", value: 0 }, { text: "1 · AF-A", value: 1 },
-                                               { text: "2 · AF-C", value: 2 }, { text: "3 · DMF", value: 3 }, { text: "4 · MF", value: 4 } ]
-                                    hint: qsTr("Codes 0–4; select a focus mode.")
+                                    options: [ { text: "AF-S", value: 0 }, { text: "AF-A", value: 1 },
+                                               { text: "AF-C", value: 2 }, { text: "DMF", value: 3 }, { text: "MF", value: 4 } ]
+                                    hint: qsTr("Index 0–4")
                                 }
                                 Parameter {
                                     parameterKey: "focusValue"
                                     showSeparator: false
                                     title: qsTr("Focus value")
                                     readable: true
-                                    hint: qsTr("Decimal raw value, e.g. 1200; device range not specified.")
                                 }
                             }
                             ParameterGroup {
@@ -695,18 +698,18 @@ QtControls.Popup {
                                     parameterKey: "imageQuality"
                                     title: qsTr("Image quality")
                                     minimum: 1; maximum: 4
-                                    options: [ { text: "1 · " + qsTr("Light"), value: 1 }, { text: "2 · " + qsTr("Standard"), value: 2 },
-                                               { text: "3 · " + qsTr("Fine"), value: 3 }, { text: "4 · " + qsTr("Extra fine"), value: 4 } ]
-                                    hint: qsTr("Codes 1–4; select an image quality.")
+                                    options: [ { text: qsTr("Light"), value: 1 }, { text: qsTr("Standard"), value: 2 },
+                                               { text: qsTr("Fine"), value: 3 }, { text: qsTr("Extra fine"), value: 4 } ]
+                                    hint: qsTr("Index 1–4")
                                 }
                                 Parameter {
                                     parameterKey: "imageSize"
                                     showSeparator: false
                                     title: qsTr("Image size")
                                     minimum: 0; maximum: 3; readable: true
-                                    options: [ { text: "0 · " + qsTr("L · Large"), value: 0 }, { text: "1 · " + qsTr("M · Medium"), value: 1 },
-                                               { text: "2 · " + qsTr("S · Small"), value: 2 }, { text: "3 · VGA", value: 3 } ]
-                                    hint: qsTr("Codes 0–3; select an image size.")
+                                    options: [ { text: qsTr("Large"), value: 0 }, { text: qsTr("Medium"), value: 1 },
+                                               { text: qsTr("Small"), value: 2 }, { text: "VGA", value: 3 } ]
+                                    hint: qsTr("Index 0–3")
                                 }
                             }
 
@@ -738,28 +741,34 @@ QtControls.Popup {
                                 title: qsTr("TRIGGER CONTROL")
                                 iconName: "camera"
                                 Parameter {
+                                    parameterKey: "photoMode"
+                                    title: qsTr("Photo mode")
+                                    minimum: 0; maximum: 1
+                                    minimumEditorWidth: ScreenTools.defaultFontPixelWidth * 24
+                                    showReadSupportHint: false
+                                    options: [ { text: qsTr("Manual capture"), value: 0 },
+                                               { text: qsTr("TOF capture"), value: 1 } ]
+                                }
+                                Parameter {
                                     parameterKey: "triggerPhoto"
                                     showSeparator: false
                                     title: qsTr("Trigger capture")
-                                    minimum: 0; maximum: 1; defaultDraft: 0
-                                    options: [ { text: "0 · " + qsTr("Off"), value: 0 }, { text: "1 · " + qsTr("On"), value: 1 } ]
-                                    hint: qsTr("0 = Off, 1 = On. Off by default; apply to confirm.")
+                                    minimumEditorWidth: ScreenTools.defaultFontPixelWidth * 24
+                                    minimum: 0; maximum: 1
+                                    showReadSupportHint: false
+                                    options: [ { text: qsTr("Off"), value: 0 }, { text: qsTr("On"), value: 1 } ]
                                 }
                             }
                             ParameterGroup {
                                 title: qsTr("DISTANCE PARAMETERS")
                                 iconName: "range"
                                 Parameter {
-                                    parameterKey: "shootingDistance"
-                                    title: qsTr("Shooting distance")
-                                    minimum: 20; maximum: 40; unit: "m"
-                                    hint: qsTr("Integer: 20–40 m")
-                                }
-                                Parameter {
                                     parameterKey: "distanceThreshold"
                                     showSeparator: false
                                     title: qsTr("Trigger distance threshold")
+                                    minimumEditorWidth: ScreenTools.defaultFontPixelWidth * 24
                                     minimum: 30; maximum: 15000; unit: "cm"
+                                    showReadSupportHint: false
                                     hint: qsTr("Integer: 30–15000 cm")
                                 }
                             }
