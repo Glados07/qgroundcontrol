@@ -260,14 +260,7 @@ ColumnLayout {
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
                 wrapMode: Text.Wrap
-                text: qsTr("Payload address defaults to 0. Set -1 to disable commands. Configure the Rouke stream under Video settings, RTSP URL 2.")
-            }
-
-            QGCLabel {
-                Layout.fillWidth: true
-                Layout.minimumWidth: 0
-                wrapMode: Text.Wrap
-                text: qsTr("CH11 controls yaw, CH12 controls pitch, and CH14 centers the Rouke gimbal. Center both sticks before operating; release CH14 before pressing it again.")
+                text: qsTr("Payload address defaults to 0. Set -1 to disable commands.")
             }
 
             FlyViewFactTextField {
@@ -302,7 +295,7 @@ ColumnLayout {
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
                 wrapMode: Text.Wrap
-                text: qsTr("Speed limits: 35–525 in steps of 35 (levels 1–15). Stick direction sets the sign; centering sends 0 to stop.")
+                text: qsTr("Speed limits: 35–525, 35 per level. 175 = level 5; 350 = level 10.")
             }
         }
     }

@@ -101,7 +101,7 @@
             "min": 35,
             "max": 525,
             "increment": 35,
-            "default": 350
+            "default": 105
         },
         {
             "name": "roukeYawReversed",

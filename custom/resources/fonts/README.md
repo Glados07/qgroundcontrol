@@ -31,3 +31,22 @@ python custom/tools/generate_camera_font.py <NotoSansSC-variable.ttf> custom/res
 
 The checked-in static font is 2,355,980 bytes. Its SHA-256 is
 `943772d5102829a0278be9203b4be479692db04407a1fcf11a5c7c807cc16671`.
+
+## Speed editor digits
+
+`QGCCameraNumeric-SemiBold.ttf` is a digit-only derivative of the bundled
+camera font, under the same OFL license. Only the yaw/pitch speed editors use
+it. It preserves the digit outlines and weight, with 50/1000 em of space on
+each side of every digit. Advances follow the ink widths to give adjacent
+digits consistent visible gaps. Kerning and additional letter spacing are
+disabled in these editors. Titles, buttons and parameter editors retain
+their existing fonts.
+
+Regenerate from the checked-in camera font:
+
+```text
+python custom/tools/generate_camera_numeric_font.py custom/resources/fonts/QGCCameraSans-SemiBold.ttf custom/resources/fonts/QGCCameraNumeric-SemiBold.ttf
+```
+
+The numeric font is 4,040 bytes. SHA-256:
+`6e8a4bfefa0f6e62f3568e5e28dbd3cd7fbe5ffa4748ca267347783ce774007b`.

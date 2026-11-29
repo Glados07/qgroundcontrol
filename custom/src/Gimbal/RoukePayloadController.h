@@ -47,9 +47,11 @@ public:
     bool gimbalCenterPending() const { return _gimbalCenterPending; }
     // Values acknowledged by writes or explicitly reported by reads in this
     // endpoint session. Reads cannot prove which transaction produced a report.
-    // Missing keys must be unknown, including the default-off trigger draft.
+    // Missing keys represent unknown values.
     QVariantMap cameraParameters() const { return _cameraParameters; }
     QVariantMap cameraParameterVerification() const { return _parameterVerification; }
+    bool tofDistanceKnown() const { return _tofDistanceKnown; }
+    int tofDistanceMeters() const { return _tofDistanceMeters; }
     // Manager starts this workflow once the configured endpoint is available.
     // The controller owns all deduplication and the finite per-session stages.
     void initializeCameraParameters();
@@ -67,8 +69,8 @@ public:
     // Each click sends the current local civil time once to the chosen device.
     bool synchronizeTime(const QString &target, const QDateTime &localTime = QDateTime::currentDateTime());
     QVariantMap timeSyncStates() const;
-    // Enabled once by the application owner. Each device gets at most one
-    // automatic attempt in this controller's lifetime, after valid peer traffic.
+    // One automatic submission per device communication cycle. Computer
+    // discovery and payload heartbeats are independent of manual time sync.
     void enableStartupTimeSync();
 
     bool exitPayloadProgram();
@@ -93,6 +95,7 @@ public:
 
 signals:
     void stateChanged();
+    void tofDistanceChanged();
     void commandFinished(const QString &command, bool success);
     void gimbalCenterFinished(bool success);
     void gimbalControlError();
@@ -103,15 +106,21 @@ private:
     void _readDatagrams();
     void _observeRawDatagram(const QNetworkDatagram &datagram);
     void _handleMessage(const mavlink_message_t &message, quint64 requestSerial, quint64 centerSerial,
-                        quint64 sdCardSerial, const TimeSyncSerials &timeSyncSerials);
+                        quint64 sdCardSerial, const TimeSyncSerials &timeSyncSerials, quint16 sourcePort);
     void _handleFrame(const QJsonObject &object, uint16_t payloadAddress,
                       quint64 requestSerial, quint64 centerSerial, quint64 sdCardSerial,
-                      const QStringList &traceFragments, const TimeSyncSerials &timeSyncSerials);
+                      const QStringList &traceFragments, const TimeSyncSerials &timeSyncSerials, quint16 sourcePort);
     bool _writeCommand(const QString &command, const QJsonObject &data, QString *error,
-                       const QString &target = QStringLiteral("psdk"));
-    void _handleTimeSyncAck(const QJsonObject &object, const TimeSyncSerials &serials);
+                       const QString &target = QStringLiteral("psdk"), quint16 destinationPort = 0);
+    void _handleTimeSyncAck(const QJsonObject &object, const TimeSyncSerials &serials, quint16 sourcePort);
+    bool _synchronizeTime(const QString &target, const QDateTime &localTime, quint16 remotePort);
     void _reset(bool preserveTimeSyncResults);
     void _scheduleStartupTimeSync();
+    bool _startupTimeSyncReady(std::size_t index) const;
+    bool _timeSyncPeerOnline(std::size_t index) const;
+    quint16 _automaticOnboardTimeSyncPort() const;
+    void _noteTimeSyncPeer(std::size_t index);
+    void _updateTimeSyncPeerState();
     void _updateStartupTimeSyncProbe();
     void _probeStartupTimeSyncPeers();
     void _timeout();
@@ -122,6 +131,7 @@ private:
                             const QJsonObject &response);
     void _invalidateParameter(const QString &command);
     void _setSdCardState(bool known, bool inserted);
+    void _setTofDistance(bool known, int meters = 0);
     void _handleSdCardAck(const QJsonObject &object, quint64 sdCardSerial);
     QString _recordingEndpointKey() const;
     void _logTimeoutDiagnostics(const QString &command);
@@ -226,6 +236,9 @@ private:
     QTimer _gimbalCenterTimer;
     QTimer _sdCardQueryTimer;
     QTimer _sdCardFreshnessTimer;
+    QTimer _tofFreshnessTimer;
+    bool _tofDistanceKnown = false;
+    int _tofDistanceMeters = 0;
     bool _sdCardQueryPending = false;
     bool _sdCardStatusKnown = false;
     bool _sdCardInserted = false;
@@ -236,17 +249,37 @@ private:
         QString time;
         QString message;
         quint64 serial = 0;
+        // Pin each attempt to the route selected at submission, even if the
+        // payload goes online/offline while its acknowledgement is in flight.
+        quint16 remotePort = 0;
         bool uncertain = false;
     };
-    // Index 0 is the AI box (osdk); index 1 is the payload (psdk).
+    // Index 0 is the onboard computer (osdk); index 1 is the payload (psdk).
     std::array<TimeSyncState, 2> _timeSync;
     bool _startupTimeSyncEnabled = false;
     bool _startupTimeSyncQueued = false;
     QTimer _startupTimeSyncProbeTimer;
-    std::array<bool, 2> _timeSyncPeerSeen{};
-    // Deliberately survives endpoint reset/reconnection. A manual submission
-    // also satisfies that device's one-time startup task.
-    std::array<bool, 2> _startupTimeSyncHandled{};
+    QTimer _timeSyncPeerTimer;
+    struct TimeSyncPeer {
+        // Monotonic heartbeat age: OSDK comes from the standalone service,
+        // PSDK from the payload router. Each peer owns its submission cycle.
+        QElapsedTimer lastSeen;
+        quint64 cycle = 0;
+        bool online = false;
+        bool submitted = false;
+    };
+    std::array<TimeSyncPeer, 2> _timeSyncPeers;
+    QElapsedTimer _onboardTimeSyncObservation;
+    bool _payloadTimeSyncSuppressed = false;
+    QElapsedTimer _payloadMaintenanceQuiet;
+    // Manual route selected by payload receive/timeout events. Automatic sync
+    // selects an explicit route from its separate heartbeat observation window.
+    // Zero means that this endpoint's initial payload detection is in progress.
+    quint16 _onboardTimeSyncPort = 0;
+    bool _onboardRouteProbeSent = false;
+    // Report the first valid router telemetry packet once for diagnostics;
+    // this is independent of the startup time-sync submission conditions.
+    bool _onboardTransportReady = false;
     // This transport owns its MAVLink sequence/parser state. It must never
     // consume a QGC vehicle channel or alter the flight link's protocol flags.
     mavlink_status_t _txStatus{};
@@ -267,8 +300,8 @@ private:
         // unusually fragmented frames. Entries contain sequence/length only.
         QStringList traceFragments;
     };
-    // The peer IP/port is checked before parsing. Keep different MAVLink senders
-    // and payload addresses separate even when the AI box relays them together.
+    // Keep the router and direct time service, MAVLink senders and payload
+    // addresses separate when reassembling their inner frames.
     QHash<quint64, ResponseStream> _responseStreams;
     quint64 _requestSerial = 0;
     quint64 _centerSerial = 0;

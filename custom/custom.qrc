@@ -11,6 +11,7 @@
 
     <qresource prefix="/Custom/fonts">
         <file alias="QGCCameraSans-SemiBold.ttf">resources/fonts/QGCCameraSans-SemiBold.ttf</file>
+        <file alias="QGCCameraNumeric-SemiBold.ttf">resources/fonts/QGCCameraNumeric-SemiBold.ttf</file>
         <file alias="OFL.txt">resources/fonts/OFL.txt</file>
     </qresource>
 

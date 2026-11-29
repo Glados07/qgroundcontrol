@@ -22,18 +22,22 @@ import run as ui
 import PySide6
 from PySide6.QtCore import QObject, Property, Signal, Slot, QResource, QUrl, QPoint, QPointF, Qt, QTranslator, QMetaObject
 from PySide6.QtGui import QGuiApplication, QFontDatabase, QFontMetricsF, QRawFont
-from PySide6.QtQml import qmlRegisterSingletonInstance
+from PySide6.QtQml import QQmlExpression, qmlRegisterSingletonInstance
 from PySide6.QtQuick import QQuickItem, QQuickView
 from PySide6.QtTest import QTest
 
 
 class Manager(QObject):
     changed = Signal()
+    stateChanged = Signal()
     recordingSessionStateChanged = Signal()
+    tofDistanceChanged = Signal()
 
     enabled = Property(bool, lambda self: self.values["enabled"], notify=changed)
     controlAvailable = Property(bool, lambda self: self.values["controlAvailable"], notify=changed)
     sdkResponding = Property(bool, lambda self: self.values["sdkResponding"], notify=changed)
+    tofDistanceKnown = Property(bool, lambda self: self.values["tofDistanceKnown"], notify=tofDistanceChanged)
+    tofDistanceMeters = Property(int, lambda self: self.values["tofDistanceMeters"], notify=tofDistanceChanged)
     pending = Property(bool, lambda self: self.values["pending"], notify=changed)
     gimbalCenterPending = Property(bool, lambda self: self.values["gimbalCenterPending"], notify=changed)
     localMediaStorageEnabled = Property(bool, lambda self: self.values["localMediaStorageEnabled"], notify=changed)
@@ -61,12 +65,12 @@ class Manager(QObject):
     cameraParameterVerification = Property("QVariantMap", lambda self: self.values["cameraParameterVerification"], notify=changed)
     timeSyncStates = Property("QVariantMap", lambda self: self.values["timeSyncStates"], notify=changed)
     programExitStatus = Property(str, lambda self: self.values["programExitStatus"], notify=changed)
-    programRestartStatus = Property(str, lambda self: self.values["programRestartStatus"], notify=changed)
     pendingParameter = Property(str, lambda self: self.values["pendingParameter"], notify=changed)
 
     def __init__(self):
         super().__init__()
         self.values = dict(enabled=True, controlAvailable=False, sdkResponding=False,
+                           tofDistanceKnown=False, tofDistanceMeters=0,
                            pending=False, gimbalCenterPending=False, localMediaStorageEnabled=True,
                            recordingSessionActive=False, recordingSessionCapturing=False,
                            cameraRecordingPending=False, recordingStopRequired=False,
@@ -75,7 +79,7 @@ class Manager(QObject):
                            localRecordingPending=False, photoCount=0, localPhotoCount=0,
                            viewKnown=False, viewType=4, lastError="", localMediaError="",
                            cameraParameters={}, cameraParameterVerification={}, pendingParameter="", timeSyncStates={},
-                           programExitStatus="idle", programRestartStatus="idle")
+                           programExitStatus="idle")
         self.actions = []
         # The Controller's event-driven queue is covered by C++ tests. These
         # counters detect accidental network work tied to a popup lifecycle.
@@ -89,9 +93,22 @@ class Manager(QObject):
     def cancelCameraParameterRefresh(self): self.refresh_cancellations += 1
 
     def update(self, **values):
+        if values.get("sdkResponding") is False or values.get("enabled") is False:
+            values.update(tofDistanceKnown=False, tofDistanceMeters=0)
         self.values.update(values)
+        if "tofDistanceKnown" in values or "tofDistanceMeters" in values:
+            self.tofDistanceChanged.emit()
         self.changed.emit()
+        self.stateChanged.emit()
         self.recordingSessionStateChanged.emit()
+        QTest.qWait(30)
+
+    def update_tof(self, distance):
+        # The real controller separately expires this telemetry after 10 s.
+        # Push notifications must not use the camera-command state signal.
+        self.values.update(tofDistanceKnown=distance is not None,
+                           tofDistanceMeters=0 if distance is None else distance)
+        self.tofDistanceChanged.emit()
         QTest.qWait(30)
 
     @Slot()
@@ -146,7 +163,7 @@ class Manager(QObject):
     def synchronizeTime(self, target):
         self.actions.append(("time-sync", target))
         states = dict(self.values["timeSyncStates"])
-        states[target] = {"status": "pending", "time": "2026-11-14 09:30:10 UTC+08:00", "message": ""}
+        states[target] = dict(states.get(target, {}), status="pending", time="2026-11-14 09:30:10 UTC+08:00", message="")
         self.update(timeSyncStates=states)
         return True
 
@@ -154,12 +171,6 @@ class Manager(QObject):
     def exitPayloadProgram(self):
         self.actions.append(("program-exit", "psdk"))
         self.update(programExitStatus="pending", pending=True, lastError="")
-        return True
-
-    @Slot(result=bool)
-    def restartPayloadProgram(self):
-        self.actions.append(("program-restart", "psdk"))
-        self.update(programRestartStatus="pending", pending=True, lastError="")
         return True
 
     def accept_write(self, key):
@@ -179,12 +190,24 @@ class Manager(QObject):
 
 
 
+class SpeedFact(ui.Fact):
+    # Expose production Fact bounds alongside the shared value/notify contract.
+    min = Property("QVariant", lambda self: self.data["min"], constant=True)
+    max = Property("QVariant", lambda self: self.data["max"], constant=True)
+
+
 class Core(QObject):
     def __init__(self, manager):
         super().__init__()
         self.manager = manager
+        metadata = ui.facts("custom/src/Gimbal/GimbalControl.SettingsGroup.json")
+        self.gimbal = {
+            name: SpeedFact(metadata[name].get_value(), metadata[name].data)
+            for name in ("roukeYawSpeedLimit", "roukePitchSpeedLimit")
+        }
 
-    corePlugin = Property("QVariantMap", lambda self: {"roukeControlManager": self.manager}, constant=True)
+    corePlugin = Property("QVariantMap", lambda self: {
+        "roukeControlManager": self.manager, "gimbalControlSettings": self.gimbal}, constant=True)
 
 
 def assert_no_qml_warnings(warnings):
@@ -208,7 +231,7 @@ def assert_control_fonts(named):
         assert all(raw.supportsCharacter(ord(character)) for character in text if not character.isspace()), text
 
     for key in ("iso", "whiteBalance", "focusMode", "focusValue", "shutterSpeed", "aperture",
-                "imageQuality", "imageSize", "triggerPhoto", "shootingDistance", "distanceThreshold"):
+                "imageQuality", "imageSize", "photoMode", "triggerPhoto", "distanceThreshold"):
         parameter = named("parameter_" + key)
         title = next(child for child in ui.descendants(parameter)
                      if child.property("text") == parameter.property("title"))
@@ -322,6 +345,20 @@ Rectangle {
     def click(text):
         click_item(button(text))
 
+    def assert_status_indicator(control_name, succeeded):
+        # Allow visual bindings to settle after the synchronous result capture.
+        QTest.qWait(20)
+        control = named(control_name)
+        assert control.property("showApplyIndicator"), control_name
+        assert control.property("iconName") != "apply", "Apply must not retain its checkmark"
+        assert control.property("applySucceeded") == succeeded, control_name
+        dot = next(item for item in ui.descendants(control.property("contentItem"))
+                   if item.objectName() == "applyIndicator")
+        assert dot.property("color").name() == ("#23835f" if succeeded else "#a3afb8"), control_name
+
+    def assert_apply_indicator(key, succeeded):
+        assert_status_indicator("apply_" + key, succeeded)
+
     def invoke(item, method):
         assert QMetaObject.invokeMethod(item, method), method
         QTest.qWait(80)
@@ -341,6 +378,14 @@ Rectangle {
             QTest.keyClick(view, ord(character.upper()))
         QTest.qWait(40)
 
+    def assert_left_aligned(item):
+        # Keep QQuickText/QQuickTextInput's unregistered enum inside QML.
+        expression = QQmlExpression(view.engine().rootContext(), item, "horizontalAlignment === Qt.AlignLeft")
+        result = expression.evaluate()
+        if isinstance(result, tuple):
+            result = result[0]
+        assert not expression.hasError() and result is True, item.objectName()
+
     def assert_input_fits(item):
         usable_width = item.width() - item.property("leftPadding") - item.property("rightPadding")
         assert item.property("contentWidth") <= usable_width + 1, (
@@ -351,10 +396,105 @@ Rectangle {
             if child.isVisible() and child.property("text") in ("m", "cm"):
                 assert child.property("paintedWidth") <= child.width() + 1
                 assert child.x() >= 0 and child.x() + child.width() <= item.width() + 1
+                assert_left_aligned(item)
+                assert abs(item.width() - child.x() - child.width() - item.property("leftPadding")) <= 1, (
+                    "Unit stays at the right inset", item.objectName(), view.width(), style.scale_value)
+                assert item.property("leftPadding") + item.property("contentWidth") <= child.x() + 1, (
+                    "Numeric text must not overlap its unit", item.objectName())
                 assert QFontMetricsF(item.property("font")).horizontalAdvance("2147483647") <= usable_width + 1, (
                     "Shared numeric width reserves ten digits beside the unit", item.objectName(),
                     view.width(), style.scale_value, item.width(), usable_width,
                     QFontMetricsF(item.property("font")).horizontalAdvance("2147483647"))
+
+    def assert_tof_value_layout(distance):
+        surface = named("tofDistanceSurface")
+        value = named("tofDistanceValue")
+        unit = named("tofDistanceUnit")
+        assert value.property("text") == str(distance)
+        assert unit.isVisible() and unit.property("text") == "m"
+        assert_left_aligned(value)
+        assert abs(value.x() - (surface.width() - unit.x() - unit.width())) <= 1, (
+            "TOF uses matching left numeric and right unit insets", view.width(), style.scale_value)
+        assert value.x() >= 0 and value.x() + value.width() <= unit.x() + 1
+        assert unit.x() >= 0 and unit.x() + unit.width() <= surface.width() + 1
+        for text in (value, unit):
+            assert text.property("paintedWidth") <= text.width() + 1
+            assert text.property("paintedHeight") <= text.height() + 1
+
+    def settings_geometry(tab_name, flick):
+        """Capture laid-out controls only after their StackLayout page is active."""
+        fields, actions = [], []
+        keys = camera_keys if tab_name == "cameraTab" else range_keys if tab_name == "rangeTab" else ()
+        for key in keys:
+            parameter = named("parameter_" + key)
+            fields.append(named(("choice_" if parameter.property("hasOptions") else "editor_") + key))
+            action = named("apply_" + key)
+            actions.append(action)
+            badge = named("confirmed_" + key).parentItem()
+            badge_right = badge.mapToItem(flick, QPointF()).x() + badge.width()
+            action_right = action.mapToItem(flick, QPointF()).x() + action.width()
+            assert abs(badge_right - action_right) <= 1, (
+                "Confirmation badges and Apply share the right edge", key, view.width(),
+                style.scale_value, badge_right, action_right)
+        if tab_name == "rangeTab":
+            value = named("tofDistanceSurface")
+            label = named("tofDistanceLabel")
+            fields.append(value)
+            assert value.mapToItem(flick, QPointF()).y() >= label.mapToItem(flick, QPointF()).y() + label.height(), (
+                "TOF value belongs below its title", view.width(), style.scale_value)
+        elif tab_name == "timeTab":
+            actions.extend(named("syncTime_" + target) for target in ("osdk", "psdk"))
+        elif tab_name == "controlTab":
+            fields.extend(named("editor_speed_" + axis) for axis in ("yaw", "pitch"))
+            actions.extend(named("apply_speed_" + axis) for axis in ("yaw", "pitch"))
+            actions.append(named("exitPayloadProgramButton"))
+        for action in actions:
+            assert_action_label_fits(action)
+
+        def measurements(items, right_edge):
+            return [(item.objectName(), item.width(), item.height(),
+                     item.mapToItem(flick, QPointF()).x() + (item.width() if right_edge else 0))
+                    for item in items]
+
+        return measurements(fields, False), measurements(actions, True)
+
+    def assert_action_label_fits(action):
+        labels = [item for item in ui.descendants(action.property("contentItem"))
+                  if item.isVisible() and item.metaObject().indexOfProperty("paintedWidth") >= 0]
+        assert labels, action.objectName()
+        for label in labels:
+            assert label.property("paintedWidth") <= label.width() + 1, (
+                "Action text must fit the shared button width", action.objectName(), action.property("text"),
+                view.width(), style.scale_value, label.property("paintedWidth"), label.width())
+            assert label.property("paintedHeight") <= label.height() + 1, (
+                "Action text must fit the shared button height", action.objectName(), action.property("text"),
+                view.width(), style.scale_value, label.property("paintedHeight"), label.height())
+            position = label.mapToItem(action, QPointF())
+            assert position.x() >= -1 and position.x() + label.width() <= action.width() + 1, (
+                "Action label must stay inside the button horizontally", action.objectName(), action.property("text"),
+                view.width(), style.scale_value, position.x(), label.width(), action.width())
+            assert position.y() >= -1 and position.y() + label.height() <= action.height() + 1, (
+                "Action label must stay inside the button vertically", action.objectName(), action.property("text"),
+                view.width(), style.scale_value, position.y(), label.height(), action.height())
+
+    def assert_shared_settings_geometry(page_geometry):
+        fields = [entry for page_fields, _ in page_geometry for entry in page_fields]
+        actions = [entry for _, page_actions in page_geometry for entry in page_actions]
+        for kind, entries in (("Value fields", fields), ("Action buttons", actions)):
+            reference = entries[0]
+            for entry in entries[1:]:
+                assert all(abs(actual - expected) <= 1 for actual, expected in zip(entry[1:3], reference[1:3])), (
+                    kind + " share dimensions across all four pages",
+                    view.width(), view.height(), style.scale_value, reference, entry)
+                if entry[0] == "exitPayloadProgramButton":
+                    assert abs(entry[3] - entry[1] - fields[0][3]) <= 1, (
+                        "Exit program shares the value fields' left edge", view.width(),
+                        view.height(), style.scale_value, fields[0], entry)
+                else:
+                    assert abs(entry[3] - reference[3]) <= 1, (
+                        kind + " share column alignment across all four pages",
+                        view.width(), view.height(), style.scale_value, reference, entry)
+        assert abs(fields[0][2] - actions[0][2]) <= 1, "Fields and actions share one row height"
 
     def assert_popup_layout(popup):
         x, y = popup.property("x"), popup.property("y")
@@ -377,7 +517,8 @@ Rectangle {
 
     def assert_offline_dispatch_disabled():
         commands = [item for item in host.findChildren(QObject)
-                    if item.objectName().startswith(("read_", "apply_"))]
+                    if item.objectName().startswith(("read_", "apply_"))
+                    and not item.objectName().startswith("apply_speed_")]
         assert commands, "Parameter command controls must be present"
         for item in commands:
             expected = (item.objectName().startswith("read_")
@@ -408,26 +549,52 @@ Rectangle {
         assert_popup_layout(offline_popup)
         assert named("cameraSettingsScroll").height() > 80
     root.setProperty("settingsAnchorItem", root)
-    set_only_keys = ("focusMode", "shutterSpeed", "aperture", "imageQuality",
-                     "triggerPhoto", "shootingDistance", "distanceThreshold")
-    for key in set_only_keys:
-        assert "Set only; no read command." in named("hint_" + key).property("text"), key
-    for key in ("iso", "whiteBalance", "focusValue", "imageSize"):
+    camera_keys = ("iso", "whiteBalance", "shutterSpeed", "aperture", "focusMode", "focusValue", "imageQuality", "imageSize")
+    range_keys = ("photoMode", "triggerPhoto", "distanceThreshold")
+    for key in camera_keys + range_keys:
         assert "Set only; no read command." not in named("hint_" + key).property("text"), key
-    for key, bounds in (("iso", "0–34"), ("whiteBalance", "0–14"),
-                        ("focusMode", "0–4"), ("imageQuality", "1–4"), ("imageSize", "0–3"),
-                        ("shootingDistance", "20–40 m"), ("distanceThreshold", "30–15000 cm")):
-        assert bounds in named("hint_" + key).property("text"), (key, bounds)
+    for key in ("shutterSpeed", "aperture", "focusValue", "photoMode", "triggerPhoto"):
+        assert named("hint_" + key).property("text") == "", "Rows without a defined index range omit supplementary notes"
+    assert named("hint_distanceThreshold").property("text") == "Integer: 30–15000 cm", "Distance hints only show the range and unit"
+    camera_index_ranges = (("iso", "0–34"), ("whiteBalance", "0–14"),
+                           ("focusMode", "0–4"), ("imageQuality", "1–4"), ("imageSize", "0–3"))
+    for key, bounds in camera_index_ranges:
+        assert named("hint_" + key).property("text") == "Index " + bounds, (key, bounds)
     for key in ("shutterSpeed", "aperture"):
-        assert "valid range awaits vendor confirmation" in named("hint_" + key).property("text")
-        assert named("editor_" + key).property("placeholderText") == "Vendor index"
         assert "2147483647" not in named("hint_" + key).property("text"), "Software int bounds are not device ranges"
-    for key in ("focusMode", "imageQuality", "imageSize", "triggerPhoto"):
+    option_labels = {
+        "focusMode": (0, ("AF-S", "AF-A", "AF-C", "DMF", "MF")),
+        "imageQuality": (1, ("Light", "Standard", "Fine", "Extra fine")),
+        "imageSize": (0, ("Large", "Medium", "Small", "VGA")),
+        "photoMode": (0, ("Manual capture", "TOF capture")),
+        "triggerPhoto": (0, ("Off", "On")),
+    }
+    for key, (first_value, labels) in option_labels.items():
         options = named("parameter_" + key).property("options")
         if hasattr(options, "toVariant"):
             options = options.toVariant()
-        for option in options:
-            assert option["text"].startswith(str(option["value"]) + " · "), (key, option)
+        assert options == [{"text": label, "value": value} for value, label in enumerate(labels, first_value)], (
+            "Options show names while retaining numeric protocol values", key, options)
+    for key in camera_keys + range_keys:
+        assert not named("parameter_" + key).property("known"), key
+        assert not named("parameter_" + key).property("valid"), "Unconfirmed parameters have no default selection"
+        assert named("editor_" + key).property("placeholderText") == "", key
+        if key in option_labels:
+            assert named("choice_" + key).property("currentIndex") == -1, key
+            assert named("choice_" + key).property("contentItem").property("text") == "", key
+        else:
+            assert named("editor_" + key).property("text") == "", key
+    for key, value in (("whiteBalance", 5), ("shutterSpeed", 8), ("aperture", 3), ("focusValue", 1200)):
+        manager.acknowledge(key, value)
+        assert named("editor_" + key).property("text") == str(value), "Confirmed raw values populate untouched editors"
+        assert not named("parameter_" + key).property("dirty")
+    for key, value, label in (("focusMode", 2, "AF-C"), ("imageQuality", 3, "Fine"),
+                              ("imageSize", 0, "Large"), ("photoMode", 1, "TOF capture"),
+                              ("triggerPhoto", 0, "Off")):
+        manager.acknowledge(key, value)
+        assert named("choice_" + key).property("displayText") == label, "Confirmed indices select their names"
+        assert named("confirmed_" + key).property("text").endswith(f"{value} · {label}"), key
+        assert not named("parameter_" + key).property("dirty")
     assert named("read_iso").isVisible(), "Unknown parameters retain a read action"
     # Reported ISO and its setting code are independent domains, even when
     # the reported number happens to fit the editor's 0..34 range.
@@ -445,24 +612,70 @@ Rectangle {
     click_disabled(named("read_iso"))
     click_disabled(named("apply_iso"))
     click_item(named("rangeTab"))
-    assert named("parameter_triggerPhoto").property("draftValue") == 0
+    range_drafts = named("rangeSettingsScroll")
+    assert not any(item.objectName() == "parameter_shootingDistance"
+                   for item in ui.descendants(view.contentItem())), "Shooting distance remains removed"
+    tof_value = named("tofDistanceValue")
+    assert tof_value.property("text") == "", "Unreceived TOF telemetry is blank, including the unit"
+    assert not named("tofDistanceUnit").isVisible()
+    for editor in ("choice_triggerPhoto", "editor_distanceThreshold"):
+        assert abs(named(editor).width() - named("choice_photoMode").width()) < 1, "Range editors must align"
+    assert not named("parameter_photoMode").property("known")
+    assert not named("parameter_photoMode").property("valid"), "No unconfirmed default photo mode"
+    assert named("choice_photoMode").property("currentIndex") == -1
+    assert not named("read_photoMode").isVisible(), "Photo mode has no documented GET command"
+    scroll_to(range_drafts, named("choice_photoMode"))
+    click_item(named("choice_photoMode"))
+    QTest.keyClick(view, Qt.Key_Home)
+    QTest.keyClick(view, Qt.Key_Return)
+    QTest.qWait(60)
+    assert named("parameter_photoMode").property("draftValue") == 0
+    assert named("choice_photoMode").property("displayText") == "Manual capture"
+    click_disabled(named("apply_photoMode"))
+    assert not named("parameter_triggerPhoto").property("valid")
+    assert named("choice_triggerPhoto").property("currentIndex") == -1
+    assert named("choice_triggerPhoto").property("contentItem").property("text") == ""
     assert not named("parameter_triggerPhoto").property("known")
+    scroll_to(range_drafts, named("choice_triggerPhoto"))
     click_item(named("choice_triggerPhoto"))
     QTest.keyClick(view, Qt.Key_End)
     QTest.keyClick(view, Qt.Key_Return)
     QTest.qWait(60)
     assert named("parameter_triggerPhoto").property("draftValue") == 1
     click_disabled(named("apply_triggerPhoto"))
-    range_drafts = named("rangeSettingsScroll")
-    scroll_to(range_drafts, named("editor_shootingDistance"))
-    type_value(named("editor_shootingDistance"), "30")
-    assert named("parameter_shootingDistance").property("draftValue") == 30
+    scroll_to(range_drafts, named("editor_distanceThreshold"))
+    type_value(named("editor_distanceThreshold"), "30")
+    assert named("parameter_distanceThreshold").property("draftValue") == 30
     assert_offline_dispatch_disabled()
     assert manager.actions == [], "Offline editing must not read, write, or enable capture"
     click_item(named("cameraTab"))
     assert named("parameter_iso").property("draftValue") == 12
     manager.update(controlAvailable=True, sdkResponding=True)
     assert offline_popup.property("visible") and manager.actions == [], "Reconnect must not apply drafts automatically"
+    click_item(named("rangeTab"))
+    manager.update_tof(0)
+    assert_tof_value_layout(0)
+    assert abs(named("tofDistanceSurface").width() - named("editor_distanceThreshold").width()) <= 1, "Live value uses the shared field width"
+    manager.update(pending=True, pendingParameter="iso", lastError="Existing command error")
+    before_tof = dict(manager.values["cameraParameters"])
+    for distance in (1, 37, 120):
+        manager.update_tof(distance)
+        assert_tof_value_layout(distance)
+        assert manager.values["pending"] and manager.values["pendingParameter"] == "iso"
+        assert manager.values["lastError"] == "Existing command error"
+        assert manager.values["cameraParameters"] == before_tof
+        assert named("parameter_iso").property("draftValue") == 12
+        assert named("parameter_distanceThreshold").property("draftValue") == 30
+    manager.update_tof(None)
+    assert tof_value.property("text") == "", "An expired measurement clears the complete value"
+    assert not named("tofDistanceUnit").isVisible()
+    manager.update_tof(25)
+    manager.update(sdkResponding=False)
+    assert tof_value.property("text") == "", "Disconnect clears the live measurement"
+    assert not named("tofDistanceUnit").isVisible()
+    manager.update(sdkResponding=True, pending=False, pendingParameter="", lastError="")
+    assert manager.actions == [], "Live measurements never issue reads or writes"
+    click_item(named("cameraTab"))
     type_value(named("editor_iso"), "13")
     manager.update(sdkResponding=False)  # Endpoint may remain writable despite no recent payload reply.
     assert offline_popup.property("visible"), "A disconnect must leave the settings page open"
@@ -547,6 +760,8 @@ Rectangle {
     click_item(named("settingsButton"))
     QTest.qWait(150)
     assert not named("parameter_iso").property("known")
+    assert named("parameter_photoMode").property("draftValue") == 0, "Reopen preserves an unsent mode selection"
+    assert not named("parameter_photoMode").property("known")
     assert named("parameter_triggerPhoto").property("draftValue") == 1, "Reopen preserves an unsent selection"
     assert named("parameter_iso").property("draftValue") == 14, "Reopen preserves an unsent numeric edit"
     assert not named("parameter_triggerPhoto").property("known")
@@ -555,20 +770,31 @@ Rectangle {
     iso_editor = named("editor_iso")
     assert iso_editor.width() < camera_scroll.width() * 0.65, "Desktop inputs should not fill the entire row"
     input_edge = iso_editor.mapToScene(QPointF(iso_editor.width(), 0)).x()
-    read_edge = named("read_iso").mapToScene(QPointF(0, 0)).x()
-    assert 0 <= read_edge - input_edge <= 20, "Read/apply actions should sit next to their input"
+    read_button, apply_button = named("read_iso"), named("apply_iso")
+    read_start = read_button.mapToScene(QPointF()).x()
+    read_end = read_start + read_button.width()
+    apply_start = apply_button.mapToScene(QPointF()).x()
+    assert read_start >= input_edge - 1, "Right-aligned actions must not overlap the field"
+    assert abs(apply_start - read_end - popup.property("settingsColumnGap")) <= 1, "Read stays directly left of Apply"
+    badge = named("confirmed_iso").parentItem()
+    assert abs(apply_start + apply_button.width() - badge.mapToScene(QPointF(badge.width(), 0)).x()) <= 1, (
+        "The action group and confirmation badge share the right edge")
 
     # An ISO SET reads back the physical ISO without comparing it with the
     # submitted setting code or silently settling the editor's draft.
     type_value(named("editor_iso"), "20")
+    assert_apply_indicator("iso", False)
     click_item(named("apply_iso"))
+    assert_apply_indicator("iso", False)
     assert manager.actions[-1] == ("set", "iso", 20)
     assert "Applying" in named("confirmed_iso").property("text")
     assert named("read_iso").isVisible() and not named("read_iso").isEnabled()
     manager.accept_write("iso")
+    assert_apply_indicator("iso", False)
     assert "Verifying" in named("confirmed_iso").property("text")
     apply_position = named("apply_iso").mapToScene(QPointF()).x()
     manager.acknowledge("iso", 1600, "reported")
+    assert_apply_indicator("iso", True)
     assert named("parameter_iso").property("confirmedValue") == 1600
     assert named("parameter_iso").property("draftValue") == 20
     assert named("parameter_iso").property("dirty")
@@ -578,6 +804,7 @@ Rectangle {
     assert not named("read_iso").isVisible(), "Confirmed online reports hide their refresh button"
     assert abs(named("apply_iso").mapToScene(QPointF()).x() - apply_position) <= 1, "Hiding refresh must not shift Apply"
     manager.update(sdkResponding=False)
+    assert_apply_indicator("iso", False)
     assert named("read_iso").isVisible(), "A stale offline report must permit an explicit read probe"
     click_item(named("read_iso"))
     assert "Waiting for payload" in named("confirmed_iso").property("text")
@@ -585,6 +812,7 @@ Rectangle {
     assert named("parameter_iso").property("draftValue") == 20
     assert named("parameter_iso").property("dirty"), "Equal digits do not make an ISO value a setting code"
     manager.update(sdkResponding=True)
+    assert_apply_indicator("iso", False)
     assert not named("read_iso").isVisible()
     manager.update(sdkResponding=False)
     click_item(named("read_iso"))
@@ -600,14 +828,17 @@ Rectangle {
     type_value(named("editor_whiteBalance"), "12")
     assert manager.actions == previous_actions
     click_item(named("apply_whiteBalance"))
+    assert_apply_indicator("whiteBalance", False)
     assert manager.actions[-1] == ("set", "whiteBalance", 12)
     assert not named("parameter_whiteBalance").property("known")
     assert not named("apply_whiteBalance").isEnabled()
     assert "Applying" in named("confirmed_whiteBalance").property("text")
     manager.accept_write("whiteBalance")
+    assert_apply_indicator("whiteBalance", False)
     assert "Verifying" in named("confirmed_whiteBalance").property("text")
     assert not named("parameter_whiteBalance").property("known"), "SET ACK must not invent a readback value"
     manager.acknowledge("whiteBalance", 10, "mismatch")
+    assert_apply_indicator("whiteBalance", False)
     assert named("parameter_whiteBalance").property("confirmedValue") == 10
     assert named("parameter_whiteBalance").property("draftValue") == 12
     assert "Value differs" in named("confirmed_whiteBalance").property("text")
@@ -630,6 +861,7 @@ Rectangle {
     assert "Last confirmed: 6" in named("confirmed_whiteBalance").property("text")
     manager.update(pending=False, pendingParameter="", cameraParameterVerification={"iso": "reported", "whiteBalance": "unverified"},
                    lastError="Readback timed out")
+    assert_apply_indicator("whiteBalance", False)
     assert named("parameter_whiteBalance").property("draftValue") == 12
     assert named("parameter_whiteBalance").property("confirmedValue") == 6
     assert "Not verified" in named("confirmed_whiteBalance").property("text")
@@ -640,6 +872,7 @@ Rectangle {
     manager.update(sdkResponding=True, lastError="")
     click_item(named("read_whiteBalance"))
     manager.acknowledge("whiteBalance", 12, "verified")
+    assert_apply_indicator("whiteBalance", False)  # A later GET is not a new successful Apply.
     assert named("parameter_whiteBalance").property("draftValue") == 12
     assert not named("parameter_whiteBalance").property("dirty"), "Matching GET completes the submitted draft"
     assert not named("read_whiteBalance").isVisible(), "Verified readback hides refresh"
@@ -649,12 +882,21 @@ Rectangle {
     manager.update(sdkResponding=True)
     type_value(named("editor_whiteBalance"), "12")
     click_item(named("apply_whiteBalance"))
+    assert_apply_indicator("whiteBalance", False)
+    manager.accept_write("whiteBalance")
+    assert_apply_indicator("whiteBalance", False)
+    manager.acknowledge("whiteBalance", 12, "verified")
+    assert_apply_indicator("whiteBalance", True)
+    click_item(named("apply_whiteBalance"))  # Resubmitting an unchanged value clears the old success.
+    assert_apply_indicator("whiteBalance", False)
     assert named("read_whiteBalance").isVisible() and not named("read_whiteBalance").isEnabled()
     manager.update(pending=False, pendingParameter="", cameraParameterVerification={"iso": "reported", "whiteBalance": "unverified"},
                    lastError="Payload rejected white balance")
+    assert_apply_indicator("whiteBalance", False)
     assert named("parameter_whiteBalance").property("draftValue") == 12, "Rejected input remains editable"
     assert named("parameter_whiteBalance").property("confirmedValue") == 12
     manager.update(lastError="")
+    assert_apply_indicator("whiteBalance", False)
 
     # Reach lower camera cards through the actual scrollable viewport and
     # open an enum menu so delegate/binding failures cannot remain hidden.
@@ -666,6 +908,18 @@ Rectangle {
     assert camera_scroll.property("contentY") > 0, (
         "Camera page must scroll", camera_scroll.width(), camera_scroll.height(),
         camera_scroll.property("contentHeight"), point, popup.property("visible"))
+    for key, label in (("focusMode", "MF"), ("imageQuality", "Extra fine")):
+        scroll_to(camera_scroll, named("choice_" + key))
+        click_item(named("choice_" + key))
+        QTest.keyClick(view, Qt.Key_End)
+        QTest.keyClick(view, Qt.Key_Return)
+        QTest.qWait(60)
+        assert named("choice_" + key).property("displayText") == label
+        click_item(named("apply_" + key))
+        assert manager.actions[-1] == ("set", key, 4), "Name-only options retain the encoded SET value"
+        manager.acknowledge(key, 4)
+        assert named("confirmed_" + key).property("text") == "Confirmed: 4 · " + label
+        assert_apply_indicator(key, True)
     scroll_to(camera_scroll, named("editor_focusValue"))
     type_value(named("editor_focusValue"), "2147483647")
     assert named("parameter_focusValue").property("valid")
@@ -676,21 +930,47 @@ Rectangle {
     QTest.keyClick(view, Qt.Key_Return)
     QTest.qWait(60)
     click_item(named("apply_imageSize"))
-    assert manager.actions[-1] == ("set", "imageSize", 0), "L uses wire value 0"
+    assert manager.actions[-1] == ("set", "imageSize", 0), "Large uses wire value 0"
     manager.accept_write("imageSize")
     manager.acknowledge("imageSize", 0, "verified")
+    assert named("choice_imageSize").property("displayText") == "Large"
+    assert named("confirmed_imageSize").property("text") == "Confirmed: 0 · Large"
+    assert_apply_indicator("imageSize", True)
 
     previous_actions = list(manager.actions)
     click_item(named("rangeTab"))
     assert popup.property("selectedPage") == 1
     assert manager.actions == previous_actions
-    scroll_to(range_scroll, named("editor_shootingDistance"))
-    type_value(named("editor_shootingDistance"), "19")
-    assert not named("apply_shootingDistance").isEnabled(), "Distance below 20 m is invalid"
-    type_value(named("editor_shootingDistance"), "40")
-    click_item(named("apply_shootingDistance"))
-    assert manager.actions[-1] == ("set", "shootingDistance", 40)
-    manager.acknowledge("shootingDistance", 40)
+    scroll_to(range_scroll, named("choice_photoMode"))
+    click_item(named("choice_photoMode"))
+    QTest.keyClick(view, Qt.Key_End)
+    QTest.keyClick(view, Qt.Key_Return)
+    QTest.qWait(60)
+    assert named("parameter_photoMode").property("draftValue") == 1
+    assert_apply_indicator("photoMode", False)
+    assert manager.actions == previous_actions, "Choosing TOF mode must not dispatch a command"
+    click_item(named("apply_photoMode"))
+    assert_apply_indicator("photoMode", False)
+    assert manager.actions == previous_actions + [("set", "photoMode", 1)]
+    assert not named("parameter_photoMode").property("known"), "Only an ACK confirms the selected mode"
+    assert not named("apply_photoMode").isEnabled()
+    manager.acknowledge("photoMode", 1)
+    assert_apply_indicator("photoMode", True)
+    assert_apply_indicator("triggerPhoto", False)
+    assert named("parameter_photoMode").property("confirmedValue") == 1
+    assert named("choice_photoMode").property("displayText") == "TOF capture"
+    assert named("confirmed_photoMode").property("text") == "Confirmed: 1 · TOF capture"
+    assert not named("parameter_photoMode").property("dirty")
+    assert not named("parameter_triggerPhoto").property("known"), "Mode ACK must not confirm or apply the trigger switch"
+    assert manager.actions == previous_actions + [("set", "photoMode", 1)], "Set-only mode must not request a readback"
+    click_item(named("apply_photoMode"))
+    assert_apply_indicator("photoMode", False)
+    manager.values.update(pending=False, pendingParameter="", lastError="Mode rejected")
+    manager.changed.emit()
+    manager.stateChanged.emit()
+    # A subsequent command may clear the shared error in the same event-loop turn.
+    manager.update(lastError="")
+    assert_apply_indicator("photoMode", False)
     scroll_to(range_scroll, named("editor_distanceThreshold"))
     type_value(named("editor_distanceThreshold"), "29")
     assert not named("apply_distanceThreshold").isEnabled(), "Threshold below 30 cm is invalid"
@@ -711,16 +991,25 @@ Rectangle {
     assert manager.actions[-1] == ("set", "triggerPhoto", 1)
     assert not named("parameter_triggerPhoto").property("known")
     manager.acknowledge("triggerPhoto", 1)
+    assert_apply_indicator("triggerPhoto", True)
+    assert named("choice_triggerPhoto").property("displayText") == "On"
+    assert named("confirmed_triggerPhoto").property("text") == "Confirmed: 1 · On"
+    assert named("parameter_photoMode").property("confirmedValue") == 1
+    assert manager.actions == previous_actions + [("set", "triggerPhoto", 1)], "Trigger switch must not resend the mode"
 
     # Simulate payload failure: the acknowledged value remains authoritative.
     click_item(named("choice_triggerPhoto"))
     QTest.keyClick(view, Qt.Key_Home)
     QTest.keyClick(view, Qt.Key_Return)
     QTest.qWait(60)
+    assert_apply_indicator("triggerPhoto", False)
     click_item(named("apply_triggerPhoto"))
+    assert_apply_indicator("triggerPhoto", False)
     manager.update(pending=False, pendingParameter="", lastError="Payload rejected the parameter")
+    assert_apply_indicator("triggerPhoto", False)
     assert named("parameter_triggerPhoto").property("confirmedValue") == 1
     manager.update(lastError="")
+    assert_apply_indicator("triggerPhoto", False)
 
     click_item(named("choice_triggerPhoto"))
     combo_popup = next(child for child in named("choice_triggerPhoto").findChildren(QObject)
@@ -730,6 +1019,12 @@ Rectangle {
     QTest.qWait(350)
     assert not popup.property("visible")
     assert not combo_popup.property("visible"), "Nested choice menus must close with their parent"
+    assert manager.values["cameraParameters"]["photoMode"] == 1
+    assert manager.values["cameraParameters"]["triggerPhoto"] == 1
+    assert not manager.values["localMediaStorageEnabled"]
+    previous_actions = list(manager.actions)
+    click_item(named("photoButton"))
+    assert manager.actions == previous_actions + ["photo"], "TOF mode and enabled trigger must keep manual photo dispatch available"
     click_item(named("settingsButton"))
     assert popup.property("selectedPage") == 0, "Reopening defaults to camera parameters"
     assert camera_scroll.property("contentY") == 0
@@ -750,13 +1045,33 @@ Rectangle {
     assert not named("rangeSettingsScroll").isVisible()
     assert time_scroll.isVisible()
     assert not named("syncTime_osdk").isEnabled() and not named("syncTime_psdk").isEnabled()
+    assert_status_indicator("syncTime_osdk", False)
+    assert_status_indicator("syncTime_psdk", False)
     assert manager.actions == before_time_sync
     manager.update(controlAvailable=True, pending=True)
     assert named("syncTime_osdk").isEnabled() and named("syncTime_psdk").isEnabled()
+    # The computer waits for the Controller's cached route. This does not gate
+    # the payload button or cause a request when detection finishes.
+    manager.update(timeSyncStates={"osdk": {"routeReady": False, "routePort": 0}})
+    assert not named("syncTime_osdk").isEnabled() and named("syncTime_psdk").isEnabled()
+    assert named("timeSyncStatus_osdk").property("text") == "Checking payload connection…"
+    assert manager.actions == before_time_sync
+    view.grabWindow().save(str(output / "rouke-time-sync-checking.png"))
+    manager.update(controlAvailable=False)
+    assert not named("syncTime_osdk").isEnabled() and not named("syncTime_psdk").isEnabled()
+    assert named("timeSyncStatus_osdk").property("text") == "Not synchronized"
+    manager.update(controlAvailable=True)
+    assert named("timeSyncStatus_osdk").property("text") == "Checking payload connection…"
+    manager.update(timeSyncStates={"osdk": {"routeReady": True, "routePort": 14603}})
+    assert not manager.values["sdkResponding"]
+    assert named("syncTime_osdk").isEnabled() and named("syncTime_psdk").isEnabled()
+    assert manager.actions == before_time_sync
     scroll_to(time_scroll, named("syncTime_osdk"))
     click_item(named("syncTime_osdk"))
     assert manager.actions[-1] == ("time-sync", "osdk")
     assert not named("syncTime_osdk").isEnabled() and named("syncTime_psdk").isEnabled()
+    assert_status_indicator("syncTime_osdk", False)
+    assert_status_indicator("syncTime_psdk", False)
     scroll_to(time_scroll, named("syncTime_psdk"))
     click_item(named("syncTime_psdk"))
     assert manager.actions[-1] == ("time-sync", "psdk")
@@ -765,11 +1080,32 @@ Rectangle {
     states["osdk"] = dict(states["osdk"], status="success", message="Time synchronized.")
     manager.update(timeSyncStates=states)
     assert named("syncTime_osdk").isEnabled() and not named("syncTime_psdk").isEnabled()
+    assert_status_indicator("syncTime_osdk", True)
+    assert_status_indicator("syncTime_psdk", False)
     assert named("timeSyncStatus_osdk").property("text") == "Time synchronized."
     assert "2026-11-14 09:30:10" in named("timeSyncSent_osdk").property("text")
     states["psdk"] = dict(states["psdk"], status="timeout", message="No response. Try again.")
     manager.update(timeSyncStates=states)
     assert named("syncTime_psdk").isEnabled()
+    assert_status_indicator("syncTime_osdk", True)
+    assert_status_indicator("syncTime_psdk", False)
+    states["psdk"] = dict(states["psdk"], status="success", message="Time synchronized.")
+    manager.update(timeSyncStates=states)
+    assert_status_indicator("syncTime_osdk", True)
+    assert_status_indicator("syncTime_psdk", True)
+    scroll_to(time_scroll, named("syncTime_osdk"))
+    click_item(named("syncTime_osdk"))
+    assert manager.actions[-1] == ("time-sync", "osdk")
+    assert_status_indicator("syncTime_osdk", False)
+    assert_status_indicator("syncTime_psdk", True)
+    states = dict(manager.values["timeSyncStates"])
+    states["osdk"] = dict(states["osdk"], status="failed", message="Time sync rejected.")
+    manager.update(timeSyncStates=states)
+    assert_status_indicator("syncTime_osdk", False)
+    assert_status_indicator("syncTime_psdk", True)
+    states["osdk"] = dict(states["osdk"], status="success", message="Time synchronized.")
+    manager.update(timeSyncStates=states)
+    assert_status_indicator("syncTime_osdk", True)
     actions_after_sync = list(manager.actions)
     invoke(root, "closeTransientUi")
     QTest.qWait(150)
@@ -788,41 +1124,84 @@ Rectangle {
     click_item(named("controlTab"))
     assert popup.property("selectedPage") == 3 and control_scroll.isVisible()
     assert manager.actions == before_exit
+
+    # Both UI entries share the production settings Facts. Changes received
+    # through the other entry update this page; local applies update that same
+    # object even while no payload is connected, without camera commands.
+    yaw_fact = core.gimbal["roukeYawSpeedLimit"]
+    pitch_fact = core.gimbal["roukePitchSpeedLimit"]
+    original_speeds = (yaw_fact.get_value(), pitch_fact.get_value())
+    for axis, fact in (("yaw", yaw_fact), ("pitch", pitch_fact)):
+        assert named("editor_speed_" + axis).property("text") == str(fact.get_value())
+        assert named("editor_speed_" + axis).isEnabled()
+        assert not named("apply_speed_" + axis).isEnabled()
+        assert_apply_indicator("speed_" + axis, False)
+    yaw_fact.set_value(420)
+    QTest.qWait(40)
+    assert named("editor_speed_yaw").property("text") == "420"
+    assert "12" in named("level_speed_yaw").property("text")
+    assert not named("apply_speed_yaw").isEnabled()
+    assert pitch_fact.get_value() == original_speeds[1]
+    yaw_editor, yaw_apply = named("editor_speed_yaw"), named("apply_speed_yaw")
+    scroll_to(control_scroll, yaw_editor)
+    for invalid in ("0", "34", "526", "", "35.5"):
+        # Programmatic replacement exercises the submit guard as well as the
+        # native validator, which prevents typing some invalid strings.
+        yaw_editor.setProperty("text", invalid)
+        QTest.qWait(30)
+        assert not yaw_apply.isEnabled(), invalid
+        invoke(yaw_editor, "accepted")
+        assert yaw_fact.get_value() == 420, invalid
+    type_value(yaw_editor, "35")
+    click_item(yaw_apply)
+    assert yaw_fact.get_value() == 35
+    assert_apply_indicator("speed_yaw", True)
+    assert not yaw_apply.isEnabled()
+    assert "1" in named("level_speed_yaw").property("text")
+    type_value(yaw_editor, "139")
+    assert_apply_indicator("speed_yaw", False)
+    click_item(yaw_apply)
+    assert_apply_indicator("speed_yaw", True)
+    assert yaw_fact.get_value() == 139
+    assert "3" in named("level_speed_yaw").property("text"), "Protocol levels use integer division by 35"
+    pitch_editor = named("editor_speed_pitch")
+    scroll_to(control_scroll, pitch_editor)
+    type_value(pitch_editor, "525")
+    QTest.keyClick(view, Qt.Key_Return)
+    QTest.qWait(60)
+    assert pitch_fact.get_value() == 525, "Enter applies the same Fact as the button"
+    assert_apply_indicator("speed_pitch", True)
+    assert "15" in named("level_speed_pitch").property("text")
+    assert not named("apply_speed_pitch").isEnabled()
+    assert yaw_fact.get_value() == 139
+    assert manager.actions == before_exit, "Speed limits are local settings, not camera SET commands"
+    invoke(root, "closeTransientUi")
+    click_item(named("settingsButton"))
+    click_item(named("controlTab"))
+    assert named("editor_speed_yaw").property("text") == "139"
+    assert named("editor_speed_pitch").property("text") == "525"
+    yaw_fact.set_value(original_speeds[0])
+    pitch_fact.set_value(original_speeds[1])
+    QTest.qWait(40)
+    assert named("editor_speed_yaw").property("text") == str(original_speeds[0])
+    assert named("editor_speed_pitch").property("text") == str(original_speeds[1])
+    assert_apply_indicator("speed_yaw", False)
+    assert_apply_indicator("speed_pitch", False)
+    assert manager.actions == before_exit
+
     exit_button = named("exitPayloadProgramButton")
     exit_status = named("programExitStatus")
-    restart_button = named("restartPayloadProgramButton")
-    restart_status = named("programRestartStatus")
+    assert not any(item.objectName() in ("restartPayloadProgramButton", "programRestartStatus")
+                   for item in ui.descendants(view.contentItem())), "Control page must only offer exit"
     assert not exit_button.isEnabled() and not exit_status.isVisible()
-    assert not restart_button.isEnabled() and not restart_status.isVisible()
     manager.update(controlAvailable=True)
     assert exit_button.isEnabled(), "An enabled endpoint permits manual exit without a prior heartbeat"
-    assert restart_button.isEnabled(), "An enabled endpoint permits manual restart without a prior heartbeat"
     manager.update(pending=True)
     assert not exit_button.isEnabled(), "An in-flight camera command must complete first"
-    assert not restart_button.isEnabled()
     manager.update(pending=False)
-    click_item(restart_button)
-    assert manager.actions == before_exit + [("program-restart", "psdk")]
-    assert not restart_button.isEnabled() and not exit_button.isEnabled()
-    assert restart_button.property("text") == "Restarting…"
-    assert not exit_status.isVisible(), "Restart must retain its own result"
-    for action_button in (restart_button, exit_button):
-        p = action_button.mapToScene(QPointF(action_button.width() / 2, action_button.height() / 2))
-        QTest.mouseClick(view, Qt.LeftButton, Qt.NoModifier, QPoint(int(p.x()), int(p.y())))
-    assert manager.actions == before_exit + [("program-restart", "psdk")], "Pending commands are mutually exclusive"
-    for status, expected in (("success", "Restart command acknowledged"),
-                             ("failed", "Restart command failed"),
-                             ("timeout", "No response received. Check the device backend."),
-                             ("uncertain", "Restart result unconfirmed. Check the device backend.")):
-        manager.update(programRestartStatus=status, pending=False)
-        assert restart_button.isEnabled() and restart_status.property("text") == expected
-        assert not exit_status.isVisible()
-    manager.update(programRestartStatus="success")
-    before_exit = list(manager.actions)
     click_item(exit_button)
     assert manager.actions == before_exit + [("program-exit", "psdk")]
     assert not exit_button.isEnabled() and exit_button.property("text") == "Exiting…"
-    assert not restart_button.isEnabled()
     p = exit_button.mapToScene(QPointF(exit_button.width() / 2, exit_button.height() / 2))
     QTest.mouseClick(view, Qt.LeftButton, Qt.NoModifier, QPoint(int(p.x()), int(p.y())))
     assert manager.actions == before_exit + [("program-exit", "psdk")], "A pending exit cannot be resubmitted"
@@ -832,7 +1211,6 @@ Rectangle {
                              ("uncertain", "Exit result unconfirmed. Check the device backend.")):
         manager.update(programExitStatus=status, pending=False)
         assert exit_button.isEnabled() and exit_status.property("text") == expected
-        assert restart_status.property("text") == "Restart command acknowledged", "Exit must retain the separate restart result"
     after_exit = list(manager.actions)
     click_item(named("timeTab"))
     click_item(named("controlTab"))
@@ -840,7 +1218,7 @@ Rectangle {
     click_item(named("settingsButton"))
     click_item(named("controlTab"))
     assert manager.actions == after_exit and control_scroll.property("contentY") == 0
-    manager.update(programExitStatus="idle", programRestartStatus="idle", sdkResponding=True)
+    manager.update(programExitStatus="idle", sdkResponding=True)
     invoke(root, "closeTransientUi")
 
     translator = QTranslator()
@@ -850,15 +1228,30 @@ Rectangle {
         view.engine().retranslate()
         QTest.qWait(30)
         assert button("拍照").isEnabled()
-        assert restart_button.property("text") == "重启程序" and exit_button.property("text") == "退出程序"
-        for key in set_only_keys:
-            assert "仅支持设置，协议无读取命令。" in named("hint_" + key).property("text"), key
+        assert exit_button.property("text") == "退出程序"
+        for key in camera_keys + range_keys:
+            assert "仅支持设置，协议无读取命令。" not in named("hint_" + key).property("text"), key
+        for key, bounds in camera_index_ranges:
+            assert named("hint_" + key).property("text") == "索引范围：" + bounds, (key, bounds)
+        for key in ("shutterSpeed", "aperture", "focusValue"):
+            assert named("hint_" + key).property("text") == ""
+        for key, value, label in (("focusMode", 4, "MF"), ("imageQuality", 4, "超精细"), ("imageSize", 0, "大")):
+            assert named("choice_" + key).property("displayText") == label
+            assert named("confirmed_" + key).property("text") == f"已确认：{value} · {label}"
+        assert named("choice_photoMode").property("displayText") == "TOF 触发拍照"
+        assert named("tofDistanceLabel").property("text") == "TOF 实时测距"
+        assert named("syncTime_osdk").property("text") == "校时"
+        assert named("syncTime_psdk").property("text") == "校时"
+        assert named("confirmed_photoMode").property("text") == "已确认：1 · TOF 触发拍照"
+        assert named("confirmed_triggerPhoto").property("text") == "已确认：1 · 开启"
+        assert named("choice_triggerPhoto").property("displayText") == "关闭", "Retranslation must retain the unsent draft"
+        assert named("parameter_triggerPhoto").property("draftValue") == 0
         manager.update(sdkResponding=False)
         assert "上次确认：12" in named("confirmed_whiteBalance").property("text")
         assert "尚未完成核对" in named("confirmed_whiteBalance").property("text")
         assert "已读回" in named("confirmed_iso").property("text")
         assert "上次确认：1600" in named("confirmed_iso").property("text")
-        assert "设置编码 0–34" in named("hint_iso").property("text")
+        assert named("hint_iso").property("text") == "索引范围：0–34"
         assert_control_fonts(named)
         manager.update(sdkResponding=True)
     view.grabWindow().save(str(output / "rouke-panel.png"))
@@ -871,17 +1264,25 @@ Rectangle {
     click_item(named("controlTab"))
     QTest.qWait(100)
     view.grabWindow().save(str(output / "rouke-control-settings.png"))
-    # A clean unknown-device preview shows the user's requested Off default,
-    # rather than leaving the deliberately enabled test state in every image.
+    # Reset acknowledged selections for a clean unknown-device preview. Untouched
+    # unknown fields stay blank; no draft is submitted or inferred from a default.
     invoke(root, "closeTransientUi")
     QTest.qWait(350)
     parameters = dict(manager.values["cameraParameters"])
+    for key in ("photoMode", "triggerPhoto"):
+        named("parameter_" + key).setProperty("dirty", False)
+    parameters.pop("photoMode", None)
     parameters.pop("triggerPhoto", None)
     manager.update(cameraParameters=parameters)
     click_item(named("settingsButton"))
     click_item(named("rangeTab"))
+    assert not named("parameter_photoMode").property("known")
+    assert not named("parameter_photoMode").property("valid")
     assert not named("parameter_triggerPhoto").property("known")
-    assert named("parameter_triggerPhoto").property("draftValue") == 0
+    assert not named("parameter_triggerPhoto").property("valid")
+    for key in ("photoMode", "triggerPhoto"):
+        assert named("choice_" + key).property("currentIndex") == -1
+        assert named("choice_" + key).property("contentItem").property("text") == ""
     QTest.qWait(160)
     view.grabWindow().save(str(output / "rouke-range-default.png"))
 
@@ -896,6 +1297,7 @@ Rectangle {
         view.resize(width, height)
         QTest.qWait(160)
         assert_popup_layout(popup)
+        page_geometry = []
         assert abs(named("cameraTab").height() - named("rangeTab").height()) < 1, "Page tabs must align"
         for name in ("cameraTab", "rangeTab", "timeTab", "controlTab"):
             content = named(name).property("contentItem")
@@ -910,28 +1312,62 @@ Rectangle {
         for tab_name, flick in (("cameraTab", camera_scroll), ("rangeTab", range_scroll),
                                ("timeTab", time_scroll), ("controlTab", control_scroll)):
             click_item(named(tab_name))
+            page_geometry.append(settings_geometry(tab_name, flick))
             if tab_name == "cameraTab":
                 named("editor_focusValue").setProperty("text", "2147483647")
                 assert_input_fits(named("editor_focusValue"))
             elif tab_name == "rangeTab":
                 assert_input_fits(named("editor_distanceThreshold"))
+                scroll_to(range_scroll, tof_value)
+                for distance in (0, 2147483647):
+                    manager.update_tof(distance)
+                    assert_tof_value_layout(distance)
+                    for name in ("tofDistanceLabel", "tofDistanceSurface"):
+                        item = named(name)
+                        position = item.mapToItem(range_scroll, QPointF())
+                        assert position.x() >= -1 and position.x() + item.width() <= range_scroll.width() + 1, (name, width, scale)
+                manager.update_tof(37)
             elif tab_name == "controlTab":
-                manager.update(programExitStatus="uncertain", programRestartStatus="uncertain")
-                for action_button in (restart_button, exit_button):
-                    scroll_to(control_scroll, action_button)
-                    position = action_button.mapToItem(control_scroll, QPointF())
-                    assert position.y() >= -1 and position.y() + action_button.height() <= control_scroll.height() + 1
-                    assert action_button.width() >= 36 * scale and action_button.height() >= 36 * scale
-                for label_name in ("programExitStatus", "programRestartStatus"):
-                    label = named(label_name)
+                for axis in ("yaw", "pitch"):
+                    editor = named("editor_speed_" + axis)
+                    action = named("apply_speed_" + axis)
+                    scroll_to(control_scroll, editor)
+                    assert_input_fits(editor)
+                    for item in (editor, action):
+                        position = item.mapToItem(control_scroll, QPointF())
+                        assert position.x() >= -1 and position.x() + item.width() <= control_scroll.width() + 1, (
+                            "Speed controls must fit the page width", axis, width, scale)
+                        assert item.width() >= 36 * scale and item.height() >= 36 * scale
+                    label = named("level_speed_" + axis)
                     assert label.property("paintedWidth") <= label.width() + 1
                     assert label.property("paintedHeight") <= label.height() + 1
+                exit_size = (exit_button.width(), exit_button.height())
+                manager.update(programExitStatus="pending")
+                assert_action_label_fits(exit_button)
+                assert (exit_button.width(), exit_button.height()) == exit_size, "Busy text keeps the shared action size"
+                manager.update(programExitStatus="uncertain")
+                scroll_to(control_scroll, exit_button)
+                position = exit_button.mapToItem(control_scroll, QPointF())
+                assert position.y() >= -1 and position.y() + exit_button.height() <= control_scroll.height() + 1
+                assert exit_button.width() >= 36 * scale and exit_button.height() >= 36 * scale
+                assert exit_status.property("paintedWidth") <= exit_status.width() + 1
+                assert exit_status.property("paintedHeight") <= exit_status.height() + 1
                 view.grabWindow().save(str(output / f"rouke-control-results-{width}x{height}-{scale}.png"))
-                manager.update(programExitStatus="idle", programRestartStatus="idle")
+                manager.update(programExitStatus="idle")
                 control_scroll.setProperty("contentY", 0)
                 QTest.qWait(40)
             view.grabWindow().save(str(output / f"rouke-{tab_name}-{width}x{height}-{scale}.png"))
             if tab_name == "timeTab":
+                saved_states = manager.values["timeSyncStates"]
+                sync_sizes = {target: (named("syncTime_" + target).width(), named("syncTime_" + target).height())
+                              for target in ("osdk", "psdk")}
+                manager.update(timeSyncStates={target: dict(saved_states.get(target, {}), status="pending")
+                                               for target in ("osdk", "psdk")})
+                for target in ("osdk", "psdk"):
+                    action = named("syncTime_" + target)
+                    assert_action_label_fits(action)
+                    assert (action.width(), action.height()) == sync_sizes[target], "Busy text keeps the shared action size"
+                manager.update(timeSyncStates=saved_states)
                 scroll_to(time_scroll, named("syncTime_psdk"))
                 for target in ("osdk", "psdk"):
                     scroll_to(time_scroll, named("syncTime_" + target))
@@ -964,6 +1400,7 @@ Rectangle {
                         "Parameter hint/status must wrap within its row", child.objectName(), width, scale)
                     assert child.property("paintedHeight") <= child.height() + 1, (
                         "Parameter hint/status must retain every line", child.objectName(), width, scale)
+        assert_shared_settings_geometry(page_geometry)
         invoke(root, "closeTransientUi")
         QTest.qWait(350)
         assert named("cameraActionsGrid").property("columns") == 2
@@ -980,8 +1417,8 @@ Rectangle {
     view.setSource(QUrl())
     QTest.qWait(30)
     assert_no_qml_warnings(warnings)
-    print("PASS: camera actions, cache-only page lifecycle, offline GET-only probe, SET/readback states, separate ISO report/setting domains, retained drafts, explicit parameter dispatch, default-Off trigger, "
-          "range validation, explicit input codes/ranges, confirmed refresh hiding and recovery, set-only hints, independent time-sync actions/status, explicit payload restart/exit with independent results and mutually exclusive requests, four-page navigation, scrolling, compact top-aligned popup/low-anchor fallback, popup lifecycle, resize/font layouts, bundled semibold glyphs; no QML warnings")
+    print("PASS: camera actions, cache-only page lifecycle, offline GET-only probe, SET/readback states, separate ISO report/setting domains, retained drafts, explicit parameter dispatch, independent photo mode/trigger with manual capture available, blank unconfirmed editors, compact range page with mode/trigger/threshold and push-only TOF display with left values/right units and blank unknown state, "
+          "range validation, index-only camera hints and name-only options with encoded dispatch, indexed confirmation badges and confirmed-value editor synchronization, confirmed refresh hiding and recovery, apply status dots after successful confirmation/local save with pending/failure/edit resets, independent time-sync actions/status, shared yaw/pitch speed Facts with bounded apply/Enter and offline editing, payload exit action/results with pending-request gating and no restart control, four-page navigation with shared field/action sizes and aligned columns, TOF value below its title, scrolling, compact top-aligned popup/low-anchor fallback, popup lifecycle, resize/font layouts, bundled semibold glyphs; no QML warnings")
     view.close()
 
 

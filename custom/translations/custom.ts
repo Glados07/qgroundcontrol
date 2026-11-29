@@ -1966,6 +1966,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>TOF live distance</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>TRIGGER CONTROL</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1987,14 +1991,6 @@
     </message>
     <message>
         <source>DISTANCE PARAMETERS</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Shooting distance</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>20–40 m</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -2221,7 +2217,7 @@
     </message>
     <message>
         <location filename="../src/UI/AppSettings/GeneralSettings.qml" line="170"/>
-        <source>Update on Next Connection</source>
+        <source>Update Online on Every Connection</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

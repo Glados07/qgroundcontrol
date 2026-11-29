@@ -576,12 +576,8 @@
         <translation>本地 UDP 端口（0：自动）</translation>
     </message>
     <message>
-        <source>Payload address defaults to 0. Set -1 to disable commands. Configure the Rouke stream under Video settings, RTSP URL 2.</source>
-        <translation>负载地址默认为 0，设为 -1 可禁用控制命令。Rouke 取流地址请在“视频”设置的 RTSP 地址2中配置。</translation>
-    </message>
-    <message>
-        <source>CH11 controls yaw, CH12 controls pitch, and CH14 centers the Rouke gimbal. Center both sticks before operating; release CH14 before pressing it again.</source>
-        <translation>CH11 控制偏转、CH12 控制俯仰，CH14 控制 Rouke 云台回中。操作前先将双轴归中；CH14 需释放后再次按下。</translation>
+        <source>Payload address defaults to 0. Set -1 to disable commands.</source>
+        <translation>负载地址默认为 0，设为 -1 可禁用控制命令。</translation>
     </message>
     <message>
         <source>Maximum Yaw Speed (protocol value)</source>
@@ -600,8 +596,8 @@
         <translation>反转 CH12 俯仰方向</translation>
     </message>
     <message>
-        <source>Speed limits: 35–525 in steps of 35 (levels 1–15). Stick direction sets the sign; centering sends 0 to stop.</source>
-        <translation>速度上限：35～525，步长 35，对应 1～15 档。正负方向由杆量和反向设置决定，杆回中发送 0 停转。</translation>
+        <source>Speed limits: 35–525, 35 per level. 175 = level 5; 350 = level 10.</source>
+        <translation>速度上限：35～525，每档 35；175 为 5 档，350 为 10 档。</translation>
     </message>
 </context>
 <context>
@@ -1781,7 +1777,7 @@
     </message>
     <message>
         <source>Time synchronization was interrupted by a connection change. Use Sync time to try again.</source>
-        <translation>连接变更中断了校时，请点击“同步时间”重试。</translation>
+        <translation>连接变更中断了校时，请点击“校时”重试。</translation>
     </message>
 </context>
 <context>
@@ -1921,10 +1917,6 @@
         <translation>编辑参数后，逐项应用至相机。</translation>
     </message>
     <message>
-        <source>Set capture distance and trigger conditions.</source>
-        <translation>设置拍摄距离与自动触发条件。</translation>
-    </message>
-    <message>
         <source>EXPOSURE &amp; COLOR</source>
         <translation>曝光与色彩</translation>
     </message>
@@ -1942,7 +1934,23 @@
     </message>
     <message>
         <source>Index 0–14</source>
-        <translation>索引 0–14</translation>
+        <translation>索引范围：0–14</translation>
+    </message>
+    <message>
+        <source>Index 0–34</source>
+        <translation>索引范围：0–34</translation>
+    </message>
+    <message>
+        <source>Index 0–4</source>
+        <translation>索引范围：0–4</translation>
+    </message>
+    <message>
+        <source>Index 1–4</source>
+        <translation>索引范围：1–4</translation>
+    </message>
+    <message>
+        <source>Index 0–3</source>
+        <translation>索引范围：0–3</translation>
     </message>
     <message>
         <source>Shutter speed</source>
@@ -2001,16 +2009,20 @@
         <translation>图片大小</translation>
     </message>
     <message>
-        <source>L · Large</source>
-        <translation>L · 大</translation>
+        <source>Large</source>
+        <translation>大</translation>
     </message>
     <message>
-        <source>M · Medium</source>
-        <translation>M · 中</translation>
+        <source>Medium</source>
+        <translation>中</translation>
     </message>
     <message>
-        <source>S · Small</source>
-        <translation>S · 小</translation>
+        <source>Small</source>
+        <translation>小</translation>
+    </message>
+    <message>
+        <source>TOF live distance</source>
+        <translation>TOF 实时测距</translation>
     </message>
     <message>
         <source>TRIGGER CONTROL</source>
@@ -2019,6 +2031,18 @@
     <message>
         <source>Trigger capture</source>
         <translation>触发拍照</translation>
+    </message>
+    <message>
+        <source>Photo mode</source>
+        <translation>拍照模式</translation>
+    </message>
+    <message>
+        <source>Manual capture</source>
+        <translation>手动拍照</translation>
+    </message>
+    <message>
+        <source>TOF capture</source>
+        <translation>TOF 触发拍照</translation>
     </message>
     <message>
         <source>Off</source>
@@ -2035,14 +2059,6 @@
     <message>
         <source>DISTANCE PARAMETERS</source>
         <translation>距离参数</translation>
-    </message>
-    <message>
-        <source>Shooting distance</source>
-        <translation>拍摄距离</translation>
-    </message>
-    <message>
-        <source>20–40 m</source>
-        <translation>20–40 m</translation>
     </message>
     <message>
         <source>Trigger distance threshold</source>
@@ -2101,10 +2117,6 @@
         <translation>0=关闭，1=开启。默认关闭，点击应用后确认。</translation>
     </message>
     <message>
-        <source>Integer: 20–40 m</source>
-        <translation>整数范围：20–40 m</translation>
-    </message>
-    <message>
         <source>Integer: 30–15000 cm</source>
         <translation>整数范围：30–15000 cm</translation>
     </message>
@@ -2121,12 +2133,16 @@
         <translation>尚未校时</translation>
     </message>
     <message>
+        <source>Checking payload connection…</source>
+        <translation>正在检测载荷连接…</translation>
+    </message>
+    <message>
         <source>Payload device</source>
         <translation>载荷设备</translation>
     </message>
     <message>
         <source>Sync time</source>
-        <translation>同步时间</translation>
+        <translation>校时</translation>
     </message>
     <message>
         <source>Synchronizing…</source>
@@ -2145,8 +2161,8 @@
         <translation>校时</translation>
     </message>
     <message>
-        <source>Automatically synchronized once after connection at startup. You can synchronize again here.</source>
-        <translation>启动后首次连接时自动校时，也可在此手动同步。</translation>
+        <source>Each device is synchronized once per online cycle. You can synchronize again here.</source>
+        <translation>每轮设备上线后自动校时一次，也可在此手动同步。</translation>
     </message>
     <message>
         <source>Ground station time</source>
@@ -2155,6 +2171,34 @@
     <message>
         <source>Control</source>
         <translation>控制</translation>
+    </message>
+    <message>
+        <source>Gimbal speed</source>
+        <translation>云台速度</translation>
+    </message>
+    <message>
+        <source>Maximum yaw speed</source>
+        <translation>最大偏转速度</translation>
+    </message>
+    <message>
+        <source>Maximum pitch speed</source>
+        <translation>最大俯仰速度</translation>
+    </message>
+    <message>
+        <source>Current: level %1</source>
+        <translation>当前 %1 档</translation>
+    </message>
+    <message>
+        <source>35–525 · 35 per level</source>
+        <translation>35–525 · 每35对应1档</translation>
+    </message>
+    <message>
+        <source>Apply</source>
+        <translation>应用</translation>
+    </message>
+    <message>
+        <source>Enter a value from %1 to %2</source>
+        <translation>请输入 %1–%2 范围内的数值</translation>
     </message>
     <message>
         <source>Exiting…</source>
@@ -2183,26 +2227,6 @@
     <message>
         <source>Exit result unconfirmed. Check the device backend.</source>
         <translation>退出结果尚未确认，请核对设备后台。</translation>
-    </message>
-    <message>
-        <source>Restarting…</source>
-        <translation>重启中…</translation>
-    </message>
-    <message>
-        <source>Restart program</source>
-        <translation>重启程序</translation>
-    </message>
-    <message>
-        <source>Restart command acknowledged</source>
-        <translation>重启指令已确认</translation>
-    </message>
-    <message>
-        <source>Restart command failed</source>
-        <translation>重启指令失败</translation>
-    </message>
-    <message>
-        <source>Restart result unconfirmed. Check the device backend.</source>
-        <translation>重启结果尚未确认，请核对设备后台。</translation>
     </message>
 </context>
 <context>
@@ -2240,8 +2264,8 @@
     </message>
     <message>
         <location filename="../src/UI/AppSettings/GeneralSettings.qml" line="170"/>
-        <source>Update on Next Connection</source>
-        <translation>下次连接时更新</translation>
+        <source>Update Online on Every Connection</source>
+        <translation>每次连接时联网更新</translation>
     </message>
 </context>
 </TS>

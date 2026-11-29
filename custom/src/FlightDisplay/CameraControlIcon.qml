@@ -80,6 +80,21 @@ Canvas {
             circle(12,12,3.2,false); break
         case "clock":
             circle(12,12,8.5,false); path([[12,6.5],[12,12],[16,14.5]],false,false); break
+        case "control":
+            path([[12,8],[12,3.5]],false,false)
+            path([[9.5,6],[12,3.5],[14.5,6]],false,false)
+            path([[12,16],[12,20.5]],false,false)
+            path([[9.5,18],[12,20.5],[14.5,18]],false,false)
+            path([[8,12],[3.5,12]],false,false)
+            path([[6,9.5],[3.5,12],[6,14.5]],false,false)
+            path([[16,12],[20.5,12]],false,false)
+            path([[18,9.5],[20.5,12],[18,14.5]],false,false)
+            circle(12,12,1.25,true); break
+        case "speed":
+            path([[9,6],[15,12],[9,18]],false,false)
+            path([[15,6],[21,12],[15,18]],false,false)
+            path([[3,9],[5.5,9]],false,false)
+            path([[2,15],[5.5,15]],false,false); break
         case "power":
             c.beginPath(); c.arc(12,12.5,8,Math.PI * -0.28,Math.PI * 1.28); c.stroke()
             path([[12,2.5],[12,11]],false,false); break

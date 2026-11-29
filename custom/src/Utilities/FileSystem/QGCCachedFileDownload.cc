@@ -48,6 +48,9 @@ bool QGCCachedFileDownload::download(const QString &url, int maxCacheAgeSec)
     if (resourceCache->inFlight()) return false;
     if (resourceCache->hasContext()) return resourceCache->download(url);
     _downloadFromNetwork = false;
+    if (ComponentMetadataCache::forceRefresh(this)) {
+        return _fileDownload->download(url, requestAttributes(QNetworkRequest::AlwaysNetwork));
+    }
     // A CRC-addressed metadata file missed its native cache. Its URL may now
     // serve another firmware version; HTTP cache fallback cannot establish
     // that the old bytes belong to the newly advertised CRC.

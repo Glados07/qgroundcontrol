@@ -12,17 +12,24 @@ Rectangle {
     required property string parameterKey
     required property string title
     property string hint: ""
-    property string inputPlaceholder: qsTr("Enter value")
     property string unit: ""
     property int minimum: 0
     property int maximum: 2147483647
     property var options: []
     property bool readable: false
+    property bool showReadSupportHint: true
     // Some commands report a physical value but accept a separate setting code.
     property bool syncReportedValueToDraft: true
-    property int defaultDraft: -1
+    property real minimumEditorWidth: ScreenTools.defaultFontPixelWidth * 18
+    property real controlHeight: Math.max(ScreenTools.defaultFontPixelHeight * 2.25,
+                                          ScreenTools.isMobile ? ScreenTools.minTouchPixels : 0)
+    property real actionWidth: ScreenTools.defaultFontPixelWidth * 13.5
     property int resetSerial: 0
     property bool dirty: false
+    property var optionDraftValue: undefined
+    property var submittedValue: undefined
+    property var appliedValue: undefined
+    property bool awaitingApply: false
     property bool showSeparator: true
     readonly property bool known: Boolean(manager && manager.cameraParameters
                                           && manager.cameraParameters[parameterKey] !== undefined)
@@ -53,7 +60,7 @@ Rectangle {
                                                && manager.controlAvailable && !busy)
     readonly property bool hasOptions: options.length > 0
     readonly property var draftValue: hasOptions
-                                     ? (choices.currentIndex >= 0 ? options[choices.currentIndex].value : undefined)
+                                     ? optionDraftValue
                                      : (numeric.text.length && numeric.acceptableInput ? Number(numeric.text) : undefined)
     readonly property bool valid: draftValue !== undefined && isFinite(draftValue)
                                  && Math.floor(draftValue) === draftValue
@@ -67,11 +74,11 @@ Rectangle {
                                                         + Math.max(numeric.rightPadding,
                                                                    unitMetrics.advanceWidth + ScreenTools.defaultFontPixelWidth * 2.0)
                                                         + 4)
-    readonly property real preferredEditorWidth: Math.max(ScreenTools.defaultFontPixelWidth * 18,
+    readonly property real preferredEditorWidth: Math.max(minimumEditorWidth,
                                                            numericEditorWidth)
     readonly property real editorFontPointSize: ScreenTools.defaultFontPointSize * 1.08
     readonly property bool inlineEditorLayout: wideLayout
-            && layout.width >= preferredEditorWidth + actionRow.implicitWidth + ScreenTools.defaultFontPixelWidth * 0.65
+            && layout.width >= preferredEditorWidth + controlHeight + actionWidth + ScreenTools.defaultFontPixelWidth * 1.3
     readonly property real inset: ScreenTools.defaultFontPixelHeight * 0.32
     readonly property real horizontalInset: ScreenTools.defaultFontPixelWidth * 0.65
     objectName: "parameter_" + parameterKey
@@ -108,7 +115,7 @@ Rectangle {
 
     function valueText(value) {
         for (let i = 0; i < options.length; ++i) {
-            if (options[i].value === Number(value)) return options[i].text
+            if (options[i].value === Number(value)) return String(value) + " · " + options[i].text
         }
         return String(value) + (unit.length ? " " + unit : "")
     }
@@ -120,15 +127,53 @@ Rectangle {
             if (!known || draftValue !== confirmedValue || verifying || verificationFailed) return
             dirty = false
         }
-        const value = known ? confirmedValue : defaultDraft >= 0 ? defaultDraft : undefined
+        const value = known ? confirmedValue : undefined
         numeric.text = value === undefined ? "" : String(value)
+        optionDraftValue = value
+        syncOptionSelection()
+    }
+    function syncOptionSelection() {
         choices.currentIndex = -1
         for (let i = 0; i < options.length; ++i) {
-            if (options[i].value === Number(value)) choices.currentIndex = i
+            if (options[i].value === Number(optionDraftValue)) choices.currentIndex = i
         }
     }
+    function editDraft() {
+        dirty = true
+        appliedValue = undefined
+    }
+    function applyDraft() {
+        submittedValue = draftValue
+        appliedValue = undefined
+        awaitingApply = false
+        awaitingApply = manager.setCameraParameter(parameterKey, submittedValue)
+        updateApplyResult()
+    }
+    function updateApplyResult() {
+        if (!awaitingApply || !manager) return
+        const state = manager.cameraParameterVerification ? (manager.cameraParameterVerification[parameterKey] || "") : ""
+        if ((manager.pending && manager.pendingParameter === parameterKey)
+                || state === "applying" || state === "verifying") return
+        awaitingApply = false
+        const value = manager.cameraParameters ? manager.cameraParameters[parameterKey] : undefined
+        if (manager.enabled && manager.sdkResponding && value !== undefined && !manager.lastError
+                && state !== "mismatch" && state !== "unverified"
+                && (syncReportedValueToDraft ? value === submittedValue : state === "reported")) {
+            appliedValue = submittedValue
+        }
+    }
+    Connections {
+        target: root.manager
+        // Capture the result before another command can replace lastError.
+        function onStateChanged() { root.updateApplyResult() }
+    }
+    // Translated labels rebuild the model; retain the selected protocol value.
+    onOptionsChanged: Qt.callLater(syncOptionSelection)
     onConfirmedValueChanged: syncDraft()
     onVerificationChanged: syncDraft()
+    onKnownChanged: if (!known) appliedValue = undefined
+    onOnlineChanged: if (!online) appliedValue = undefined
+    onManagerChanged: { appliedValue = undefined; awaitingApply = false }
     onPendingChanged: {
         // A successful reply may report the same device value as before,
         // including when the requested value was adjusted by the camera.
@@ -164,6 +209,8 @@ Rectangle {
                 wrapMode: Text.Wrap
             }
             Rectangle {
+                objectName: "confirmation_" + root.parameterKey
+                Layout.alignment: Qt.AlignRight
                 Layout.maximumWidth: root.wideLayout ? root.width * 0.58 : layout.width
                 Layout.preferredWidth: Math.min(implicitWidth, root.wideLayout ? root.width * 0.58 : layout.width)
                 implicitWidth: badgeText.implicitWidth + ScreenTools.defaultFontPixelWidth * 2.6
@@ -198,7 +245,7 @@ Rectangle {
         }
         GridLayout {
             Layout.alignment: Qt.AlignLeft
-            Layout.fillWidth: false
+            Layout.fillWidth: true
             Layout.maximumWidth: layout.width
             columns: root.inlineEditorLayout ? 2 : 1
             columnSpacing: ScreenTools.defaultFontPixelWidth * 0.65
@@ -208,7 +255,7 @@ Rectangle {
                 Layout.preferredWidth: Math.min(root.preferredEditorWidth, layout.width)
                 Layout.minimumWidth: Layout.preferredWidth
                 Layout.maximumWidth: Layout.preferredWidth
-                Layout.preferredHeight: applyButton.implicitHeight
+                Layout.preferredHeight: root.controlHeight
                 QtControls.TextField {
                     id: numeric
                     objectName: "editor_" + root.parameterKey
@@ -216,7 +263,7 @@ Rectangle {
                     anchors.fill: parent
                     visible: !root.hasOptions
                     enabled: !root.busy
-                    placeholderText: root.inputPlaceholder
+                    placeholderText: ""
                     color: enabled ? "#152733" : "#8b98a3"
                     placeholderTextColor: "#3d5262"
                     selectionColor: "#c5e1e9"
@@ -243,7 +290,7 @@ Rectangle {
                     }
                     inputMethodHints: Qt.ImhDigitsOnly
                     validator: IntValidator { bottom: root.minimum; top: root.maximum }
-                    onTextEdited: root.dirty = true
+                    onTextEdited: root.editDraft()
                     background: EditorSurface {
                         controlEnabled: numeric.enabled
                         focused: numeric.activeFocus
@@ -260,16 +307,21 @@ Rectangle {
                     model: root.options
                     textRole: "text"
                     currentIndex: -1
-                    onActivated: root.dirty = true
+                    onActivated: function(index) {
+                        root.optionDraftValue = root.options[index].value
+                        root.editDraft()
+                    }
                     font.family: controlFont.status === FontLoader.Ready ? controlFont.name : ScreenTools.normalFontFamily
                     font.styleName: ""
                     font.pointSize: root.editorFontPointSize
                     font.weight: Font.DemiBold
                     hoverEnabled: true
+                    leftPadding: 0
+                    rightPadding: 0
                     contentItem: Text {
                         leftPadding: ScreenTools.defaultFontPixelWidth * 1.2
                         rightPadding: ScreenTools.defaultFontPixelHeight * 1.4
-                        text: choices.currentIndex < 0 ? qsTr("Select…") : choices.displayText
+                        text: choices.currentIndex < 0 ? "" : choices.displayText
                         color: !choices.enabled ? "#8b98a3" : choices.currentIndex < 0 ? "#3d5262" : "#152733"
                         font: choices.font
                         verticalAlignment: Text.AlignVCenter
@@ -292,7 +344,7 @@ Rectangle {
                         required property var modelData
                         required property int index
                         width: choices.width
-                        height: applyButton.implicitHeight
+                        height: root.controlHeight
                         highlighted: choices.highlightedIndex === index
                         contentItem: Text {
                             text: modelData.text
@@ -329,40 +381,55 @@ Rectangle {
                     }
                 }
             }
-            RowLayout {
-                id: actionRow
-                Layout.alignment: Qt.AlignLeft
-                spacing: ScreenTools.defaultFontPixelWidth * 0.65
-                // Keep Apply aligned when a confirmed or write-only parameter
-                // has no read action, without stretching the field or buttons.
-                Item {
-                    Layout.preferredWidth: applyButton.implicitHeight
-                    Layout.preferredHeight: applyButton.implicitHeight
-                    RoukeCameraButton {
-                        objectName: "read_" + root.parameterKey
-                        anchors.fill: parent
-                        visible: root.showRead
-                        compact: true
-                        text: qsTr("Read")
-                        iconName: "read"
-                        iconOnly: true
-                        subtle: true
-                        enabled: root.canRead
-                        onClicked: {
-                            root.manager.requestCameraParameter(root.parameterKey)
+            Item {
+                Layout.fillWidth: true
+                Layout.preferredHeight: actionRow.implicitHeight
+                GridLayout {
+                    id: actionRow
+                    anchors.right: parent.right
+                    width: Math.min(parent.width, root.controlHeight + root.actionWidth + columnSpacing)
+                    columns: width >= root.controlHeight + root.actionWidth + columnSpacing ? 2 : 1
+                    columnSpacing: ScreenTools.defaultFontPixelWidth * 0.65
+                    rowSpacing: ScreenTools.defaultFontPixelHeight * 0.22
+                    // Reserve the read position while keeping the action at the right edge.
+                    Item {
+                        Layout.alignment: Qt.AlignRight
+                        Layout.preferredWidth: root.controlHeight
+                        Layout.preferredHeight: root.controlHeight
+                        RoukeCameraButton {
+                            objectName: "read_" + root.parameterKey
+                            anchors.fill: parent
+                            visible: root.showRead
+                            compact: true
+                            text: qsTr("Read")
+                            iconName: "read"
+                            iconOnly: true
+                            subtle: true
+                            enabled: root.canRead
+                            onClicked: {
+                                root.manager.requestCameraParameter(root.parameterKey)
+                            }
                         }
                     }
-                }
-                RoukeCameraButton {
-                    id: applyButton
-                    objectName: "apply_" + root.parameterKey
-                    compact: true
-                    text: qsTr("Apply")
-                    iconName: "apply"
-                    primary: root.dirty || !root.known
-                    enabled: root.canControl && root.valid
-                    onClicked: {
-                        root.manager.setCameraParameter(root.parameterKey, root.draftValue)
+                    RoukeCameraButton {
+                        id: applyButton
+                        objectName: "apply_" + root.parameterKey
+                        Layout.alignment: Qt.AlignRight
+                        Layout.preferredWidth: Math.min(root.actionWidth, actionRow.width)
+                        Layout.minimumWidth: Layout.preferredWidth
+                        Layout.maximumWidth: Layout.preferredWidth
+                        Layout.preferredHeight: root.controlHeight
+                        Layout.minimumHeight: root.controlHeight
+                        Layout.maximumHeight: root.controlHeight
+                        compact: true
+                        text: qsTr("Apply")
+                        showApplyIndicator: true
+                        applySucceeded: root.online && root.known && root.valid && !root.pending
+                                        && !root.verifying && !root.verificationFailed
+                                        && root.appliedValue !== undefined && root.draftValue === root.appliedValue
+                        primary: root.dirty || !root.known
+                        enabled: root.canControl && root.valid
+                        onClicked: root.applyDraft()
                     }
                 }
             }
@@ -370,8 +437,8 @@ Rectangle {
         Text {
             objectName: "hint_" + root.parameterKey
             Layout.fillWidth: true
-            visible: root.hint.length > 0 || !root.readable
-            text: root.hint + (!root.readable
+            visible: text.length > 0
+            text: root.hint + (!root.readable && root.showReadSupportHint
                               ? (root.hint.length ? " · " : "") + qsTr("Set only; no read command.")
                               : "")
             color: "#3d5262"

@@ -628,7 +628,7 @@ UniRC CH11/12/14 → RoukeGimbalController → RoukePayloadController
 Video 2 RTSP → DualVideoManager → 显示与本地媒体
 ```
 
-控制与视频各用自己的端点：53022 由 QGC 的独立 UDP socket 直接发送至 AI 盒子，不经过活动 Vehicle 的飞控链路；Video 2 直接拉取 RTSP。PC 与 Android 使用相同 UDP 控制实现，Android 的 UniRC SDK 是另一条输入来源。有效负载内层回应建立 `sdkResponding`；AI 盒子的心跳与校时回执独立处理，视频画面不参与该状态判断。
+控制与视频各用自己的端点：53022 由 QGC 的独立 UDP socket 直接发送至机载电脑，不经过活动 Vehicle 的飞控链路；Video 2 直接拉取 RTSP。PC 与 Android 使用相同 UDP 控制实现，Android 的 UniRC SDK 是另一条输入来源。有效负载内层回应建立 `sdkResponding`；机载电脑的心跳与校时回执独立处理，视频画面不参与该状态判断。载荷在线时机载电脑校时使用配置的控制端口（默认 8888），载荷离线时使用同一 IP 的 14603 独立校时服务，具体见 3.4.5。
 
 #### 3.4.2 连接配置与操作入口
 
@@ -640,23 +640,25 @@ Video 2 RTSP → DualVideoManager → 显示与本地媒体
 | `roukeUdpHost` / `roukeUdpPort` | `192.168.144.110` / 8888 | AI 盒子 IPv4 UDP 端点 |
 | `roukeLocalPort` | 0 | 0 为自动分配；回包需返回实际绑定端口，也可配置固定本地端口 |
 | `roukePayloadAddress` | 0 | 53022 的 `payload_addr`，范围 0～65535；-1 显式禁止发送控制命令 |
-| `roukeYawSpeedLimit` / `roukePitchSpeedLimit` | 350 / 350 | CH11/12 满量程的协议值；范围 35～525、步长 35，对应 1～15 档 |
+| `roukeYawSpeedLimit` / `roukePitchSpeedLimit` | 350 / 105 | CH11/12 满量程的协议值，默认分别为 10 档 / 3 档；范围 35～525、步长 35，对应 1～15 档 |
 | `roukeYawReversed` / `roukePitchReversed` | false / false | 两轴分别反向 |
 | `Video/secondaryRtspUrl` | `rtsp://192.168.144.100:8554/live` | Video 2 视频地址 |
 
 `payload_addr` 是负载地址码，独立于 IP 和 UDP 端口。默认值只影响未保存的键；已有 -1 仍表示禁控。负载端及 AI 转发节点需支持相同的 53022 定义和回复路径，回复来自已配置远端 IP/端口并返回 QGC 的本地 socket。MAVLink 定义和构建版本的维护落点见本节末表。
 
-速度上限保存正数，方向由通道杆量和轴反向设置决定。初始化设置时，已保存的上限低于 35 则恢复该轴默认值，高于 525 则限制为 525，其余按整除 35 向下对齐到有效档位；通道控制器使用同一规则。满杆速度及中位停转的计算见 [3.7.3](#unirc)。
+飞行视图中的 Rouke 设置保留连接字段、两轴速度上限与方向反向开关。地址备注简述默认值 0 与 -1 禁控；速度备注说明 35～525、每档 35，以及 175 对应 5 档、350 对应 10 档；本地 UDP 端口的 0 自动分配含义直接放在字段标题中。两轴速度上限同时提供“Rouke 控制栏 → 设置 → 控制”入口，两处编辑同一组 SettingsFact，修改后同步显示并持久保存。
+
+速度上限保存正数，方向由通道杆量和轴反向设置决定。初始化设置时，已保存的上限通过 `RoukeGimbalSpeed::normalizeLimit()` 归一：低于 35 使用对应轴回退常量，高于 525 限制为 525，其余按整除 35 向下对齐到有效档位；通道控制器使用同一规则。首次使用的值由 JSON 元数据提供，已保存的有效值继续沿用。满杆速度及中位停转的计算见 [3.7.3](#unirc)。
 
 主栏采用三行双列：图像源/回中、对焦/设置、拍照/录像，对焦位于拍照正上方。`online = enabled && sdkResponding`；普通设备动作要求在线，单个相机请求等待期间禁止叠加相机动作，回中使用独立等待状态。失联关闭图像源菜单，保留已打开设置及未提交草稿；已有录像停止意图仍保留停止入口。
 
 设置入口打开 `RoukeCameraSettings.qml`，提供“相机参数”“测距拍照”“设备校时”“控制”四个同级页面，默认选中“相机参数”。`FlyViewTopRightColumnLayout` 将一级控制栏的可视区域（含负载选择器）传给 `settingsAnchorItem`，设置层在其左侧弹出并保持顶部对齐。弹层按字体缩放限制宽高，优先利用锚点下方的空间；下方不足以容纳可操作的内容区时向上调整，始终限制在窗口内。
 
-设置层采用左侧竖向图标导航，图标配简短文字标识页面，选中项通过底色与强调色区分；导航区域可独立纵向滚动，便于继续增加设置页面。顶部标题与底部通信状态固定，右侧各页面分别纵向滚动。`RoukeCameraSettings` 内的 `ParameterGroup` 以白色圆角卡片承载功能分组：相机页包括曝光与色彩、对焦与镜头、图像输出，测距页包括拍照触发和距离参数，设备校时页显示本机时间及两个目标的校时操作，控制页提供载荷设备的“重启程序”“退出程序”操作和各自执行状态；分组标题配小型图标底块。卡片内参数行收紧上下留白，标题与确认值并排，输入框、读取和应用操作紧凑排列；窄窗口自动换行。输入框通过 `TextMetrics` 订阅字体加载与字号变化后的文本宽度，保留完整整数与单位的空间；移动端按钮保持最小触控尺寸。离线允许浏览、切页、编辑草稿；有效 UDP 配置允许读取，应用参数还要求 `sdkResponding`。本地媒体后端独立管理，一级栏发起新动作仍遵守上述在线门控。
+设置层采用左侧竖向图标导航，图标配简短文字标识页面，选中项通过底色与强调色区分；导航区域可独立纵向滚动，便于继续增加设置页面。顶部标题与底部通信状态固定，右侧各页面分别纵向滚动。`RoukeCameraSettings` 内的 `ParameterGroup` 以白色圆角卡片承载功能分组：相机页包括曝光与色彩、对焦与镜头、图像输出，测距页包括 TOF 实时测距、拍照触发和距离参数，设备校时页显示本机时间及两个目标的校时操作，控制页分为“云台速度”和“载荷设备”，分别提供两轴最大速度设置及“退出程序”操作和执行状态；分组标题配小型图标底块。卡片内参数行收紧上下留白，标题与确认值并排，输入框、读取和应用操作紧凑排列；窄窗口自动换行。输入框通过 `TextMetrics` 订阅字体加载与字号变化后的文本宽度，保留完整整数与单位的空间；移动端按钮保持最小触控尺寸。离线允许浏览、切页、编辑草稿和修改本地速度上限；有效 UDP 配置允许读取，相机参数应用还要求 `sdkResponding`。本地媒体后端独立管理，一级栏发起新动作仍遵守上述在线门控。
 
-页面由 `selectedPage` 连接左侧 `NavigationButton` 与右侧 `StackLayout`。扩展设置页时，在导航列追加 `pageIndex/text/iconName`，在内容栈追加同索引的独立 `Flickable`，并更新完整页标题；导航和内容使用各自滚动区域，无需横向压缩已有入口。设备校时使用时钟图标，控制页使用电源图标，各入口分别提供完整的可访问名称。极窄窗口下导航收为纯图标，右侧保留完整页标题，鼠标悬停可查看入口名称。
+页面由 `selectedPage` 连接左侧 `NavigationButton` 与右侧 `StackLayout`。扩展设置页时，在导航列追加 `pageIndex/text/iconName`，在内容栈追加同索引的独立 `Flickable`，并更新完整页标题；导航和内容使用各自滚动区域，无需横向压缩已有入口。设备校时使用时钟图标，控制页使用四向箭头图标，云台速度分组使用双箭头速率图标，载荷设备分组使用与载荷选择器一致的 Rouke 相机轮廓图标，“退出程序”保留电源图标，各入口分别提供完整的可访问名称。极窄窗口下导航收为纯图标，右侧保留完整页标题，鼠标悬停可查看入口名称。
 
-`RoukeCameraSettings`、`RoukeCameraParameter` 与 `RoukeCameraButton` 统一灰色外层、白色卡片和深色文字的层次。卡片边框与行分隔线区分参数区域，导航选中项采用白底、深青色图标和左侧短标记。数值框和下拉框共用 `EditorSurface`，统一浅灰蓝底色（`#dfe8ee`）、1 像素细边框、小圆角、字号与尺寸规则；悬停和聚焦仅调整边框颜色。两类控件宽度取选项基准宽度与完整整数所需宽度的较大值，高度统一跟随操作按钮，单位和下拉箭头在右侧各自预留空间。可用的应用按钮常态底色与参数框一致，搭配深色文字；悬停和按下时调整底色，禁用时灰显。读取按钮使用圆形底块；确认、等待及核对失败状态通过徽标底色和状态文字表示。下拉菜单、提示气泡和滚动条保持一致的浅色样式，内容无需滚动时隐藏滚动条。
+`RoukeCameraSettings`、`RoukeCameraParameter` 与 `RoukeCameraButton` 统一灰色外层、白色卡片和深色文字的层次。卡片边框与行分隔线区分参数区域，导航选中项采用白底、深青色图标和左侧短标记。数值框和下拉框共用 `EditorSurface`，统一浅灰蓝底色（`#dfe8ee`）、1 像素细边框、小圆角、字号与尺寸规则；悬停和聚焦仅调整边框颜色。四个设置页通过 `settingsEditorWidth/settingsControlHeight/settingsActionWidth` 共用尺寸：数值框和下拉框以相机参数页宽度为基准，并为完整整数预留空间；数值框与操作按钮等高，应用、校时和退出程序按钮等宽。数值框固定左对齐，应用和校时按钮、确认徽标固定右对齐；读取按钮位于应用按钮左侧。控制页的“退出程序”按钮与数值框左边缘对齐。窄窗口按行换行并保持两侧对齐。测距数值靠左、单位靠右，下拉箭头单独预留空间。可用的应用按钮常态底色与参数框一致，搭配深色文字；悬停和按下时调整底色，禁用时灰显。应用按钮以小圆点替代对勾，待应用、等待及失败状态显示灰点，成功后显示绿点。参数行记录本次提交值并在 Manager 状态通知中确认结果：仅设置项等待成功回执，可读项等待回读完成，ISO 以实际 ISO 已读回为完成条件。继续编辑、再次提交或设备离线时清除绿色状态；云台速度在本地 Fact 保存成功后亮绿灯，其他入口修改该值后清除。读取按钮使用圆形底块；确认、等待及核对失败状态通过徽标底色和状态文字表示。下拉菜单、提示气泡和滚动条保持一致的浅色样式，内容无需滚动时隐藏滚动条。
 
 参数名称、输入值、下拉选项和操作按钮通过 `CameraControlFont.qml` 加载资源字体 `QGC Camera Sans`，使用固定 600 字重；页面标题仍使用应用字体加粗，提示、状态与单位保留应用字体。字体由 Noto Sans SC 固定版本生成静态子集，覆盖拉丁字符、GB2312 汉字及标点，资源位于 `custom/resources/fonts/`，字体和 `OFL.txt` 一并打包。维护字体时，按该目录说明取得固定源文件，再使用 `custom/tools/generate_camera_font.py` 和 fontTools 离线生成；正常 QGC 构建直接使用已提交的字体资源。
 
@@ -674,17 +676,23 @@ Video 2 RTSP → DualVideoManager → 显示与本地媒体
 | 相机 / `aperture` | `lr1_aperture` | `aperture_index` 非负整数索引；仅设置 |
 | 相机 / `imageQuality` | `lr1_image_quality` | `quality=1…4`：Light、Standard、Fine、Extra fine；仅设置 |
 | 相机 / `imageSize` | `lr1_image_size` | `size=0…3`：L、M、S、VGA；`operate=0` 读取、1 设置 |
-| 测距 / `triggerPhoto` | `lr1_trigger_photo` | `enable=0/1`：关闭/开启；仅设置，草稿默认关闭 |
-| 测距 / `shootingDistance` | `lr1_shooting_distance` | `distance_m=20…40`，整数米；仅设置 |
+| 测距 / `photoMode` | `lr1_photo_mode` | `mode=0/1`：手动拍照/TOF 触发拍照；仅设置 |
+| 测距 / `triggerPhoto` | `lr1_trigger_photo` | `enable=0/1`：关闭/开启；仅设置，未确认时留空 |
 | 测距 / `distanceThreshold` | `lr1_distance_threshold` | `distance_cm=30…15000`，整数厘米；仅设置 |
 
-ISO 设置使用 M400 文档的 0…34 编码，读取返回相机报告的实际 ISO；输入框和确认值分别展示这两个值。白平衡按文档索引输入；快门、光圈的索引范围及秒数/F 值映射待厂商补充，界面提示“厂家索引，范围待确认”；焦距值采用十进制原始整数。其余参数在行内标明协议定义的输入范围、单位或选项编码。原始整数及 ISO 读取值通过 `int` 类型校验；相机运行参数保存在当前端点会话中，由用户的应用动作提交。
+ISO 设置使用 M400 文档的 0…34 编码，读取返回相机报告的实际 ISO；输入框和确认值分别展示这两个值。白平衡按文档索引输入；快门、光圈输入厂家索引，焦距值采用十进制原始整数。“相机参数”页的行下提示仅显示已定义的索引范围：ISO 0–34、白平衡 0–14、对焦模式 0–4、成像质量 1–4、图片大小 0–3；快门、光圈与焦距值的设备范围未定义，隐藏行下提示。对焦模式、成像质量、图片大小的下拉框只显示名称（如 AF-S、精细、大），确认徽标显示“索引 · 名称”（如“3 · 精细”）。确认值按索引同步选中对应选项，数值参数填入已确认数值；用户正在编辑的草稿继续保留。未确认且未编辑的输入框留空，不显示输入占位文字。各选项的 `value` 保留协议索引，按名称选择后仍发送对应整数。设置页统一由 `Parameter` 组件设置 `showReadSupportHint=false`，读取结果与应用状态继续通过确认徽标和按钮状态灯显示。原始整数及 ISO 读取值通过 `int` 类型校验；相机运行参数保存在当前端点会话中，由用户的应用动作提交。
 
 **有限事件读取**：Manager 在有效配置启动后调用 `initializeCameraParameters()`，在 Rouke 视频接收器首次输出画面时调用 `notifyVideoFrameReceived()`；Controller 接纳首个有效内层回执时触发通信就绪阶段。三个阶段在当前端点会话各执行一次，按 `iso → whiteBalance → focusValue → imageSize` 补读尚未确认的项目。已确认项目直接跳过，队列中的同项请求合并；相机通道空闲后由 `_dispatchParameterRead()` 逐项发送，一项完成或超时再处理下一项。失败项目可在后续阶段补读，三个阶段结束后由用户点击行内读取按钮重试。
 
 ISO、白平衡、图片大小的 GET 在操作字段置 0，并按协议带值字段 0；焦距使用独立 GET 命令。这四项读取可以建立首次 SDK 响应。已确认且在线、未处于等待或核对失败状态的参数隐藏行内读取按钮；未确认、离线或核对失败时显示读取入口，等待请求期间禁用。隐藏时保留操作列的对齐位置。`requestCameraParameter()` 显式刷新单项，`refreshCameraParameters()` 手动批量刷新四项。设置页展示 Controller 的缓存和队列状态，提供逐行读取、编辑与应用；七项仅设置参数通过成功 SET 回执建立确认值。
 
 **单项提交与回读**：用户编辑 → 点击应用 → `setCameraParameter()` 校验类型和范围 → 发送 SET。可读项进入 `applying`，SET 成功 ACK 后进入 `verifying` 并排队一次强制 GET。GET 返回合法值后更新缓存：读写值域相同的参数与提交值相同为 `verified`，不同为 `mismatch`，界面保留草稿并展示实际回读值和差异提示；ISO 回读成功标记为 `reported`（“已读回”），展示实际 ISO。GET 失败为 `unverified`，保留最近确认值供参考。仅设置项以成功 ACK 中的合法值确认；协议允许的空成功 `data` 确认本次提交值。SET 超时或部分发送时结束本次操作，由用户重新提交。一次对焦或对焦模式设置成功后追加一次 `focusValue` 读取。
+
+**拍照模式与触发开关**：“测距拍照”页的“拍照触发”分组依次放置拍照模式和触发拍照开关，两项各自编辑、应用和确认。该页的参数设置行沿用共用输入框与按钮尺寸，确认提示和应用按钮对齐内容区右边缘；内容区独立纵向滚动。模式与开关的下拉框只显示状态名称，确认徽标保留“0/1 · 状态名称”，未确认时下拉框留空；下拉草稿由 `optionDraftValue` 保存，翻译重建选项列表后按数值恢复选中项，保留确认状态和未提交编辑。页面通过 `showReadSupportHint=false` 隐藏协议读取限制说明，距离参数保留必要的整数范围和单位。拍照模式通过 `photoMode → lr1_photo_mode`（M400 3.1.4）发送 `data.mode=0/1`，触发开关通过 `triggerPhoto → lr1_trigger_photo`（3.1.5）发送 `data.enable=0/1`；请求均为 `source=msdk`、`target=psdk`、`type=req`，经 MAVLink 53022 传输。
+
+使用 TOF 拍照时先应用 TOF 模式，确认后再应用开启触发；切回手动时应用手动模式。选项改变只更新草稿，成功 ACK 后更新确认徽标；两项首次显示空白，均按仅设置命令处理。一级拍照按钮继续发送 `lr1_take_photo`（3.1.2），其可用条件保持现有通信与本地存储状态判断，不受 TOF 模式或触发开关影响；具体拍摄由设备当前模式执行。
+
+**TOF 实时测距**：“测距拍照”页增加只读测距栏，数值框位于标题下方，宽高与其他参数框一致并对齐输入列，数值靠左、单位 `m` 靠右。数据由机载电脑通过 53022 转发至 QGC，内层信封为 `source=psdk`、`target=msdk`、`type=req`、`cmd=push_ranging_result`、`code=0`；M400 3.1.31 的 `data.distance` 按非负整数米解析，0 显示为 `0 m`。Controller 在既有分片重组及路由校验后更新 `tofDistanceKnown/tofDistanceMeters`，Manager 通过独立 `tofDistanceChanged` 通知界面；相同数值仅续期，数值变化或有效性变化才通知。有效推送维护载荷在线状态，按相机命令原有流程处理参数提交和回执。测距值独立保留 10 秒，持续推送时刷新；超时、断联、禁用或端点重设后清空显示。该栏随页面纵向滚动，无数据时留空，页面打开与切换只读取最新测距状态。
 
 `pendingParameter` 标记正在等待的卡片，`pending` 控制相机参数操作互斥。输入通过 `dirty` 与确认值分离：手动读取、后台回执、离线和关闭重开均保留未提交草稿；读写值域相同的参数在确认值与草稿一致且核对完成时，草稿恢复为已确认状态。ISO 行设置 `syncReportedValueToDraft=false`：实际 ISO 显示在确认徽标中，输入框独立保留 0…34 设置编码和草稿状态。应用不一致或失败后可继续编辑并重新提交；触发拍照开关也通过显式应用提交。
 
@@ -735,12 +743,12 @@ F0 E0 | JSON 字节数 LE16 | UTF-8 紧凑 JSON | 00 | F1 E1
 
 接收路径为 `_readDatagrams()` → `_handleMessage()` → `StreamDecoder` → `_handleFrame()`：
 
-1. 限定配置的发送方 IP 和 UDP 端口，对字节流进行 MAVLink CRC/格式解析，只处理 MAVLink 2 的 53022。
-2. `reserve` 是厂商确认未使用的保留字段，接收时只记录、不作为拒绝条件，发送仍置 0；继续校验 `data_len=1…128`。按 `payload_addr + sysid + compid` 区分重组流，最多 8 条；未完成帧 3.5 s 无后续字节则清理。
-3. `StreamDecoder` 支持半帧、连帧及损坏后的帧头重新同步。完整 JSON 的 `source=psdk`、`target=msdk`、负载地址和信封合法后，才刷新负载响应状态；`source=osdk` 只接纳发给 `msdk` 的 `time_sync` 回执及 `type=req/code=0` 的 `heartbeat`，不刷新 `sdkResponding`。
-4. ACK 匹配所在请求通道、命令名及本地请求版本。内层帧开始时快照本地版本，完整帧沿用该快照关联等待中的请求。
+1. 限定配置的发送方 IP，接收原控制端口及 14603 独立服务端口，对字节流进行 MAVLink CRC/格式解析。普通 MAVLink 回流记录为网络诊断，设备命令由 MAVLink 2 的 53022 承载。14603 仅接纳 `SYSID=1、COMPID=192` 的机载电脑版本回执、心跳和校时回执，具体信封及用途见 3.4.5。
+2. `reserve` 是厂商确认未使用的保留字段，接收时只记录、不作为拒绝条件，发送仍置 0；继续校验 `data_len=1…128`。按 `发送方端口 + payload_addr + sysid + compid` 区分重组流，最多 8 条；未完成帧 3.5 s 无后续字节则清理。
+3. `StreamDecoder` 支持半帧、连帧及损坏后的帧头重新同步。完整 JSON 的 `source=psdk`、`target=msdk`、负载地址和信封合法后刷新负载响应状态；`source=osdk` 接纳发给 `msdk` 的 `get_version`、`time_sync` 回执及 `type=req/code=0` 的 `heartbeat`，不刷新 `sdkResponding`。
+4. ACK 匹配所在请求通道、命令名及本地请求版本；校时还匹配本次请求的远端端口。内层帧开始时快照本地版本，完整帧沿用该快照关联等待中的请求。
 
-合法负载 `heartbeat` 刷新负载在线状态，AI 盒子心跳用于盒子的启动校时连接判断。参数确认使用匹配的完整命令回执；C1 尾片与同源首片重组成完整内层帧后进入相同处理流程。
+合法载荷 `heartbeat` 刷新载荷在线状态及其自动校时通信周期；机载电脑通过 14603 独立服务返回的合法 `source=osdk` 心跳更新自身周期。参数确认使用匹配的完整命令回执；C1 尾片与同源首片重组成完整内层帧后进入相同处理流程。
 
 #### 3.4.5 动作、录像与状态管理
 
@@ -753,11 +761,11 @@ F0 E0 | JSON 字节数 LE16 | UTF-8 紧凑 JSON | 00 | F1 E1
 | 云台速度 | `gimbal_speed_ctrl`；yaw/pitch 为带符号的协议值，非零幅值 35～525、每档 35，0 停转；滚转固定 0，持续刷新不占相机 pending |
 | 云台回中 | `gimbal_center`，空 `data`；`gimbalCenterPending` 独立于相机请求 |
 | SD 查询 | `get_sdcard_capacity`，独立 pending、错误及新鲜度；不占用相机或回中通道 |
-| 设备校时 | `time_sync`，AI 盒子 `target=osdk`、负载 `target=psdk`；每个目标独立等待与结果，不占用相机或云台通道 |
-| 重启载荷程序 | `program_restart`，固定 `target=psdk`、空 `data`；复用相机命令通道等待负载 ACK |
+| 设备校时 | `time_sync`，机载电脑 `target=osdk`、载荷设备 `target=psdk`；每个目标独立等待与结果，不占用相机或云台通道 |
+| 重启载荷程序（后端接口） | `program_restart`，固定 `target=psdk`、空 `data`；复用相机命令通道等待负载 ACK，设置页不提供入口 |
 | 退出载荷程序 | `program_exit`，固定 `target=psdk`、空 `data`；复用相机命令通道等待负载 ACK |
 
-相机侧同一时刻等待一个命令，参数与拍照、对焦、图像源、录像、重启程序、退出程序共用此通道。相机、回中和 SD 查询分别采用 3.5 s 截止时间。有效负载内层回应保持 `sdkResponding` 15 s，并通知界面更新在线状态；动作结果另外按当前请求匹配。到期将视角和录像状态置为未知，参数保留最近确认缓存并标记为离线参考值。写入失败时停止余下分段，已部分写出的动作进入结果不确定状态，后续操作由用户重新提交。
+相机侧同一时刻等待一个命令，参数与拍照、对焦、图像源、录像、重启程序、退出程序共用此通道。相机、回中和 SD 查询分别采用 3.5 s 截止时间。有效负载内层回应保持 `sdkResponding` 10 s，并通知界面更新在线状态；动作结果另外按当前请求匹配。到期将视角和录像状态置为未知，参数保留最近确认缓存并标记为离线参考值。写入失败时停止余下分段，已部分写出的动作进入结果不确定状态，后续操作由用户重新提交。
 
 **单按钮录像**：`toggleVideoRecording()` 与 QML 使用同一 `recordingStopRequired` 判断下一次动作。开始已提交或本地启动后即保留停止方向；开始 pending 时再次点击可排队停止。停止 pending 内再次点击不重复排队，停止拒绝/超时后保留停止方向；确认停止后清除远端意图。若只有未确认的停止请求，后续同方向 STOP ACK 可确认停止；曾有未确定的 START 时仍保留未知结果，等待新的端点会话。
 
@@ -765,42 +773,91 @@ F0 E0 | JSON 字节数 LE16 | UTF-8 紧凑 JSON | 00 | F1 E1
 
 **SD 状态**：配置有效后立即查询一次，随后每 10 s 独立查询容量与在线状态。成功回执的 `total_capacity`、`free_capacity` 均为合法整数，且总量大于 0、剩余量处于 0～总量时，发布 `sdCardStatusKnown=true`、`sdCardInserted=true`。零容量、拒绝、坏字段和超时发布未确认；状态有效期 25 s。SD 圆点据此表示卡容量是否已确认可读。
 
-**设备校时**：入口位于 Rouke 设置的独立“设备校时”页面，与相机参数、测距拍照同级。设置页统一使用“机载电脑”（`osdk`）和“载荷设备”（`psdk`）作为设备名称，控制页的设备分组标题也使用“载荷设备”。校时页显示本机当前时间与时区，并为两个设备分别显示提交时间、确认状态和“同步时间”按钮。有效 UDP 控制端点即可手动提交；每个按钮只检查本目标是否正在等待，不依赖另一设备在线状态或相机参数命令的等待状态。
+**设备校时**：入口位于 Rouke 设置的独立“设备校时”页面，与相机参数、测距拍照同级。设置页统一使用“机载电脑”（`osdk`）和“载荷设备”（`psdk`）作为设备名称，控制页的设备分组标题也使用“载荷设备”。校时页显示本机当前时间与时区，并为两个设备分别显示提交时间、确认状态和“校时”按钮。手动操作要求有效 UDP 控制端点、本目标没有等待中的校时；机载电脑还需完成首次载荷检测并确定校时路由。两个目标不受对方的校时等待状态或相机参数命令阻塞。校时按钮前使用独立状态灯：本目标收到成功回执时为绿色，未校时、等待及失败时为灰色，再次提交时随本目标状态更新。
 
-启动自动校时由 `RoukeControlManager` 调用 `enableStartupTimeSync()` 开启。Controller 为两个目标分别记录通信确认和启动任务执行状态，谁先确认通信，谁先提交一次校时：
+校时 IP 使用 `roukeUdpHost`（默认 `192.168.144.110`）。手动操作读取 `_onboardTimeSyncPort` 缓存，不在点击时重新探测；自动任务按照本轮机载电脑上线后的载荷心跳观察结果选择端口。两种入口最终调用 `_synchronizeTime()`，按本次选定端口提交：
 
-| 目标 | 首次连接确认依据 |
+| 入口 / 对象 | 选路条件 | 目的端口 / 执行路径 |
+|---|---|---|
+| 自动 / 机载电脑 `osdk` | 机载电脑在线，载荷心跳有效 | `roukeUdpPort`（默认 8888） |
+| 自动 / 机载电脑 `osdk` | 机载电脑持续在线，观察满 10 s 仍无载荷心跳 | 固定端口 14603，由机载电脑的独立服务处理 |
+| 手动 / 机载电脑 `osdk` | 首次载荷检测中 | 缓存为 0，等待有效载荷回应或 10 s 检测超时 |
+| 手动 / 机载电脑 `osdk` | 收到有效载荷通信 | 缓存原控制端口，默认 8888 |
+| 手动 / 机载电脑 `osdk` | 首次检测超时，或有效载荷通信连续失联 10 s | 缓存 14603 |
+| 自动或手动 / 载荷设备 `psdk` | 满足对应入口的提交条件 | 原控制端口，默认 8888 |
+
+手动选路使用 `_responseTimer` 维护的有效载荷通信状态，自动选路使用独立的载荷心跳状态，均不使用视频状态。一次请求的全部 53022 分片发往同一端口，`TimeSyncState::remotePort` 保存该端口直到本次确认结束；路由或设备在线状态在等待期间变化时，本次回执仍按提交时的端口匹配。相机、云台和参数查询继续使用原控制端口。
+
+**独立心跳发现**：`RoukeControlManager` 调用 `enableStartupTimeSync()` 启用自动检测。`RoukePayloadController::setConfiguration()` 建立有效 UDP 端点后，通过 `_probeStartupTimeSyncPeers()` 立即发送一次查询，随后每 5 s 发送：
+
+| 目的地址 | 查询目标 | 用途 |
+|---|---|---|
+| `roukeUdpHost:14603`，默认 `192.168.144.110:14603` | `target=osdk` | 向 `ai-box-time-sync` 登记 QGC 回传端点，接收机载电脑持续心跳 |
+| `roukeUdpHost:roukeUdpPort`，默认 `192.168.144.110:8888` | `target=psdk` | 向原通信路由登记 QGC 回传端点，接收载荷心跳与命令回执 |
+
+两项查询均使用 M400 3.6.10 `get_version`，请求信封为 `source=msdk`、`type=req`、`code=0`、`data={}`。机载电脑的 `ai-box-time-sync` 收到查询后，记录实际 UDP 源 IP 和源端口，从 14603 持续向该端点发送 M400 3.6.8 心跳：
+
+```json
+{"cmd":"heartbeat","code":0,"data":{},"msg":"","source":"osdk","target":"msdk","type":"req"}
+```
+
+请求与心跳均由 MAVLink 2 消息 53022 承载。QGC 发送身份为 `SYSID=255、COMPID=190`；14603 服务发送身份为 `SYSID=1、COMPID=192`，`payload_addr` 与查询一致。QGC 使用同一个 UDP socket 收发，本地端口默认由系统分配；服务随新查询更新回传端点，因此 QGC 重开、端口重建或网络地址变化后可重新建立心跳回路。查询在自动校时完成后继续发送，用于发现后上电的机载电脑和重新登记回传地址。服务持续发送心跳，QGC 无需回复心跳 ACK。
+
+**通信周期与自动提交**：自动任务使用两个设备各自的心跳时间，不依赖视频显示或参数查询结果。
+
+`_timeSyncPeers` 为两个设备分别记录单调时间 `lastSeen`、在线状态 `online`、周期号 `cycle` 和本轮自动提交标记 `submitted`。在线依据如下：
+
+| 目标 | 更新本设备在线时间的报文 |
 |---|---|
-| 机载电脑 | `source=osdk` 的合法心跳、`get_version` 回执或校时回执；也支持载荷心跳明确报告布尔值 `data.isOsdkOnline=true` |
-| 载荷设备 | `source=psdk` 的完整合法内层报文，包括心跳、`get_version` 及其他命令回执 |
+| 机载电脑 | 配置 IP 的 14603 端口发来的合法 53022 心跳：`source=osdk`、`target=msdk`、`type=req`、`cmd=heartbeat`、`code=0`，身份为 `SYSID=1、COMPID=192` |
+| 载荷设备 | 配置 IP 的原控制端口发来的合法 53022 心跳：`source=psdk`、`target=msdk`、`type=req`、`cmd=heartbeat`、`code=0` |
 
-端点配置有效后，对尚未确认通信、且尚未执行启动校时的目标，每 5 s 独立发送一次 M400 3.6.10 `get_version` 查询，首轮也在 5 s 后执行。查询使用 `source=msdk`、相应 `target`、`type=req`、`data={}`，通过同一 53022 UDP 端点发送；不占用相机、云台或校时的等待通道。机载电脑直接通过自身回执建立通信确认，载荷未连接时仍可独立完成校时。某目标确认通信或已手动提交校时后，停止该目标的版本查询；端点关闭时停止查询，重新启用后仅继续未执行的启动任务。
+`_noteTimeSyncPeer()` 在设备首次出现或离线后重新出现心跳时开启新周期，只重置该设备的自动提交标记；持续心跳刷新 `lastSeen`。版本回执按版本消息处理，校时回执按当前校时请求处理。
 
-上述报文通过已配置 UDP 来源、MAVLink CRC、负载地址、内层帧和路由检查后，`_scheduleStartupTimeSync()` 在当前接收批次结束时提交校时。每个目标在本次程序运行中自动尝试一次；此前已在有效端点手动提交过的目标记为已执行启动任务。发送失败、拒绝或超时后，由用户在设备校时页手动补发。
+自动调度通过 `_scheduleStartupTimeSync()` 执行：
 
-版本查询回执只确认设备通信，校时结果由该目标的 `time_sync` 回执确认。普通飞控 MAVLink 心跳不触发设备校时；一台设备等待或超时，不影响另一台设备的发现、自动校时及手动操作。
+1. 首次收到机载电脑心跳时，启动固定 10 s 的 `_onboardTimeSyncObservation`。后续机载电脑心跳保持在线状态，观察截止时间固定。
+2. 载荷已有有效心跳，或在观察期内出现心跳时，经原控制端口为本轮尚未提交的机载电脑和载荷设备各发送一次 `time_sync`。载荷先上线时保存其状态，等机载电脑心跳到达后调度。
+3. 观察满 10 s，机载电脑仍在线且未收到有效载荷心跳时，仅向 14603 发送一次 `target=osdk` 校时，由 `ai-box-time-sync` 执行。
+4. 载荷稍后上线时，经原控制端口补发一次 `target=psdk` 校时；机载电脑保留本轮提交状态。
+5. 每个设备每个通信周期自动提交一次。发送失败、设备拒绝或超时后保留结果，后续可从设置页手动同步。
 
-手动调用路径为 `RoukeCameraSettings` → `RoukeControlManager::synchronizeTime(target)` → `RoukePayloadController::synchronizeTime(target, localTime)` → `_writeCommand()`。Controller 在调用时取得本机当地时间，将年、月、日及 24 小时制时、分、秒分别填入整数 `year/month/day/hour/minute/second`；通过现有 53022 独立 UDP、连续分片和当前 `payload_addr` 发送。校时沿用 M400 3.6.1，目标由内层路由字段选择：
+`_timeSyncPeerTimer` 每秒检查心跳有效期，连续 10 s 无本设备心跳即转为离线；新心跳开启下一周期。QGC 持续打开时，无人机断电再上电会重新进入检测；若此次未安装载荷，机载电脑的 10 s 观察结束后使用 14603。单个设备重新上线时，另一个仍在线设备保留本轮提交状态。协议以心跳静默 10 s 划分通信周期，因此超过 10 s 的断链恢复也会开启新周期，短于 10 s 的断电重启可能仍属于原周期。QGC 重开时重新建立周期；同一远端 IP、端口及负载地址的短暂端点重建保留周期与最近结果，按已流逝的心跳时间继续判断。
+
+接收与调度均运行在 Controller 所在线程的事件循环中，由 `readyRead` 和定时器配合。收到的数据先完成来源端点、MAVLink CRC、负载地址及内层信封检查，再更新心跳状态；调度遇到待接收报文时，等正常接收完成后再提交校时。机载电脑心跳只更新自身周期，载荷控制栏在线状态仍由载荷通信维护。手动校时不修改自动提交标记；同一目标已有手动请求等待时，自动任务在该请求结束后重新检查条件，两个目标各自独立等待。
+
+日志 `ROUKE_TIME_SYNC` 用 `peer-online/peer-offline` 和 `cycle` 标识各设备周期变化；`online-payload-present` 表示载荷在线时的机载电脑自动校时，`online-direct` 表示独立端口自动校时，`online-payload` 表示载荷自动校时。提交记录目标、周期及选定端口，发送记录 `peer`、`remotePort`、`payloadResponding`，回执和超时记录本轮端口及结果。
+
+手动调用路径为 `RoukeCameraSettings` → `RoukeControlManager::synchronizeTime(target)` → `RoukePayloadController::synchronizeTime(target, localTime)` → `_synchronizeTime()` → `_writeCommand()`；自动调度直接将观察结果选定的端口交给 `_synchronizeTime()`。Controller 在实际提交时取得本机当地时间，将年、月、日及 24 小时制时、分、秒分别填入整数 `year/month/day/hour/minute/second`；通过现有 53022 独立 UDP、连续分片和当前 `payload_addr` 发送。校时沿用 M400 3.6.1，目标由内层路由字段选择：
 
 | 校时对象 | 请求信封 | 对应回执 |
 |---|---|---|
 | 机载电脑 | `source=msdk`、`target=osdk`、`type=req`、`cmd=time_sync` | `source=osdk`、`target=msdk`、`type=ack`、`cmd=time_sync` |
 | 载荷设备 | `source=msdk`、`target=psdk`、`type=req`、`cmd=time_sync` | `source=psdk`、`target=msdk`、`type=ack`、`cmd=time_sync` |
 
-`timeSyncStates` 按 `osdk/psdk` 分开保存状态、本机提交时间和结果文字，并通过 `stateChanged` 更新 QML。每个目标独立等待 3.5 s；回执通过来源端点、负载地址、路由、命令和请求版本匹配后，`code=0` 进入 `success`，`code=1` 进入 `failed`，无回执进入 `timeout`。某目标存在超时、部分发送或连接中断的未确认请求时，后续回执标记为 `uncertain`，界面提示核对设备时间。同一远端 IP、端口和负载地址的端点重建保留最近结果，正在等待的校时改为中断失败；切换远端设备清除显示状态，启动任务执行标记继续保留。
+`timeSyncStates` 按 `osdk/psdk` 分开保存状态、本机提交时间、结果文字、`routeReady` 和 `routePort`，通过 `stateChanged` 更新 QML。机载电脑检测中 `routeReady=false`，按钮暂不可用并显示检测状态；路由确定后恢复原有校时按钮状态，载荷设备按钮独立工作。每次校时请求完整发送成功后，清除本目标上一轮的未确认标志、递增本地请求版本，并独立等待 3.5 s。回执通过来源 IP、本次请求目的端口、负载地址、路由、命令和请求版本匹配后，`code=0` 进入 `success`，显示“设备已确认校时”；`code=1` 进入 `failed`，显示设备拒绝；无回执进入 `timeout`。超时、发送失败或连接中断后，用户可重新点击“校时”，新一轮使用已更新的缓存路由，并根据自己的回执更新结果。未重新提交时，迟到回执不覆盖已有结果。
+
+同端点重建时保留最近结果，等待中的请求改为中断失败，切换远端设备时重新建立状态。协议回执未携带请求编号或校准后的时间，QGC 按目标、命令和当前等待窗口关联回执；本地请求版本用于隔离已开始接收的旧分片和同批旧报文。“设备已确认校时”表示收到本次等待窗口内的成功 ACK。
 
 校时使用 PC 或 Android 的当地日期时间，部署时先设置正确的本机时间和时区。Controller 在实际提交时取得年、月、日、时、分、秒，按 M400 字段直接发送给目标设备。
 
-**载荷程序控制**：入口为“柔克相机控制栏 → 设置 → 控制”，提供“重启程序”和“退出程序”。退出用于进入载荷后台更新执行文件前终止载荷应用。两项操作按统一样式上下排列，页面保留操作按钮与各自执行结果；有效 UDP 控制端点且相机命令通道空闲时允许点击。
+**云台速度设置**：入口为“应用设置 → 飞行视图 → Rouke”和“Rouke 控制栏 → 设置 → 控制 → 云台速度”。控制页的 `SpeedLimitRow` 直接使用 `QGroundControl.corePlugin.gimbalControlSettings` 暴露的 `roukeYawSpeedLimit` 和 `roukePitchSpeedLimit`，对应 CH11 偏转与 CH12 俯仰的满杆速度上限。两个入口共用 Fact、元数据和持久化值；任一入口写入后，另一入口通过 Fact 变更信号同步显示。
+
+每轴以“最大速度标题、当前档位、数值框、应用按钮”组成一行，沿用浅灰蓝输入底色与细边框。速度输入框使用内置 `QGC Camera Numeric` 半粗数字字体，保留原数字字形并统一两侧留白，关闭字偶距和额外字距；数字间的可见间隔一致，标题及其他参数框沿用原字体。数字字体由 `custom/tools/generate_camera_numeric_font.py` 从现有相机字体生成，通过 QRC 加载。数值框从 Fact 的 `min/max` 读取合法范围 35～525；点击“应用”或按 Enter 将合法整数写入 `rawValue`，档位按 `floor(rawValue / 35)` 显示。输入未改变时应用按钮禁用，范围提示集中放在分组底部。页面打开时读取当前 Fact 值，已保存的速度和应用设置保持一致；载荷离线时仍可修改该本地设置。
+
+更新路径为 `SpeedLimitRow` → `SettingsFact::rawValue` → `rawValueChanged` → `RoukeControlManager::_gimbalSettingsChanged()` → `RoukeGimbalController::setConfiguration()`。SettingsFact 保存配置，Manager 更新两轴上限及反向状态，通道控制器按新上限处理后续杆量。云台速度设置使用本地 Fact 更新流程；相机参数读取、写入和设备回执由各自命令通道处理。
+
+**载荷程序控制**：入口为“柔克相机控制栏 → 设置 → 控制”，在“载荷设备”分组中提供“退出程序”按钮及执行结果。退出用于进入载荷后台更新执行文件前终止载荷应用；有效 UDP 控制端点且相机命令通道空闲时允许点击。
 
 | 操作 | Manager / Controller 入口 | M400 命令 | 页面状态 |
 |---|---|---|---|
-| 重启程序 | `restartPayloadProgram()` | 3.6.6 `program_restart` | `programRestartStatus` |
 | 退出程序 | `exitPayloadProgram()` | 3.6.7 `program_exit` | `programExitStatus` |
 
-Manager 先取消当前遥控云台输入，再交给 Controller 发送请求。两条命令均固定 `source=msdk`、`target=psdk`、`type=req`、`code=0`、`data={}`，复用独立 UDP 端点、MAVLink 53022 和内层分帧处理，一次点击提交一次。提交后清除未发送的参数读取队列，结束本轮三个参数初始化阶段及负载启动校时任务；后续参数读取可从设置页手动触发。
+Manager 先取消当前遥控云台输入，再交给 Controller 发送 `program_exit` 请求。请求固定 `source=msdk`、`target=psdk`、`type=req`、`code=0`、`data={}`，复用独立 UDP 端点、MAVLink 53022 和内层分帧处理，一次点击提交一次。提交后清除未发送的参数读取队列，结束本轮三个参数初始化阶段，并抑制载荷自动校时，包括尚未收到首次载荷心跳的情况；载荷心跳连续静默 10 s 后重新出现时解除抑制，开始新的载荷通信周期。后续参数读取可从设置页手动触发。
 
-两项状态独立保存并通过 `stateChanged` 驱动页面，共用相机通道保证重启和退出互斥。提交后为 `pending`，等待期间两个按钮均禁用；匹配 `source=psdk`、`target=msdk`、`type=ack`、对应 `cmd` 的当前回执后，`code=0` 为 `success`、拒绝为 `failed`。收到匹配的成功回执后，分别显示绿色“重启指令已确认”或“退出指令已确认”；重启后的设备可用状态继续由实际通信判断。3.5 s 未收到回执为 `timeout`，发生过超时或部分发送的后续成功回执沿用命令通道的 `uncertain` 状态，页面提示核对载荷后台。两条命令均由用户操作触发，不自动重发；页面打开、切换、重新打开均只显示状态。
+退出状态通过 `stateChanged` 驱动页面。提交后为 `pending`，等待期间按钮禁用；匹配 `source=psdk`、`target=msdk`、`type=ack`、`cmd=program_exit` 的当前回执后，`code=0` 为 `success`、拒绝为 `failed`。成功时显示绿色“退出指令已确认”。3.5 s 未收到回执为 `timeout`，发生过超时或部分发送的后续成功回执沿用命令通道的 `uncertain` 状态，页面提示核对载荷后台。命令由用户点击触发，不自动重发；页面打开、切换、重新打开均只显示状态。
+
+后端提供 `restartPayloadProgram()` 和 `programRestartStatus`，对应 M400 3.6.6 `program_restart`，与退出命令共用相机请求通道；当前设置页只绑定退出操作及其状态。
 
 **遥控云台**：`RoukeGimbalController` 将 CH11/12 映射为速度，CH14 回中前先停止连续速度；轴输入要求新鲜和归中解锁，控制端点有效时发送。通道门槛、映射公式和停止周期集中见 [3.7](#unirc)；顶部 MAVLink 云台的 CH10 由独立姿态协调器管理。
 
@@ -812,8 +869,8 @@ Manager 先取消当前遥控云台输入，再交给 Controller 发送请求。
 |---|---|
 | `Gimbal/GimbalControlSettings.h/.cc`、JSON；`UI/AppSettings/GimbalControlSettingsGroup.qml` | 连接端点、地址码、速度上限和反向 Fact |
 | `FlightDisplay/RoukeCameraControl.qml` | 一级栏动作、图像源菜单、录像按钮、设置弹层生命周期 |
-| `FlightDisplay/RoukeCameraSettings.qml`、`RoukeCameraParameter.qml`、`RoukeCameraButton.qml` | 竖向导航、四个独立滚动设置页、草稿/报告值、读取与应用门控、重启及退出程序动作与结果；新增参数同步修改此处与后端参数表 |
-| `Gimbal/RoukeControlManager.h/.cc` | QML 接口、启动校时与手动校时、`restartPayloadProgram()/exitPayloadProgram()`、状态转发、初始化与 Video 2 首帧通知、SD 轮询、本地照片和录像 |
+| `FlightDisplay/RoukeCameraSettings.qml`、`RoukeCameraParameter.qml`、`RoukeCameraButton.qml` | 竖向导航、四个独立滚动设置页、草稿/报告值、读取与应用门控、共享速度 Fact 编辑、退出程序动作与结果；新增相机参数同步修改此处与后端参数表 |
+| `Gimbal/RoukeControlManager.h/.cc` | QML 接口、设备在线校时与手动校时、`restartPayloadProgram()/exitPayloadProgram()`、状态转发、初始化与 Video 2 首帧通知、SD 轮询、本地照片和录像 |
 | `Gimbal/RoukePayloadController.h/.cc` | 有限参数队列、确认缓存与写后回读；双目标 `synchronizeTime()/timeSyncStates()`、`programRestartStatus()/programExitStatus()`、连接判定与 `_scheduleStartupTimeSync()`；`setConfiguration()`、`sendCommand()`、`_writeCommand()`、接收/ACK 与请求生命周期 |
 | `Gimbal/RoukeProtocol.h/.cc` | JSON 信封及请求目标、内层帧、128 字节切分、`StreamDecoder` |
 | `Gimbal/RoukeRawMavlinkTrace.h`；`RoukePayloadController.cc`、`CustomPlugin.cc` 的原始观察入口 | 限量 HEX、商家样例精确匹配和每入口累计诊断；不参与业务接纳 |
@@ -1132,16 +1189,16 @@ v ∈ [1400,1600]：speed = 0
     speed = sign(offset) × level × 35 × (反向 ? -1 : 1)
 ```
 
-满量程采用 SDK 默认 1050～1950，中值为 1500；死区外的剩余行程为 350，超出标称端点但仍在合理范围内的值按满量程饱和。yaw/pitch 默认上限均为 350，即 10 档，两轴均可设置到最高 525（15 档），滚转固定 0。以下为默认上限且未启用反向时，同一通道输入分别映射到两轴的结果：
+满量程采用 SDK 默认 1050～1950，中值为 1500；死区外的剩余行程为 350，超出标称端点但仍在合理范围内的值按满量程饱和。yaw 默认上限为 350（10 档），pitch 默认上限为 105（3 档），两轴均可设置到最高 525（15 档），滚转固定 0。以下为默认上限且未启用反向时，同一通道输入分别映射到两轴的结果：
 
 | 通道输入 | yaw 协议值 | pitch 协议值 | 含义 |
 |---|---|---|---|
-| 1050 | -350 | -350 | 反方向满杆 |
+| 1050 | -350 | -105 | 反方向满杆 |
 | 1399 | -35 | -35 | 刚越过负向死区，最低有效档 |
 | 1400～1600 | 0 | 0 | 中位停转 |
 | 1601 | 35 | 35 | 刚越过正向死区，最低有效档 |
-| 1775 | 175 | 175 | 死区外半行程，按最近整数档取整 |
-| 1950 | 350 | 350 | 正方向满杆 |
+| 1775 | 175 | 70 | 死区外半行程，按最近整数档取整 |
+| 1950 | 350 | 105 | 正方向满杆 |
 
 `sendGimbalSpeed()` 在发送入口校验两轴：接受 0 或绝对值在 35～525 内的整数，对范围内非 35 倍数按有符号整数除法对齐后再编码。成功 ACK 依据命令及 `code` 判断，回执中的速度字段按设备报告值保存，供协议诊断使用。
 
@@ -1405,7 +1462,7 @@ Fuel 详情按字段可用性显示剩余量、最大量、消耗量、流量和
 
 #### 3.11.1 设计与职责
 
-通信定制包括首次部署的默认 UDP 配置、车辆初始化期间的元数据下载策略和 Android USB 串口适配。默认配置写入原生 `LinkConfiguration`，文件下载提供有限等待及缓存回退，Java 串口实现原生 JNI 约定；实际链路管理、MAVLink 收发和 Vehicle 建立继续由 QGC 原生层负责。
+通信定制包括首次部署的默认 UDP 配置、车辆初始化期间的元数据下载策略和 Android USB 串口适配。默认配置写入原生 `LinkConfiguration`，文件下载按连接模式选择有效缓存或重新获取，并提供有限等待，Java 串口实现原生 JNI 约定；实际链路管理、MAVLink 收发和 Vehicle 建立继续由 QGC 原生层负责。
 
 原生飞控链路使用本节的 `local` 配置；A8 SDK 与 Rouke 控制 UDP 的端点分别由相机设置管理，见对应模块。
 
@@ -1448,28 +1505,28 @@ USB 串口需要设备处于 USB Host、支持数据的线缆/OTG 连接、可�
 
 连接进度使用阶段权重计算，总权重为 18。组件信息位于约 16.7%～44.4%，事件元数据子阶段对应 `(3 + 5 × 3/6) / 18 ≈ 30.6%`。此阶段准备事件描述及翻译，随后进入飞控参数值读取。
 
-`custom/src/Vehicle/ComponentInformation/ComponentInformationManager.cc` 负责资源上下文，`custom/src/Utilities/FileSystem/` 负责持久缓存、下载和完成通知。资源按以下规则加载：
+**加载模式。** 入口为“应用设置 → 常规 → 飞控说明资源 → 每次连接时联网更新”。开关默认关闭，使用 `QSettings` 的 `ComponentMetadata/ForceRefreshEnabled` 保存；开启后保持开启，重新连接和重启应用均不自动关闭。`CustomPlugin::metadataResourceRefreshEnabled` 向 QML 提供读写及变化通知。
 
-| 资源 / 阶段 | 加载规则 |
-|:---|:---|
-| 飞控元数据 JSON | 按类型及飞控提供的 CRC 查询原生 `QGCCompInfoCache`；匹配时直接复用，缺失时通过飞控指定地址获取 |
-| HTTP(S) 翻译索引与语言文件 | `ComponentMetadataCache` 持久保存匹配资源，后续连接直接读取；更新由资源标识变化、缓存缺失或用户主动操作触发 |
-| 资源匹配 | 上下文包含组件、元数据类型、主/备用 CRC 与地址、翻译索引地址及系统语言；具体下载 URL 与上下文共同生成 SHA-256 缓存键 |
-| 数据落盘 | 索引校验当前语言的资源地址，语言文件校验 TS 结构；XZ/LZMA 先解压校验，再原子保存原始文件内容、后缀、摘要及刷新版本 |
-| 网络等待 | 元数据与翻译的单次网络请求最多 15 s，覆盖连接、重定向和接收；通用 HTTP(S) 下载采用 30 s 无数据超时 |
-| HTTP 完成与错误 | 统一在 reply 结束时发出一次 `downloadComplete`，异常状态码、关闭的响应和落盘失败均返回错误；超时日志记录请求地址 |
+| 开关状态 | 已有匹配且有效的缓存 | 缓存缺失、不匹配或损坏 | 下载失败 |
+|:---|:---|:---|:---|
+| 关闭 | 直接读取，不发 HTTP 请求，不受联网状态、HTTP 有效期或旧刷新标记影响 | 从飞控提供的地址重新获取 | 返回资源加载错误，不以无效缓存代替 |
+| 开启 | 跳过所有本地资源缓存，每次连接重新获取 | 从飞控提供的地址重新获取 | 返回资源加载错误，不回退旧缓存 |
 
-这里的 CRC（循环冗余校验值）由飞控提供，对应元数据文件的内容。QGC 将 CRC、元数据类型和翻译标记组成缓存标签，连接时按标签查找匹配文件；文件内容更新后，飞控应提供相应的新 CRC。
+`ComponentInformationManager::requestAllComponentInformation()` 在真实车辆初始化时调用 `ComponentMetadataCache::beginVehicleSession()`，保存本次连接的模式快照。修改开关应用于下一次车辆连接初始化；正在进行的资源加载使用同一模式。主文件、备用文件、翻译索引和语言文件都遵守该快照。
 
-**手动更新。** 入口为“应用设置 → 常规 → 飞控说明资源 → 下次连接时更新”，使用默认关闭的开关。`CustomPlugin::metadataResourceRefreshPending` 映射 `ComponentMetadataRefreshController` 的待更新状态，开启后安排一次更新，关闭可取消。待更新状态仅在本次应用运行期间保存。
+**元数据 JSON。** Manager 使用飞控声明的 CRC、元数据类型和翻译标记组成文件标签，在 `QGCCompInfoCache` 中查找。`custom/src/Vehicle/ComponentInformation/ComponentInformationCache.cc` 校验缓存索引格式及文件 SHA-256，Manager 进一步检查 JSON 对象结构。正常模式先按主地址、备用地址的顺序检查各自的匹配缓存，任一有效就直接使用；已有备用缓存时无需等待主地址下载失败。两份缓存都不可用或处于强制模式时，才按主地址、备用地址顺序获取。下载成功并完成解压、JSON 检查后写入缓存，相同标签使用原子文件替换，调用方读取本次写入的内容。旧格式缓存通过索引检查后补写内容摘要，继续由 Manager 检查 JSON，兼容已有可用文件。
 
-下一次车辆初始化进入 `ComponentInformationManager::requestAllComponentInformation()` 时，`ComponentMetadataCache::beginVehicleSession()` 消费待更新请求，持久化新的刷新版本，并通知开关自动恢复关闭。该车辆下载器使用本次会话版本更新已缓存的翻译资源，已开始的车辆会话保持原版本。更新失败时复用同一资源标识的旧副本，并记录本轮已尝试；需要重试时再次开启开关。主元数据按飞控提供的文件 CRC 选择，开关关闭时仍按资源标识变化或缓存缺失执行正常获取。
+飞控 CRC 用于匹配固件声明的资源版本，本地 SHA-256 用于检查已保存内容的完整性。缓存保存的是解压后的 JSON，不将其字节 CRC 与压缩文件的声明 CRC 直接比较。固件提供新 CRC 后选择新条目；QGC 升级只要缓存格式兼容即可继续复用，不以应用版本号强制重新下载。没有可用飞控 CRC 的元数据通过来源地址重新获取，不以同 URL 的 HTTP 缓存推断它属于当前固件。
 
-持久缓存采用独立的格式版本，应用版本升级后继续读取兼容格式。缓存读取时校验内容摘要，并按保存的真实后缀恢复临时文件；翻译流程使用缓存文件重新生成当前语言的 JSON。语言选择沿用原生 `QLocale::system().name()`。
+**翻译索引和语言文件。** Manager 将组件、元数据类型、主/备用 CRC 与地址、翻译索引地址及系统语言组成资源上下文。`ComponentMetadataCache` 用上下文和实际 URL 生成缓存键，校验封装版本、内容 SHA-256、尺寸及格式；索引须提供当前语言的 HTTP(S) 地址，语言文件须包含有效 TS 翻译结构。XZ/LZMA 先解压校验，落盘保存原始内容及真实后缀，读取时恢复临时文件供原生翻译流程使用。语言选择沿用 `QLocale::system().name()`。
 
-下载失败后继续原生回退流程：元数据主文件尝试备用地址，翻译失败使用原始 JSON，参数描述缺失时使用固件插件内置元数据；后续参数值通过飞控链路实际读取。各文件分别计算网络等待时限。
+正常模式通过验证后直接返回缓存；强制模式每次请求使用 `AlwaysNetwork`，包括同一连接中的再次请求，不使用持久资源缓存或 Qt HTTP 缓存。成功下载更新持久副本，失败不改变有效旧副本、也不将其作为本次加载结果；用户关闭更新后，后续连接可再次使用匹配的有效副本。
 
-构建由 `custom/CMakeLists.txt` 在应用目标所属目录将原生两个下载器和组件信息 Manager 的 `.cc` 标记为 `HEADER_FILE_ONLY`，加入 custom 同路径实现，并复用原生头文件和 moc。`ComponentMetadataCache` 作为下载器的子对象管理本次请求和临时文件，压缩校验复用原生 `QGCLZMA`。专项回归使用本机 HTTP 服务及磁盘缓存验证加载、更新和回退流程。
+**失败与连接推进。** 元数据和翻译的单次 HTTP(S) 请求最多 15 s，覆盖建立连接、重定向和接收；通用 HTTP(S) 下载采用 30 s 无数据超时。`QGCFileDownload` 在 reply 结束时只发出一次完成通知，异常状态码、超时及落盘失败返回错误。该时限只适用于实际发起的下载，有效缓存命中不进入网络等待。
+
+资源失败后状态机继续推进：主元数据可尝试飞控提供的备用地址；强制模式下备用地址也重新获取。翻译失败可使用本次已取得的未翻译 JSON，参数描述缺失时沿用固件插件内置描述；不将这些降级结果记录为联网更新成功。事件描述或翻译不可用不阻断后续飞控参数值读取，通信初始化不会为等待这些资源而无限停留。
+
+**构建与验证。** `custom/CMakeLists.txt` 将原生两个下载器、组件信息 Manager 和缓存实现的 `.cc` 标记为 `HEADER_FILE_ONLY`，加入 custom 同路径实现，复用原生头文件和 moc。`ComponentMetadataCache` 作为下载器子对象管理会话策略、请求及临时文件，压缩校验复用 `QGCLZMA`。`check_file_download_recovery` 用本机 HTTP 服务验证零请求缓存命中、持续强制更新、超时与禁止回退；`check_component_metadata_cache` 验证旧缓存兼容、摘要校验、同标签替换与写入失败。
 
 #### 3.11.5 状态判读与源码导航
 
@@ -1485,10 +1542,11 @@ USB 串口需要设备处于 USB Host、支持数据的线缆/OTG 连接、可�
 |:---|:---|
 | `custom/src/CustomPlugin.cc` | 启动时调用安装器，调整 UDP AutoConnect 未保存默认值 |
 | `custom/src/Comms/DefaultCommunicationLinkInstaller.h/.cc` | 空配置识别、默认端点和原生配置结构写入 |
-| `custom/src/Utilities/FileSystem/QGCFileDownload.cc`、`QGCCachedFileDownload.cc` | 下载超时、完成通知、重定向与缓存回退 |
-| `custom/src/Utilities/FileSystem/ComponentMetadataCache.h/.cc` | 持久资源匹配、内容校验、原子写入及刷新版本管理 |
-| `custom/src/Vehicle/ComponentInformation/ComponentInformationManager.cc` | 将当前飞控元数据和语言上下文传入翻译资源缓存 |
-| `custom/src/UI/AppSettings/GeneralSettings.qml`、`CustomPlugin.h/.cc` | 手动更新入口及刷新请求提交 |
+| `custom/src/Utilities/FileSystem/QGCFileDownload.cc`、`QGCCachedFileDownload.cc` | 下载超时、完成通知、重定向与按会话模式选择网络策略 |
+| `custom/src/Utilities/FileSystem/ComponentMetadataCache.h/.cc` | 持久资源匹配、内容校验、原子写入及更新模式保存 |
+| `custom/src/Vehicle/ComponentInformation/ComponentInformationManager.cc` | 连接模式快照、元数据 JSON 校验与加载、翻译资源上下文 |
+| `custom/src/Vehicle/ComponentInformation/ComponentInformationCache.cc` | CRC 标签缓存、本地摘要校验、同标签原子替换及 LRU |
+| `custom/src/UI/AppSettings/GeneralSettings.qml`、`CustomPlugin.h/.cc` | 持久更新开关及属性通知 |
 | `custom/android/src/org/mavlink/qgroundcontrol/QGCUsbSerialManager.java` | USB 发现、授权、端口打开、I/O 与资源生命周期 |
 | `custom/CMakeLists.txt` | Android 模板合并、Java overlay 接入检查和下载器实现替换 |
 | `src/Comms/LinkManager.*`、`UDPLink.*`、`SerialLink.*` | 原生链路创建、收发及自动连接 |
@@ -1705,15 +1763,16 @@ ctest --test-dir build/rouke-mavlink-test -C Release --output-on-failure
 
 | 变更范围 | 检查入口 | 主要覆盖 |
 |---|---|---|
-| Rouke 协议与控制 | `check_rouke_payload` | MAVLink 头文件、内层帧、UDP 分片/重组、参数事务、通道控制、校时目标/回执隔离、独立版本查询与连接后一次自动校时、重启/退出报文与互斥及回执状态 |
+| Rouke 协议与控制 | `check_rouke_payload` | MAVLink 头文件、内层帧、UDP 分片/重组、参数事务、通道控制、14603 查询登记与 OSDK/PSDK 心跳判定、10 s 观察及独立通信周期自动校时、晚开机/晚载荷/断电后无载荷重上电、QGC 重开与回传端点更新、手动与自动请求隔离、8888/14603 身份与跨端口分片隔离、重启/退出报文与互斥及回执状态 |
 | A8 SDK 与倍率 | `check_siyi_protocol` | SDK 帧、CRC、命令字段和倍率策略 |
 | 本地媒体 | `check_gimbal_media_session_policy`、`check_gimbal_photo_capture_policy` | 会话状态、拍照源和录像处理规则 |
-| 初始化文件下载 | `check_file_download_recovery` | HTTP 超时、异常状态、重定向、持久离线缓存、资源上下文变化、手动更新与失败回退及完成回调重入 |
+| 初始化文件下载 | `check_file_download_recovery` | HTTP 超时、异常状态、重定向、有效缓存零请求命中、资源上下文变化、持久强制更新与失败不回退、完成回调重入 |
+| 元数据文件缓存 | `check_component_metadata_cache` | 旧格式迁移、SHA-256 完整性、同标签内容替换、写入失败与 LRU |
 | 云台控制与姿态 | `check_gimbal_center_coordinator`、`check_gimbal_mode_sync`、`check_gimbal_heading_telemetry`、`check_gimbal_azimuth_policy`、`check_gimbal_azimuth_provider` | 控制权、模式反馈、姿态有效性与方位角换算 |
 | UniRC | `check_unirc_protocol`、`check_unirc_link_status`、`check_unirc_serial_port` | 帧解析、动作策略、图传数据有效期和串口行为 |
 | 视频恢复与路由 | `check_a8_rtsp_recovery_policy`、`check_android_h265_decoder_route_policy` | 恢复条件、重试和候选选择规则 |
 | 硬解格式适配 | [AndroidHardwareAdapterIntegration](custom/test/VideoManager/VideoReceiver/GStreamer/AndroidHardwareAdapterIntegration/README.md) 独立工程 | 真实 GStreamer parser / decodebin 与生产适配器的输入输出契约 |
-| 相机栏及设置 | `custom/test/FlightDisplay/CameraControlPreviewTest.py`、`RoukeCameraControlTest.py` | 生产 QML 资源、主画面联动与手动选择、在线/离线、动作分发、双列布局、弹窗和滚动 |
+| 相机栏及设置 | `custom/test/FlightDisplay/CameraControlPreviewTest.py`、`RoukeCameraControlTest.py` | 生产 QML 资源、主画面联动与手动选择、在线/离线、动作分发、双列布局、弹窗和滚动；控制页两轴速度与共享 Fact 双向同步、35～525 校验、档位显示、离线修改及小屏大字体适配 |
 | PIP、罗盘及图传界面 | `DualPipResizeTest.py`、`GimbalCompassTest.py`、`GimbalModeUiTest.py`、`UniRcLinkIndicatorTest.py` | 布局、主画面身份、状态绑定和显示条件；分别位于 `custom/test/FlightDisplay/`、`Gimbal/`、`UI/` |
 | 设置页适配 | [FlyViewSettingsLayout](custom/test/UI/FlyViewSettingsLayout/README.md) | 多尺寸、主题、字号、Fact 写回及通道布局 |
 
@@ -1743,7 +1802,7 @@ python custom/test/FlightDisplay/RoukeCameraControlTest.py --output debug/rouke-
 | Viewer3D | OSM / 外部模型加载、坐标配准、飞行器与任务显示；有 WebEngine 的平台检查 Google 来源切换 |
 | 双视频 | 两路同时播放，分别确认实际 decoder 和 sink 出帧；切换主辅窗、缩放、前后台、断网重连时状态正确，正常一路保持工作 |
 | A8 相机 | SDK 在线/离线、倍率能力、点按/长按变倍、拍照、录像启停、SD 状态；视频与控制分别断开后核对界面 |
-| Rouke 相机 | 53022 双向收发；设置页四项读取和逐项写入确认；视角、对焦、回中、拍照、录像切换；控制页重启/退出的载荷执行及回执；离线设置浏览及重连状态 |
+| Rouke 相机 | 53022 双向收发；设置页四项读取和逐项写入确认；视角、对焦、回中、拍照、录像切换；两个入口的速度上限同步及后续通道控制；控制页退出程序的载荷执行及回执；离线设置浏览及重连状态 |
 | 本地媒体 | 两路保存来源正确，图库文件可打开；A8 断流分段续录、Rouke 断流结束；检查退出收尾、容量限制和发布恢复 |
 | 云台姿态与模式 | 控制权申请、回中/俯视、模式设置和回读、外部操作同步；切换 Vehicle / 云台时取消旧动作 |
 | UniRC 输入与动作 | UART2 / Bluetooth 各自验证 16 通道；CH9/10、CH11/12/14 的方向、边沿、中位保护；输入失鲜、禁用、后台与接口切换时停止 |
@@ -1756,31 +1815,41 @@ python custom/test/FlightDisplay/RoukeCameraControlTest.py --output debug/rouke-
 
 ### 4.3 实机日志采集与定位
 
-`custom/tools/` 的采集脚本在 Ubuntu 通过 ADB 运行，不参与应用构建。遥控器连接电脑 USB 会影响现场通信，采用 **插线启动 → 拔线测试 → 接线导出**；无人机、AI 盒子和负载全程保持上电。
+`custom/tools/rouke-diagnostics-capture.sh` 在 Ubuntu 通过 ADB 采遥控器日志，通过 SSH 采机载电脑或载荷日志，不参与应用构建。遥控器 USB 会影响现场通信，采用 **先启动 SSH 采集 → 插线启动 QGC 采集 → 拔线测试 → SSH 导出 → 接线导出 QGC**。SSH 必须走拔掉 USB 后仍可用的独立网络路径。
 
 #### 采集流程
 
-完整操作与日志文件说明见 [Rouke 日志抓取说明](custom/tools/rouke-diagnostics-capture-使用说明.md)。在仓库根目录执行：
+完整操作见 [Rouke 校时诊断采集说明](custom/tools/rouke-diagnostics-capture-使用说明.md)。无载荷和有载荷分别新建一组，记录设备上电、链路接通及载荷心跳出现的时间；启动 SSH 采集前先关闭 QGC 或断开其控制连接，确保采集包含在线探测及自动校时。无载荷测试先确认 QGC 向 14603 发送 `get_version`、服务向实际 QGC 源端点持续返回 OSDK 心跳，再检查首个心跳后 10 s 的校时请求；保持心跳时检查只自动提交一次，断电超过 10 s 后重上电检查新周期。在仓库根目录执行，将账号和地址换成实际值：
 
 ```sh
+osdk_host='user@机载电脑IP'
+bash custom/tools/rouke-diagnostics-capture.sh ssh-start osdk "$osdk_host"
+# 先在 USB 拔出、SSH 可达时启动远端采集，再接上遥控器 USB。
 adb devices
 bash custom/tools/rouke-diagnostics-capture.sh start
-# 等待脚本确认准备完成后拔 USB，待通信恢复，再测试视频、参数与遥控通道。
-# 测试结束接回同一设备。
+# 确认准备完成后拔 USB，待通信恢复，记录自动校时，再对机载电脑手动校时一次。
+bash custom/tools/rouke-diagnostics-capture.sh ssh-finish osdk "$osdk_host"
+# 核对输出的远端结束时间，再接回同一遥控器 USB。
 bash custom/tools/rouke-diagnostics-capture.sh finish
 ```
 
-`start` 在准备阶段重启 QGC 并开启本轮诊断，检查 APK 同一能力标记中的 `schema=5` 和 `reservePolicy=ignored`，以及独立采集会话后提示拔线。脚本与配套 QGC 日志代码一起部署；缺少原始入口诊断或接收策略标记时不进入正式测试。默认采集 20 分钟、主日志约 512 MiB 轮转，视频默认保留 RTSP 协商及关键生命周期日志。`finish` 收尾并导出到 Ubuntu 用户主目录，生成 `rouke-diagnostics-*.tar.gz` 与原始目录；填写 `observation.txt` 记录操作和异常时间，重新打包后提交，具体命令见采集说明。
+`start` 仍在准备阶段重启 QGC，检查 APK 同一能力标记中的 `schema=5` 和 `reservePolicy=ignored`，以及独立采集会话后提示拔线；缺少诊断能力时不进入正式测试。首次超时可手动重试一次，记录目标、次数、QGC 结果及远端实际时间。有载荷组可额外启动 `ssh-start psdk user@host`，并分别执行对应 `ssh-finish`；两组全部包和操作记录一起提交。
+
+SSH 采集在远端后台运行，断开 SSH 后继续，设备掉电或重启会中断。`osdk/psdk` 仅为采集标签；脚本不发送校时、不改设备时间或网络、不重启远端服务、不自动提权。进程/执行文件哈希、socket、路由和 journal 按权限采集；执行文件哈希取自 `/proc/PID/exe`，反映当前运行映像。记录控制进程的 stdout/stderr 去向；若输出到可读普通文件，保存末尾最多 256 KiB，不读取运行中的管道。只有安装 tcpdump 且具备权限时才抓取限定控制端口，缺项写入 `capture-status.txt`。
+
+默认各自采集 20 分钟，QGC 主日志约 512 MiB 轮转。`finish` 导出 `rouke-diagnostics-*.tar.gz`；`ssh-finish` 导出独立的 `rouke-ssh-<role>-*.tar.gz` 并输出结束时间快照，默认均在 Ubuntu 用户主目录，不自动合包。填写 QGC 目录内 `observation.txt` 后重新打包，保留原始日志。
 
 排查视频与控制的相互影响时，固定 A8 的状态，依次执行“停止视频发送/订阅 → 开启 Rouke 视频 → 再停止视频”，每阶段保持 30～60 秒，读取同一相机参数并记录时刻。通过服务端停推或关闭订阅控制收流，对照期间保持 QGC 前台及原有连接状态。
 
 | 可选项 | 用途 |
 |---|---|
 | `ANDROID_SERIAL` | 多台 Android 设备时指定目标 |
-| `ROUKE_CAPTURE_SECONDS` | 采集时长，180～3600 秒 |
-| `ROUKE_CAPTURE_OUTPUT_DIR` | 导出目录 |
+| `ROUKE_CAPTURE_SECONDS` | ADB/SSH 各自采集时长，默认 1200 秒，允许 180～3600 秒 |
+| `ROUKE_CAPTURE_OUTPUT_DIR` | 本地导出目录，默认 `$HOME` |
+| `ROUKE_SSH_PORT` | 可选 SSH 端口；同一目标的启动、查询和导出使用相同设置 |
 | `ROUKE_CAPTURE_VERBOSE_VIDEO=1` | 需要逐帧视频细节时启用；常规通信对照保持默认低日志量 |
 | `status` 子命令 | USB 已连接时查询采集状态 |
+| `ssh-status osdk\|psdk user@host` | 通过 SSH 查询远端采集，支持已有 SSH 配置别名 |
 
 常规 A8 专项仍可使用 `custom/tools/a8-video-capture.sh` 的 `start` / `finish`；默认约 15 分钟，输出 `a8-stability-*.tar.gz`，目录通过 `A8_CAPTURE_OUTPUT_DIR` 设置。结束一轮取证后正常退出并重新打开 QGC，恢复日常日志量。
 
@@ -1788,6 +1857,9 @@ bash custom/tools/rouke-diagnostics-capture.sh finish
 
 | 索引 / 原始数据 | 阅读顺序 | 能确认的节点 |
 |---|---|---|
+| QGC `index-time-sync.txt` | 按 peer-online/peer-offline、cycle、target、trigger、result、code、serial 检查在线周期、自动提交及确认 | 地面站校时请求和确认过程，不能代替读取设备时间 |
+| SSH `clock-samples.txt`、`snapshot-start.txt`、`snapshot-finish.txt`、进程/网络快照 | 用本设备 boot/uptime 对齐约每秒的 epoch/wall，核对进程、可读执行文件哈希、socket 与路由 | 实际系统时间变化及本轮设备运行环境 |
+| SSH `control.pcap*`、`journal.txt`、`capture-status.txt` | 对照控制端口网络包、系统日志与工具/权限缺项 | 对应远端节点的收发和执行证据；缺文件不能视作无通信 |
 | `index-video.txt` | 按 URI、receiver / generation 关联 RTSP 协商 → 压缩源首帧 → decoder 输出 → sink 首帧 | 收流、解码、显示分别进行到哪一步 |
 | `index-payload.txt` | 请求及分片 → 本机 UDP 写出 → 周期接收计数 → 外层 53022 → 内层回应 → 参数确认或超时 | 区分无接收、普通遥测、53022 字段/内层拒绝及有效回执 |
 | `index-53022-raw.txt` | 按进程、`lane/session/sample` 对齐原始字段与 HEX，按同入口 `ROUKE_WIRE_TOTAL` 比较视频开关前后累计量 | 应用入口接收的合法 53022、商家 A1 心跳/C1 尾片样例匹配结果 |
@@ -1795,7 +1867,7 @@ bash custom/tools/rouke-diagnostics-capture.sh finish
 | `index-network.txt`、网络统计与 socket 快照 | 对齐阶段时间，比较网卡字节/丢弃、UDP 错误、socket 队列/丢弃和 CPU 计数增量，核对原生 UDP 的绑定端口及自动学习目标 | 本机接收与处理负载、UDP 连接及端点；按本轮端口/inode 关联 socket，结合系统总量分析 |
 | `device/`、`coverage.txt`、`observation.txt` | 对齐系统时间、USB 插拔、日志覆盖范围与人工现象 | 区分测试区间、环境变化和程序行为 |
 
-索引用于定位，保留原始日志供上下文核对。分析有效测试区间时排除 USB 插拔导致的通信中断，按实际链路恢复时间划分。日志轮转文件应按时间排列，启动和结束补充日志可能与主日志重叠。
+索引用于定位，保留原始日志供上下文核对。排除 USB 插拔导致的通信中断，按实际链路恢复时间划分无载荷/有载荷测试区间。校时可能让日志或 pcap 的墙钟跳变：先按每台设备自身的 boot 标识和 uptime/elapsed 确定顺序，再核对 epoch/wall；不同设备的 uptime 不能直接互减，跨设备按共同命令、目标及报文内容关联。启动和结束补充日志可能与主日志重叠。
 
 `RoukePayloadController` 在 trace 和模块配置启用时每秒输出快照，各行以 `session/report` 关联，配置变更后重新累计。`gapMs` 记录两次快照的实际间隔，用于观察调度停顿。接收统计按以下顺序阅读：
 
@@ -1815,7 +1887,7 @@ bash custom/tools/rouke-diagnostics-capture.sh finish
 
 比较相同 session 的前后快照：`relay` 增长而 `matched` 不增长时查看内层、来源/目标与负载地址拒绝计数；`other` 持续增长时可观察普通遥测回流；接收和快照同时停顿时结合 `gapMs`、进程 CPU 和线程信息检查调度。网络快照用于分析网卡及系统丢弃，抓包用于核对完整网络帧。
 
-跨设备联调按“QGC 提交 UDP → AI 盒子接收和转发 → 负载执行及回复 → QGC 内层处理”对齐各节点日志。关联信息使用本轮请求时间、端点、命令和分片内容。
+跨设备联调按目标分别核对 QGC 提交、机载端接收/分发、目标执行及回执；实际经过哪些进程，以本轮抓包和进程记录为准。校时联调最终核对目标设备的真实系统时间，不能只用 QGC 成功状态替代。
 
 ---
 

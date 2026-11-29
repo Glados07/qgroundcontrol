@@ -12,25 +12,16 @@
 #include <QtCore/QJsonDocument>
 #include <QtCore/QJsonObject>
 #include <QtCore/QSaveFile>
+#include <QtCore/QSettings>
 #include <QtCore/QStandardPaths>
 #include <QtCore/QTemporaryFile>
 #include <QtCore/QTimer>
 #include <QtCore/QXmlStreamReader>
-#include <limits>
 
 QGC_LOGGING_CATEGORY(ComponentMetadataCacheLog, "gcs.custom.utilities.componentmetadatacache")
 
 namespace {
-QString refreshMarkerPath()
-{
-    return QDir(QStandardPaths::writableLocation(QStandardPaths::CacheLocation))
-        .filePath(QStringLiteral("QGCComponentMetadataRefresh"));
-}
-quint64 refreshGeneration()
-{
-    QFile marker(refreshMarkerPath());
-    return marker.open(QIODevice::ReadOnly) ? marker.read(64).trimmed().toULongLong() : 0;
-}
+constexpr const char *refreshSettingKey = "ComponentMetadata/ForceRefreshEnabled";
 constexpr qint64 maximumResourceSize = 64 * 1024 * 1024;
 
 QString digest(const QByteArray &bytes)
@@ -101,7 +92,6 @@ ComponentMetadataCache::ComponentMetadataCache(const QString &directory,
                                              QGCFileDownload *downloader, QObject *parent)
     : QObject(parent)
     , _directory(directory + QStringLiteral("-resources-v1"))
-    , _generation(refreshGeneration())
     , _downloader(downloader)
 {
 }
@@ -119,11 +109,17 @@ ComponentMetadataRefreshController *ComponentMetadataRefreshController::instance
     return &controller;
 }
 
-void ComponentMetadataRefreshController::setPending(bool pending)
+ComponentMetadataRefreshController::ComponentMetadataRefreshController()
+    : _enabled(QSettings().value(QLatin1String(refreshSettingKey), false).toBool())
 {
-    if (_pending == pending) return;
-    _pending = pending;
-    emit pendingChanged();
+}
+
+void ComponentMetadataRefreshController::setEnabled(bool enabled)
+{
+    if (_enabled == enabled) return;
+    _enabled = enabled;
+    QSettings().setValue(QLatin1String(refreshSettingKey), enabled);
+    emit enabledChanged();
 }
 
 bool ComponentMetadataCache::beginVehicleSession(QGCCachedFileDownload *downloader)
@@ -132,25 +128,14 @@ bool ComponentMetadataCache::beginVehicleSession(QGCCachedFileDownload *download
     if (!cache || cache->_inFlight) return false;
     if (cache->_vehicleSessionStarted) return true;
     cache->_vehicleSessionStarted = true;
-    cache->_generation = refreshGeneration();
-    auto *controller = ComponentMetadataRefreshController::instance();
-    if (!controller->pending()) return true;
-
-    const auto advanceGeneration = [cache]() {
-        if (cache->_generation == std::numeric_limits<quint64>::max()) return false;
-        const QString path = refreshMarkerPath();
-        if (!QDir().mkpath(QFileInfo(path).absolutePath())) return false;
-        const QByteArray next = QByteArray::number(cache->_generation + 1);
-        QSaveFile marker(path);
-        return marker.open(QIODevice::WriteOnly) && marker.write(next) == next.size() && marker.commit();
-    };
-    if (!advanceGeneration()) {
-        qCWarning(ComponentMetadataCacheLog) << "Could not schedule metadata resource refresh for this vehicle";
-        return false;
-    }
-    ++cache->_generation;
-    controller->setPending(false);
+    cache->_forceRefresh = ComponentMetadataRefreshController::instance()->enabled();
     return true;
+}
+
+bool ComponentMetadataCache::forceRefresh(QGCCachedFileDownload *downloader)
+{
+    const auto *cache = downloader->findChild<ComponentMetadataCache *>(QString(), Qt::FindDirectChildrenOnly);
+    return cache && cache->_forceRefresh;
 }
 
 QString ComponentMetadataCache::decompressTranslationIndex(const QString &sourceFile)
@@ -188,7 +173,6 @@ bool ComponentMetadataCache::readEntry(const QString &key, Entry &entry) const
         || digest(entry.bytes) != object.value(QStringLiteral("sha256")).toString()) {
         return false;
     }
-    entry.generation = object.value(QStringLiteral("generation")).toString().toULongLong();
     entry.suffix = object.value(QStringLiteral("suffix")).toString();
     if (entry.suffix.size() > 16) return false;
     for (const QChar c : entry.suffix) {
@@ -199,15 +183,12 @@ bool ComponentMetadataCache::readEntry(const QString &key, Entry &entry) const
 
 bool ComponentMetadataCache::writeEntry(const QString &key, const QByteArray &bytes, const QString &suffix) const
 {
-    Entry current;
-    if (readEntry(key, current) && current.generation > _generation) return true;
     if (bytes.isEmpty() || bytes.size() > maximumResourceSize || !QDir().mkpath(_directory)) {
         return false;
     }
     const QJsonObject entry {
         {QStringLiteral("version"), 2},
         {QStringLiteral("key"), key},
-        {QStringLiteral("generation"), QString::number(_generation)},
         {QStringLiteral("suffix"), suffix},
         {QStringLiteral("sha256"), digest(bytes)},
         {QStringLiteral("data"), QString::fromLatin1(bytes.toBase64())}
@@ -241,16 +222,15 @@ bool ComponentMetadataCache::download(const QString &url)
                                                   {QStringLiteral("url"), url}}).toJson(QJsonDocument::Compact));
     _inFlight = true;
     Entry entry;
-    if (readEntry(_activeKey, entry)
-        && (entry.generation >= _generation || _refreshAttempted.contains(_activeKey))) {
+    if (!_forceRefresh && readEntry(_activeKey, entry)) {
         const QString file = materialize(entry.suffix, entry.bytes);
-        if (!file.isEmpty()) {
+        if (!file.isEmpty() && resourceIsValid(file, url, _activeContext)) {
             qCDebug(ComponentMetadataCacheLog) << "Using persistent metadata resource" << url;
             QTimer::singleShot(0, this, [this, file]() { complete(file, {}); });
             return true;
         }
+        if (!file.isEmpty()) QFile::remove(file);
     }
-    _refreshAttempted.insert(_activeKey);
     const QList<QPair<QNetworkRequest::Attribute, QVariant>> attributes {
         {QNetworkRequest::CacheLoadControlAttribute, QNetworkRequest::AlwaysNetwork},
         {CustomFileDownloadPolicy::totalTimeoutAttribute, CustomFileDownloadPolicy::componentDownloadTimeoutMs}
@@ -281,20 +261,6 @@ void ComponentMetadataCache::networkCompleted(const QString &remoteFile, const Q
         failure = QStringLiteral("Downloaded metadata resource is not valid JSON or TS XML.");
         QFile::remove(localFile);
         qCWarning(ComponentMetadataCacheLog) << failure << remoteFile;
-    }
-    Entry entry;
-    if (readEntry(_activeKey, entry)) {
-        const QString file = materialize(entry.suffix, entry.bytes);
-        if (!file.isEmpty()) {
-            qCInfo(ComponentMetadataCacheLog) << "Metadata refresh failed; using matching cached resource" << remoteFile;
-            // The explicit refresh was attempted for this resource. Retain its
-            // bytes and consume the request so later connections stay offline.
-            if (!writeEntry(_activeKey, entry.bytes, entry.suffix)) {
-                qCWarning(ComponentMetadataCacheLog) << "Could not record metadata refresh attempt" << remoteFile;
-            }
-            complete(file, {});
-            return;
-        }
     }
     complete({}, failure);
 }

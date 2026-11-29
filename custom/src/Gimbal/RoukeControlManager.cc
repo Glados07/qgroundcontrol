@@ -168,6 +168,7 @@ RoukeControlManager::RoukeControlManager(GimbalControlSettings *settings, QObjec
         emit stateChanged();
         _notifyRecordingSessionStateChanged();
     });
+    connect(&_controller, &RoukePayloadController::tofDistanceChanged, this, &RoukeControlManager::tofDistanceChanged);
     for (Fact *fact : {_settings->roukeEnabled(), _settings->roukeUdpHost(),
                        _settings->roukeUdpPort(), _settings->roukeLocalPort(),
                        _settings->roukePayloadAddress()}) {

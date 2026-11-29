@@ -7,7 +7,7 @@ namespace RoukeGimbalSpeed {
 constexpr int Step = 35;
 constexpr int Maximum = 525;
 constexpr int DefaultYaw = 350;
-constexpr int DefaultPitch = 350;
+constexpr int DefaultPitch = 175;
 
 constexpr bool isValid(int value)
 {

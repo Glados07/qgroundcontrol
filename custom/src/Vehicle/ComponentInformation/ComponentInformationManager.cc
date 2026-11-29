@@ -29,6 +29,16 @@
 
 QGC_LOGGING_CATEGORY(ComponentInformationManagerLog, "qgc.vehicle.components.componentinformationmanager")
 
+namespace {
+bool isMetadataJsonObject(const QString &fileName)
+{
+    QFile file(fileName);
+    constexpr qint64 maximumMetadataSize = 64 * 1024 * 1024;
+    return file.open(QIODevice::ReadOnly) && file.size() <= maximumMetadataSize
+        && QJsonDocument::fromJson(file.readAll()).isObject();
+}
+}
+
 ComponentInformationManager::ComponentInformationManager(Vehicle *vehicle, QObject *parent)
     : StateMachine(parent)
     , _vehicle(vehicle)
@@ -344,24 +354,32 @@ QString RequestMetaDataTypeStateMachine::_downloadCompleteJsonWorker(const QStri
         if (_currentCacheFileTag.isEmpty()) {
             outputFileName = ComponentMetadataCache::decompressTranslationIndex(fileName);
             if (!outputFileName.isEmpty()) QFile::remove(fileName);
-            return outputFileName;
         } else {
             outputFileName = QDir(QStandardPaths::writableLocation(QStandardPaths::TempLocation)).absoluteFilePath(_currentCacheFileTag);
-        }
-        if (QGCLZMA::inflateLZMAFile(fileName, outputFileName)) {
-            QFile(fileName).remove();
-        } else {
-            qCWarning(ComponentInformationManagerLog) << "Inflate of compressed json failed" << _currentCacheFileTag;
-            QFile::remove(outputFileName);
-            outputFileName.clear();
+            if (QGCLZMA::inflateLZMAFile(fileName, outputFileName)) {
+                QFile(fileName).remove();
+            } else {
+                qCWarning(ComponentInformationManagerLog) << "Inflate of compressed json failed" << _currentCacheFileTag;
+                QFile::remove(outputFileName);
+                outputFileName.clear();
+            }
         }
     } else {
         outputFileName = fileName;
     }
 
+    if (outputFileName.isEmpty()) return {};
+    if (!isMetadataJsonObject(outputFileName)) {
+        qCWarning(ComponentInformationManagerLog) << "Downloaded metadata is not a JSON object" << _currentCacheFileTag;
+        QFile::remove(outputFileName);
+        return {};
+    }
+
     if (_currentFileValidCrc) {
         // cache the file (this will move/remove the temp file as well)
-        outputFileName = _compMgr->fileCache().insert(_currentCacheFileTag, outputFileName);
+        const QString cachedFile = _compMgr->fileCache().insert(_currentCacheFileTag, outputFileName);
+        if (cachedFile.isEmpty()) QFile::remove(outputFileName);
+        outputFileName = cachedFile;
     }
     return outputFileName;
 }
@@ -443,7 +461,14 @@ void RequestMetaDataTypeStateMachine::_requestFile(const QString& cacheFileTag, 
     outputFileName.clear();
 
     if (_compInfo->available() && !uri.isEmpty()) {
-        const QString cachedFile = crcValid ? _compMgr->fileCache().access(cacheFileTag) : "";
+        // Both the primary and fallback URI use this path. A forced session
+        // must fetch either source even when its CRC tag already exists.
+        const bool forceRefresh = ComponentMetadataCache::forceRefresh(_compMgr->_cachedFileDownload);
+        QString cachedFile = crcValid && !forceRefresh ? _compMgr->fileCache().access(cacheFileTag) : QString();
+        if (!cachedFile.isEmpty() && !isMetadataJsonObject(cachedFile)) {
+            qCWarning(ComponentInformationManagerLog) << "Ignoring invalid metadata JSON cache" << cacheFileTag;
+            cachedFile.clear();
+        }
 
         if (cachedFile.isEmpty()) {
             qCDebug(ComponentInformationManagerLog) << "Downloading json" << uri;
@@ -460,7 +485,11 @@ void RequestMetaDataTypeStateMachine::_requestFile(const QString& cacheFileTag, 
             } else {
                 connect(_compMgr->_cachedFileDownload, &QGCCachedFileDownload::downloadComplete, this,
                         &RequestMetaDataTypeStateMachine::_httpDownloadComplete);
-                if (_compMgr->_cachedFileDownload->download(uri, crcValid ? 0 : ComponentInformationManager::cachedFileMaxAgeSec)) {
+                // Metadata always comes from the advertised source on a miss,
+                // including files without a CRC. URL-only HTTP cache fallback
+                // cannot establish that bytes match this vehicle's firmware.
+                // Translation resources use their separate scoped cache.
+                if (_compMgr->_cachedFileDownload->download(uri, cacheFileTag.isEmpty() ? ComponentInformationManager::cachedFileMaxAgeSec : 0)) {
                     _downloadStartTime.start();
                 } else {
                     qCWarning(ComponentInformationManagerLog) << "RequestMetaDataTypeStateMachine::_requestFile QGCCachedFileDownload::download returned failure";
@@ -485,6 +514,26 @@ void RequestMetaDataTypeStateMachine::_stateRequestMetaDataJson(StateMachine* st
 {
     RequestMetaDataTypeStateMachine*    requestMachine  = static_cast<RequestMetaDataTypeStateMachine*>(stateMachine);
     CompInfo*                           compInfo        = requestMachine->compInfo();
+    // Prefer either currently advertised, validated cache before attempting
+    // the primary network URI. A cached fallback must not wait for a timeout.
+    if (compInfo->available() && !ComponentMetadataCache::forceRefresh(requestMachine->_compMgr->_cachedFileDownload)) {
+        for (const bool fallback : {false, true}) {
+            const bool crcValid = fallback ? compInfo->crcMetaDataFallbackValid() : compInfo->crcMetaDataValid();
+            const QString candidateUri = fallback ? compInfo->uriMetaDataFallback() : compInfo->uriMetaData();
+            if (!crcValid || candidateUri.isEmpty()) continue;
+            const uint32_t crc = fallback ? compInfo->crcMetaDataFallback() : compInfo->crcMetaData();
+            const QString candidateTag = ComponentInformationManager::_getFileCacheTag(compInfo->type, crc, false);
+            const QString cachedFile = requestMachine->_compMgr->fileCache().access(candidateTag);
+            if (cachedFile.isEmpty() || !isMetadataJsonObject(cachedFile)) continue;
+            requestMachine->_jsonMetadataFileName = cachedFile;
+            requestMachine->_jsonMetadataCrcValid = true;
+            ComponentMetadataCache::setContext(requestMachine->_compMgr->_cachedFileDownload, QString());
+            qCDebug(ComponentInformationManagerLog) << "Using cached metadata before download" << candidateTag
+                << "fallback" << fallback;
+            requestMachine->advance();
+            return;
+        }
+    }
     const QString                       fileTag         = ComponentInformationManager::_getFileCacheTag(
             compInfo->type, compInfo->crcMetaData(), false);
     const QString                       uri             = compInfo->uriMetaData();
