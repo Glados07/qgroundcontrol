@@ -59,6 +59,10 @@
 #include "MavlinkSettings.h"
 #include "APM.h"
 
+#ifdef QGC_CUSTOM_BUILD
+#include "FuelCellMonitor/FuelCellMonitorProtocol.h"
+#endif
+
 #ifdef QGC_UTM_ADAPTER
 #include "UTMSPVehicle.h"
 #include "UTMSPManager.h"
@@ -1177,6 +1181,12 @@ void Vehicle::_handlePing(LinkInterface* link, mavlink_message_t& message)
 
 void Vehicle::_handleEvent(uint8_t comp_id, std::unique_ptr<events::parser::ParsedEvent> event)
 {
+#ifdef QGC_CUSTOM_BUILD
+    if (px4Firmware() && comp_id == compId() && FuelCellMonitorProtocol::isFuelCellEvent(event->id())) {
+        // These events already entered history from the raw receive callback.
+        return;
+    }
+#endif
     int severity = -1;
     switch (events::externalLogLevel(event->eventData().log_levels)) {
         case events::Log::Emergency: severity = MAV_SEVERITY_EMERGENCY; break;
@@ -1273,6 +1283,23 @@ EventHandler& Vehicle::_eventHandler(uint8_t compid)
                 sendRequestEventMessageCB,
                 MAVLinkProtocol::instance()->getSystemId(), MAVLinkProtocol::getComponentId(), _id, compid)};
         eventData = _events.insert(compid, eventHandler);
+
+#ifdef QGC_CUSTOM_BUILD
+        connect(eventHandler.data(), &EventHandler::rawEventReceived, this, [compid, this](const mavlink_event_t &event) {
+            if (!px4Firmware() || compid != compId()) {
+                return;
+            }
+            FuelCellMonitorProtocol::Transition transition;
+            if (!FuelCellMonitorProtocol::decode(event, transition)) {
+                return;
+            }
+            const int severity = static_cast<int>(events::externalLogLevel(event.log_levels));
+            if (severity <= MAV_SEVERITY_DEBUG) {
+                addFuelCellMessage(static_cast<MAV_SEVERITY>(severity), FuelCellMonitorProtocol::transitionText(transition));
+            }
+            emit fuelCellEventReceived(event);
+        });
+#endif
 
         // connect health and arming check updates
         connect(eventHandler.data(), &EventHandler::healthAndArmingChecksUpdated, this, [compid, this]() {
@@ -4335,6 +4362,12 @@ void Vehicle::motorInterlock(bool enable)
 /*===========================================================================*/
 /*                         Status Text Handler                               */
 /*===========================================================================*/
+
+void Vehicle::addFuelCellMessage(MAV_SEVERITY severity, const QString &text)
+{
+    m_statusTextHandler->handleHTMLEscapedTextMessage(static_cast<MAV_COMPONENT>(compId()), severity,
+                                                    text.toHtmlEscaped(), {}, false);
+}
 
 void Vehicle::resetAllMessages() { m_statusTextHandler->resetAllMessages(); }
 void Vehicle::resetErrorLevelMessages() { m_statusTextHandler->resetErrorLevelMessages(); }

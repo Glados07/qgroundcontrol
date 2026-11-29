@@ -137,7 +137,7 @@ void StatusTextHandler::resetErrorLevelMessages()
     }
 }
 
-void StatusTextHandler::handleHTMLEscapedTextMessage(MAV_COMPONENT compId, MAV_SEVERITY severity, const QString &text, const QString &description)
+void StatusTextHandler::handleHTMLEscapedTextMessage(MAV_COMPONENT compId, MAV_SEVERITY severity, const QString &text, const QString &description, bool showErrorPopup)
 {
     QString htmlText(text);
 
@@ -246,7 +246,7 @@ void StatusTextHandler::handleHTMLEscapedTextMessage(MAV_COMPONENT compId, MAV_S
 
     _handleTextMessage(count, messageType);
 
-    if (message->severityIsError()) {
+    if (showErrorPopup && message->severityIsError()) {
         emit newErrorMessage(message->getText());
     }
 }

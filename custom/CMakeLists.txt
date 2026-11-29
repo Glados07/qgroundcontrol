@@ -448,6 +448,9 @@ set(CUSTOM_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/CustomPlugin.h
     ${CMAKE_CURRENT_SOURCE_DIR}/src/FuelCellController/FuelCellControllerManager.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/src/FuelCellController/FuelCellControllerManager.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/FuelCellMonitor/FuelCellMonitorManager.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/FuelCellMonitor/FuelCellMonitorManager.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/FuelCellMonitor/FuelCellMonitorProtocol.h
     ${CMAKE_CURRENT_SOURCE_DIR}/src/FuelCellTelemetry/FuelCellTelemetry.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/src/FuelCellTelemetry/FuelCellTelemetry.h
     ${CMAKE_CURRENT_SOURCE_DIR}/src/AutoPilotPlugin/CustomAutoPilotPlugin.cc

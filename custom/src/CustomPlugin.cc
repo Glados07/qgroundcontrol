@@ -12,6 +12,7 @@
 #include "Comms/DefaultCommunicationLinkInstaller.h"
 #include "FactMetaData.h"
 #include "FuelCellController/FuelCellControllerManager.h"
+#include "FuelCellMonitor/FuelCellMonitorManager.h"
 #include "FuelCellTelemetry/FuelCellTelemetry.h"
 #include "Gimbal/GimbalAzimuthProvider.h"
 #include "Gimbal/GimbalCenterCoordinator.h"
@@ -161,6 +162,7 @@ void CustomPlugin::init()
         "Custom.FuelCell", 1, 0, "FuelCellControllerManager",
         "Use QGroundControl.corePlugin.fuelCellController");
     _ensureFuelCellController();
+    _ensureFuelCellMonitor();
 
     _ensureGimbalAzimuthProvider();
     _ensureGimbalControlSettings();
@@ -179,6 +181,9 @@ void CustomPlugin::init()
                     [this]() {
                         if (_fuelCellController) {
                             _fuelCellController->shutdown();
+                        }
+                        if (_fuelCellMonitor) {
+                            _fuelCellMonitor->shutdown();
                         }
                         if (_gimbalCenterCoordinator) {
                             _gimbalCenterCoordinator->cancel();
@@ -207,6 +212,9 @@ void CustomPlugin::cleanup()
     _roukeNativeObservationClock.invalidate();
     if (_fuelCellController) {
         _fuelCellController->shutdown();
+    }
+    if (_fuelCellMonitor) {
+        _fuelCellMonitor->shutdown();
     }
     if (_gimbalCenterCoordinator) {
         _gimbalCenterCoordinator->cancel();
@@ -318,6 +326,12 @@ QObject *CustomPlugin::fuelCellController()
 {
     _ensureFuelCellController();
     return _fuelCellController;
+}
+
+QObject *CustomPlugin::fuelCellMonitor()
+{
+    _ensureFuelCellMonitor();
+    return _fuelCellMonitor;
 }
 
 GimbalCenterCoordinator *CustomPlugin::gimbalCenterCoordinatorObject()
@@ -536,6 +550,13 @@ void CustomPlugin::_ensureFuelCellController()
 {
     if (!_fuelCellController) {
         _fuelCellController = new FuelCellControllerManager(this);
+    }
+}
+
+void CustomPlugin::_ensureFuelCellMonitor()
+{
+    if (!_fuelCellMonitor) {
+        _fuelCellMonitor = new FuelCellMonitorManager(this);
     }
 }
 
