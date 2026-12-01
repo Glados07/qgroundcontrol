@@ -107,8 +107,8 @@ public:
     Q_INVOKABLE bool restartPayloadProgram();
     Q_INVOKABLE bool centerGimbal() { return _gimbalController.centerGimbal(); }
 
-    void updateUniRcGimbalChannels(qint16 channel11, qint16 channel12, qint16 channel14)
-        { _gimbalController.updateChannels(channel11, channel12, channel14); }
+    void updateUniRcGimbalChannels(qint16 channel11, qint16 channel12, qint16 channel13, qint16 channel14)
+        { _gimbalController.updateChannels(channel11, channel12, channel13, channel14); }
     void cancelUniRcGimbal() { _gimbalController.cancel(); }
 
     void setVideoItem(QQuickItem *videoItem);

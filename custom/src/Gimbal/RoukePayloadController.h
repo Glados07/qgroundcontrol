@@ -88,7 +88,7 @@ public:
     // Latest velocity setpoint; never waits behind camera or gimbal ACKs.
     // Signed protocol values: 0 stops, magnitudes 35..525 map to levels 1..15.
     // Nonzero values are quantized toward zero to multiples of 35.
-    bool sendGimbalSpeed(int yaw, int pitch);
+    bool sendGimbalSpeed(int yaw, int pitch, int roll = 0);
     // C++ transport entry point for documented commands. One complete inner
     // frame may span several consecutive 53022 messages; UI actions use this too.
     bool sendCommand(const QString &command, const QJsonObject &data = {});

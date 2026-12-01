@@ -3582,14 +3582,14 @@ private slots:
         QVERIFY(box.bind(QHostAddress(QHostAddress::LocalHost), quint16(0)));
         RoukePayloadController controller;
         controller.setConfiguration(true, "127.0.0.1", box.localPort(), 0, 7);
-        QVERIFY(controller.sendGimbalSpeed(input, -input));
+        QVERIFY(controller.sendGimbalSpeed(input, -input, input));
         QCOMPARE(receiveStreamRequest(box).value("data").toObject(),
-                 QJsonObject({{"yaw_speed", wire}, {"pitch_speed", -wire}, {"roll_speed", 0}}));
+                 QJsonObject({{"yaw_speed", wire}, {"pitch_speed", -wire}, {"roll_speed", wire}}));
         // The generic command entry point uses the same signed quantization.
         QVERIFY(controller.sendCommand("gimbal_speed_ctrl",
-                {{"yaw_speed", -input}, {"pitch_speed", input}, {"roll_speed", 0}}));
+                {{"yaw_speed", -input}, {"pitch_speed", input}, {"roll_speed", -input}}));
         QCOMPARE(receiveStreamRequest(box).value("data").toObject(),
-                 QJsonObject({{"yaw_speed", -wire}, {"pitch_speed", wire}, {"roll_speed", 0}}));
+                 QJsonObject({{"yaw_speed", -wire}, {"pitch_speed", wire}, {"roll_speed", -wire}}));
         QVERIFY(!controller.pending());
     }
 
@@ -3619,10 +3619,13 @@ private slots:
         receiveStreamRequest(box);
         QVERIFY(!controller.sendGimbalSpeed(invalid, 0));
         QVERIFY(!controller.sendGimbalSpeed(0, invalid));
+        QVERIFY(!controller.sendGimbalSpeed(0, 0, invalid));
         QVERIFY(!controller.sendCommand("gimbal_speed_ctrl",
                 {{"yaw_speed", invalid}, {"pitch_speed", 0}, {"roll_speed", 0}}));
         QVERIFY(!controller.sendCommand("gimbal_speed_ctrl",
                 {{"yaw_speed", 0}, {"pitch_speed", invalid}, {"roll_speed", 0}}));
+        QVERIFY(!controller.sendCommand("gimbal_speed_ctrl",
+                {{"yaw_speed", 0}, {"pitch_speed", 0}, {"roll_speed", invalid}}));
         QVERIFY(!controller.lastError().isEmpty());
         QCOMPARE(controller.pendingCommand(), QString("lr1_take_photo"));
         QTest::qWait(30);
@@ -3647,11 +3650,11 @@ private slots:
         QVERIFY(controller.takePhoto());
         receiveStreamRequest(box);
         for (const int level : {1, 5, 10, 15}) {
-            QVERIFY(controller.sendGimbalSpeed(level * 35, -level * 35));
+            QVERIFY(controller.sendGimbalSpeed(level * 35, -level * 35, level * 35));
             QCOMPARE(receiveStreamRequest(box).value("data").toObject(),
-                     QJsonObject({{"yaw_speed", level * 35}, {"pitch_speed", -level * 35}, {"roll_speed", 0}}));
+                     QJsonObject({{"yaw_speed", level * 35}, {"pitch_speed", -level * 35}, {"roll_speed", level * 35}}));
             auto response = ack("gimbal_speed_ctrl");
-            response["data"] = QJsonObject{{"yaw_speed", level}, {"pitch_speed", -level}, {"roll_speed", 0}};
+            response["data"] = QJsonObject{{"yaw_speed", level}, {"pitch_speed", -level}, {"roll_speed", level}};
             state.clear();
             sendStream(box, controller, response);
             QTRY_VERIFY(!state.isEmpty());
@@ -3666,6 +3669,90 @@ private slots:
                  QJsonObject({{"yaw_speed", 0}, {"pitch_speed", 0}, {"roll_speed", 0}}));
         send(box, controller, ack("lr1_take_photo"));
         QTRY_COMPARE(controller.photoCount(), 1);
+    }
+
+    void rollFieldRequiresAnIntegerAndPreservesStopObligation_data()
+    {
+        QTest::addColumn<QJsonValue>("roll");
+        QTest::newRow("fractional-positive") << QJsonValue(35.5);
+        QTest::newRow("fractional-negative") << QJsonValue(-35.5);
+        QTest::newRow("string") << QJsonValue(QStringLiteral("350"));
+        QTest::newRow("boolean") << QJsonValue(true);
+        QTest::newRow("null") << QJsonValue(QJsonValue::Null);
+        QTest::newRow("object") << QJsonValue(QJsonObject{});
+        QTest::newRow("overflow") << QJsonValue(2147483648.0);
+    }
+
+    void rollFieldRequiresAnIntegerAndPreservesStopObligation()
+    {
+        QFETCH(QJsonValue, roll);
+        QUdpSocket box;
+        QVERIFY(box.bind(QHostAddress(QHostAddress::LocalHost), quint16(0)));
+        RoukePayloadController controller;
+        controller.setConfiguration(true, "127.0.0.1", box.localPort(), 0, 7);
+        QVERIFY(controller.sendGimbalSpeed(0, 0, 350));
+        QCOMPARE(receiveStreamRequest(box).value("data").toObject(),
+                 QJsonObject({{"yaw_speed", 0}, {"pitch_speed", 0}, {"roll_speed", 350}}));
+        QVERIFY(!controller.sendCommand("gimbal_speed_ctrl",
+                {{"yaw_speed", 0}, {"pitch_speed", 0}, {"roll_speed", roll}}));
+        QTest::qWait(30);
+        QVERIFY(!box.hasPendingDatagrams());
+        // A malformed request cannot erase roll-only motion ownership.
+        QVERIFY(controller.centerGimbal());
+        auto request = receiveStreamRequest(box);
+        QCOMPARE(request.value("cmd").toString(), QString("gimbal_speed_ctrl"));
+        QCOMPARE(request.value("data").toObject(),
+                 QJsonObject({{"yaw_speed", 0}, {"pitch_speed", 0}, {"roll_speed", 0}}));
+        QCOMPARE(receiveStreamRequest(box).value("cmd").toString(), QString("gimbal_center"));
+    }
+
+    void rollOnlyStopPreservesCameraPending()
+    {
+        QUdpSocket box;
+        QVERIFY(box.bind(QHostAddress(QHostAddress::LocalHost), quint16(0)));
+        RoukePayloadController controller;
+        controller.setConfiguration(true, "127.0.0.1", box.localPort(), 0, 7);
+        QVERIFY(controller.takePhoto());
+        QCOMPARE(receiveStreamRequest(box).value("cmd").toString(), QString("lr1_take_photo"));
+        QVERIFY(controller.sendGimbalSpeed(0, 0, -350));
+        QCOMPARE(receiveStreamRequest(box).value("data").toObject(),
+                 QJsonObject({{"yaw_speed", 0}, {"pitch_speed", 0}, {"roll_speed", -350}}));
+        // Zero velocity holds the current roll position; it never centers.
+        QVERIFY(controller.sendGimbalSpeed(0, 0, 0));
+        const auto stopped = receiveStreamRequest(box);
+        QCOMPARE(stopped.value("cmd").toString(), QString("gimbal_speed_ctrl"));
+        QCOMPARE(stopped.value("data").toObject(),
+                 QJsonObject({{"yaw_speed", 0}, {"pitch_speed", 0}, {"roll_speed", 0}}));
+        QVERIFY(!controller.gimbalCenterPending());
+        QCOMPARE(controller.pendingCommand(), QString("lr1_take_photo"));
+        sendStream(box, controller, ack("lr1_take_photo"));
+        QTRY_COMPARE(controller.photoCount(), 1);
+    }
+
+    void rollOnlyEndpointChangeAndDisableStopOldPeer()
+    {
+        QUdpSocket first, second;
+        QVERIFY(first.bind(QHostAddress(QHostAddress::LocalHost), quint16(0)));
+        QVERIFY(second.bind(QHostAddress(QHostAddress::LocalHost), quint16(0)));
+        RoukePayloadController controller;
+        controller.setConfiguration(true, "127.0.0.1", first.localPort(), 0, 7);
+        QVERIFY(controller.sendGimbalSpeed(0, 0, 350));
+        receiveStreamRequest(first);
+        controller.setConfiguration(true, "127.0.0.1", second.localPort(), 0, 7);
+        const auto stopped = receiveStreamRequest(first);
+        QCOMPARE(stopped.value("cmd").toString(), QString("gimbal_speed_ctrl"));
+        QCOMPARE(stopped.value("data").toObject(),
+                 QJsonObject({{"yaw_speed", 0}, {"pitch_speed", 0}, {"roll_speed", 0}}));
+        QVERIFY(!second.hasPendingDatagrams());
+        QVERIFY(controller.sendGimbalSpeed(0, 0, -350));
+        receiveStreamRequest(second);
+        controller.setConfiguration(false, "127.0.0.1", second.localPort(), 0, 7);
+        QCOMPARE(receiveStreamRequest(second).value("data").toObject(),
+                 QJsonObject({{"yaw_speed", 0}, {"pitch_speed", 0}, {"roll_speed", 0}}));
+        QVERIFY(!controller.sendGimbalSpeed(0, 0, 350));
+        QTest::qWait(30);
+        QVERIFY(!first.hasPendingDatagrams());
+        QVERIFY(!second.hasPendingDatagrams());
     }
 
     void speedAndStopBypassCameraPendingWithoutInterleaving()

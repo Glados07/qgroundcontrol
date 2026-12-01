@@ -972,6 +972,11 @@ QtControls.Popup {
                                     fact: root.gimbalControlSettings ? root.gimbalControlSettings.roukePitchSpeedLimit : null
                                     axis: "pitch"
                                     title: qsTr("Maximum pitch speed")
+                                }
+                                SpeedLimitRow {
+                                    fact: root.gimbalControlSettings ? root.gimbalControlSettings.roukeRollSpeedLimit : null
+                                    axis: "roll"
+                                    title: qsTr("Maximum roll speed")
                                     showSeparator: false
                                 }
                                 Text {

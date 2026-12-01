@@ -104,6 +104,16 @@
             "default": 105
         },
         {
+            "name": "roukeRollSpeedLimit",
+            "shortDesc": "Rouke maximum roll speed (protocol value)",
+            "longDesc": "Maximum roll protocol speed: 35 to 525 in steps of 35. Default 350 is level 10.",
+            "type": "int32",
+            "min": 35,
+            "max": 525,
+            "increment": 35,
+            "default": 350
+        },
+        {
             "name": "roukeYawReversed",
             "shortDesc": "Reverse Rouke yaw channel",
             "type": "bool",

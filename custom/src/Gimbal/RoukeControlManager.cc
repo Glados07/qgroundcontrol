@@ -174,7 +174,7 @@ RoukeControlManager::RoukeControlManager(GimbalControlSettings *settings, QObjec
                        _settings->roukePayloadAddress()}) {
         connect(fact, &Fact::rawValueChanged, this, &RoukeControlManager::_settingsChanged);
     }
-    for (Fact *fact : {_settings->roukeYawSpeedLimit(), _settings->roukePitchSpeedLimit(),
+    for (Fact *fact : {_settings->roukeYawSpeedLimit(), _settings->roukePitchSpeedLimit(), _settings->roukeRollSpeedLimit(),
                        _settings->roukeYawReversed(), _settings->roukePitchReversed()}) {
         connect(fact, &Fact::rawValueChanged, this, &RoukeControlManager::_gimbalSettingsChanged);
     }
@@ -265,6 +265,7 @@ void RoukeControlManager::_gimbalSettingsChanged()
 {
     _gimbalController.setConfiguration(_settings->roukeYawSpeedLimit()->rawValue().toInt(),
         _settings->roukePitchSpeedLimit()->rawValue().toInt(),
+        _settings->roukeRollSpeedLimit()->rawValue().toInt(),
         _settings->roukeYawReversed()->rawValue().toBool(),
         _settings->roukePitchReversed()->rawValue().toBool());
 }

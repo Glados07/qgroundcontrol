@@ -588,6 +588,10 @@
         <translation>最大俯仰速度（协议值）</translation>
     </message>
     <message>
+        <source>Maximum Roll Speed (protocol value)</source>
+        <translation>最大滚转速度（协议值）</translation>
+    </message>
+    <message>
         <source>Reverse CH11 yaw direction</source>
         <translation>反转 CH11 偏转方向</translation>
     </message>
@@ -1684,8 +1688,8 @@
         <translation>请先停止上一次柔克录像，再开始新的录像。</translation>
     </message>
     <message>
-        <source>Rouke speed controls require integer yaw/pitch values and zero roll.</source>
-        <translation>Rouke 速度控制要求偏转和俯仰为整数协议值，滚转为 0。</translation>
+        <source>Rouke speed controls require integer yaw/pitch/roll values.</source>
+        <translation>Rouke 速度控制要求偏转、俯仰和滚转均为整数协议值。</translation>
     </message>
     <message>
         <source>Rouke speed must be 0 or have a magnitude between 35 and 525.</source>
@@ -2183,6 +2187,10 @@
     <message>
         <source>Maximum pitch speed</source>
         <translation>最大俯仰速度</translation>
+    </message>
+    <message>
+        <source>Maximum roll speed</source>
+        <translation>最大滚转速度</translation>
     </message>
     <message>
         <source>Current: level %1</source>

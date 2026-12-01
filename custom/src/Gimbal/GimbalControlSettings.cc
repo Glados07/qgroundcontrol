@@ -69,6 +69,7 @@ DECLARE_SETTINGGROUP(GimbalControl, "GimbalControl")
     };
     normalizeSpeedLimit(roukeYawSpeedLimitName, RoukeGimbalSpeed::DefaultYaw);
     normalizeSpeedLimit(roukePitchSpeedLimitName, RoukeGimbalSpeed::DefaultPitch);
+    normalizeSpeedLimit(roukeRollSpeedLimitName, RoukeGimbalSpeed::DefaultRoll);
     settings.endGroup();
 
     qmlRegisterUncreatableType<GimbalControlSettings>("QGroundControl.GimbalControl", 1, 0, "GimbalControlSettings", "Reference only");
@@ -87,6 +88,7 @@ DECLARE_SETTINGSFACT(GimbalControlSettings, roukeUdpPort)
 DECLARE_SETTINGSFACT(GimbalControlSettings, roukeLocalPort)
 DECLARE_SETTINGSFACT(GimbalControlSettings, roukeYawSpeedLimit)
 DECLARE_SETTINGSFACT(GimbalControlSettings, roukePitchSpeedLimit)
+DECLARE_SETTINGSFACT(GimbalControlSettings, roukeRollSpeedLimit)
 DECLARE_SETTINGSFACT(GimbalControlSettings, roukeYawReversed)
 DECLARE_SETTINGSFACT(GimbalControlSettings, roukePitchReversed)
 DECLARE_SETTINGSFACT(GimbalControlSettings, mt11Enabled)

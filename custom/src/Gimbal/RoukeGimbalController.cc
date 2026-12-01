@@ -39,12 +39,13 @@ RoukeGimbalController::~RoukeGimbalController()
     _stop(false);
 }
 
-void RoukeGimbalController::setConfiguration(int yawLimit, int pitchLimit,
+void RoukeGimbalController::setConfiguration(int yawLimit, int pitchLimit, int rollLimit,
                                             bool yawReversed, bool pitchReversed)
 {
     cancel();
     _yawLimit = RoukeGimbalSpeed::normalizeLimit(yawLimit, RoukeGimbalSpeed::DefaultYaw);
     _pitchLimit = RoukeGimbalSpeed::normalizeLimit(pitchLimit, RoukeGimbalSpeed::DefaultPitch);
+    _rollLimit = RoukeGimbalSpeed::normalizeLimit(rollLimit, RoukeGimbalSpeed::DefaultRoll);
     _yawReversed = yawReversed;
     _pitchReversed = pitchReversed;
 }
@@ -62,12 +63,12 @@ int RoukeGimbalController::_speed(qint16 value, int limit, bool reversed)
     return level * RoukeGimbalSpeed::Step * sign * (reversed ? -1 : 1);
 }
 
-void RoukeGimbalController::updateChannels(qint16 channel11, qint16 channel12, qint16 channel14)
+void RoukeGimbalController::updateChannels(qint16 channel11, qint16 channel12, qint16 channel13, qint16 channel14)
 {
     if (!_controller->available() || !_reasonable(channel11)
-        || !_reasonable(channel12)) {
+        || !_reasonable(channel12) || !_reasonable(channel13)) {
         cancel();
-        _traceChannels(channel11, channel12, channel14,
+        _traceChannels(channel11, channel12, channel13, channel14,
                        _controller->available() ? "invalid-axes" : "endpoint-unavailable");
         return;
     }
@@ -78,7 +79,7 @@ void RoukeGimbalController::updateChannels(qint16 channel11, qint16 channel12, q
     const bool released = channel14 <= 1250;
     bool centerEdge = false;
     if (!_reasonable(channel14)) {
-        // The optional centering button must not disable two valid axes.
+        // The optional centering button must not disable three valid axes.
         // A recovered button needs a new release before it can trigger center.
         _buttonArmed = false;
         _buttonPressed = false;
@@ -91,24 +92,26 @@ void RoukeGimbalController::updateChannels(qint16 channel11, qint16 channel12, q
         centerEdge = true;
     }
     if (centerEdge) {
-        _traceChannels(channel11, channel12, channel14, "center-edge");
+        _traceChannels(channel11, channel12, channel13, channel14, "center-edge");
         (void) centerGimbal();
         return;
     }
     if (_controller->gimbalCenterPending()) {
-        _traceChannels(channel11, channel12, channel14, "center-pending");
+        _traceChannels(channel11, channel12, channel13, channel14, "center-pending");
         return;
     }
     if (!_axesArmed) {
-        if (_neutral(channel11) && _neutral(channel12)) _axesArmed = true;
-        _traceChannels(channel11, channel12, channel14, _axesArmed ? "neutral-armed" : "await-neutral");
+        if (_neutral(channel11) && _neutral(channel12) && _neutral(channel13)) _axesArmed = true;
+        _traceChannels(channel11, channel12, channel13, channel14, _axesArmed ? "neutral-armed" : "await-neutral");
         return;
     }
 
     _yawSpeed = _speed(channel11, _yawLimit, _yawReversed);
     _pitchSpeed = _speed(channel12, _pitchLimit, _pitchReversed);
-    _traceChannels(channel11, channel12, channel14, (!_yawSpeed && !_pitchSpeed) ? "neutral-stop" : "motion");
-    if (!_yawSpeed && !_pitchSpeed) {
+    _rollSpeed = _speed(channel13, _rollLimit, false);
+    _traceChannels(channel11, channel12, channel13, channel14,
+                   (!_yawSpeed && !_pitchSpeed && !_rollSpeed) ? "neutral-stop" : "motion");
+    if (!_yawSpeed && !_pitchSpeed && !_rollSpeed) {
         _stop(true);
     } else {
         _stopRepeats = 0;
@@ -119,7 +122,7 @@ void RoukeGimbalController::updateChannels(qint16 channel11, qint16 channel12, q
     }
 }
 
-void RoukeGimbalController::_traceChannels(qint16 channel11, qint16 channel12, qint16 channel14,
+void RoukeGimbalController::_traceChannels(qint16 channel11, qint16 channel12, qint16 channel13, qint16 channel14,
                                           const char *gate)
 {
     if (!RoukeGimbalTraceLog().isDebugEnabled()) return;
@@ -129,12 +132,12 @@ void RoukeGimbalController::_traceChannels(qint16 channel11, qint16 channel12, q
     _traceGate = gate;
     _traceElapsed.start();
     qCDebug(RoukeGimbalTraceLog) << "ROUKE_RC_INPUT CH11" << channel11 << "CH12" << channel12
-        << "CH14" << channel14 << "gate" << gate << "available" << _controller->available()
+        << "CH13" << channel13 << "CH14" << channel14 << "gate" << gate << "available" << _controller->available()
         << "axesArmed" << _axesArmed << "centerButtonValid" << _reasonable(channel14)
         << "buttonArmed" << _buttonArmed << "buttonPressed" << _buttonPressed
         << "centerPending" << _controller->gimbalCenterPending()
-        << "targetYaw" << _yawSpeed << "targetPitch" << _pitchSpeed
-        << "yawLimit" << _yawLimit << "pitchLimit" << _pitchLimit
+        << "targetYaw" << _yawSpeed << "targetPitch" << _pitchSpeed << "targetRoll" << _rollSpeed
+        << "yawLimit" << _yawLimit << "pitchLimit" << _pitchLimit << "rollLimit" << _rollLimit
         << "yawReversed" << _yawReversed << "pitchReversed" << _pitchReversed;
 }
 
@@ -142,7 +145,7 @@ void RoukeGimbalController::_tick()
 {
     if (_stopRepeats > 0) {
         --_stopRepeats;
-        if (_controller->available()) (void) _controller->sendGimbalSpeed(0, 0);
+        if (_controller->available()) (void) _controller->sendGimbalSpeed(0, 0, 0);
         if (!_stopRepeats) _sendTimer.stop();
         return;
     }
@@ -151,14 +154,15 @@ void RoukeGimbalController::_tick()
         cancel();
         return;
     }
-    if (!_yawSpeed && !_pitchSpeed) {
+    if (!_yawSpeed && !_pitchSpeed && !_rollSpeed) {
         _sendTimer.stop();
         return;
     }
     // Even a failed multi-packet write may have delivered part of the command.
     _motionSent = true;
-    if (!_controller->sendGimbalSpeed(_yawSpeed, _pitchSpeed)) {
-        qCDebug(RoukeGimbalTraceLog) << "ROUKE_RC_SEND_FAILED targetYaw" << _yawSpeed << "targetPitch" << _pitchSpeed;
+    if (!_controller->sendGimbalSpeed(_yawSpeed, _pitchSpeed, _rollSpeed)) {
+        qCDebug(RoukeGimbalTraceLog) << "ROUKE_RC_SEND_FAILED targetYaw" << _yawSpeed
+            << "targetPitch" << _pitchSpeed << "targetRoll" << _rollSpeed;
         cancel();
     }
 }
@@ -167,11 +171,12 @@ void RoukeGimbalController::_stop(bool repeat)
 {
     _yawSpeed = 0;
     _pitchSpeed = 0;
+    _rollSpeed = 0;
     if (_motionSent) {
         qCDebug(RoukeGimbalTraceLog) << "ROUKE_RC_STOP available" << _controller->available() << "repeat" << repeat;
         _motionSent = false;
         if (_controller->available()) {
-            (void) _controller->sendGimbalSpeed(0, 0);
+            (void) _controller->sendGimbalSpeed(0, 0, 0);
             _stopRepeats = repeat ? kStopRepeats : 0;
         }
     }

@@ -8,7 +8,7 @@
 | 应用名 | `Custom-QGroundControl` |
 | 二次开发目录 | `custom/`，目录层级和文件命名沿用原生 `src/` 的组织方式 |
 | 主要技术 | Qt 6 / C++ / QML、MAVLink、GStreamer、Android JNI |
-| 文档核对日期 | 2026-11-19 |
+| 文档核对日期 | 2026-12-01 |
 
 ## 阅读导航
 
@@ -46,7 +46,7 @@
 | Viewer3D | OSM 场景、外部三维模型、可选 Google 3D Maps，叠加飞行器和任务 | 接入 Fly View，使用车辆位置、任务和三维设置 |
 | 双视频与 PIP | Video 1 / Video 2 独立播放，地图和两路视频切换主辅视图，Android 硬解与逐路恢复 | 主路由原生 VideoManager 管理，第二路由 DualVideoManager 管理 |
 | A8 Mini | 倍率、拍照、录像、SD 状态与相机模式查询 | 使用 SiyiSdk；本地媒体绑定 Video 1 |
-| Rouke | 视角切换、对焦、回中、拍照、录像，11 项相机/测距参数、通道控制及 AI 盒子/负载校时 | 53022 经 AI 盒子转发；本地媒体绑定 Video 2 |
+| Rouke | 视角切换、对焦、回中、拍照、录像，11 项相机/测距参数、三轴通道速度控制及 AI 盒子/负载校时 | 53022 经 AI 盒子转发；本地媒体绑定 Video 2 |
 | 本地媒体 | 两路照片和录像、Android 图库发布、容量与退出收尾 | 复用视频接收器和 AndroidMediaLibrary |
 | 云台姿态与模式 | 自动申请控制权、共享回中/俯视动作、模式回读与切换 | 对接活动 Vehicle 的云台，以及 A8 SDK |
 | UniRC | UART2 / Bluetooth 接收 16 通道和图传信息，驱动 A8 与 Rouke 操作 | 通道策略产生动作意图，再交给相应控制器 |
@@ -615,7 +615,7 @@ UniRC 的 `startUniRcZoom()`、`stopUniRcZoom()`、`cancelUniRcZoom()` 使用相
 
 #### 3.4.1 设计与职责
 
-Rouke 对应 Video 2 和右侧第二个相机面板，提供 LR1/OV2735 图像源选择、一次对焦、回中、拍照、单按钮录像启停，以及相机参数、测距拍照设置、AI 盒子/负载校时以及载荷程序重启与退出。UniRC CH11/CH12 控制柔克双轴速度，CH14 触发回中。当前镜头为定焦镜头，控制栏不提供变倍；协议中的焦距原始值用于对焦设置，不表示毫米焦距或变倍倍率。
+Rouke 对应 Video 2 和右侧第二个相机面板，提供 LR1/OV2735 图像源选择、一次对焦、回中、拍照、单按钮录像启停，以及相机参数、测距拍照设置、AI 盒子/负载校时以及载荷程序重启与退出。UniRC CH11/CH12/CH13 分别控制柔克 yaw/pitch/roll 三轴速度，CH14 触发云台角度回中。CH13 自动回中拨轮松手后只停止滚转，不请求 roll 角度回中。当前镜头为定焦镜头，控制栏不提供变倍；协议中的焦距原始值用于对焦设置，不表示毫米焦距或变倍倍率。
 
 ```text
 RoukeCameraControl / RoukeCameraSettings / RoukeCameraParameter
@@ -624,7 +624,7 @@ RoukeCameraControl / RoukeCameraSettings / RoukeCameraParameter
     → RoukeProtocol：JSON 内层帧、切分与字节流重组
     → AI 盒子 UDP 8888 → 负载控制端
 
-UniRC CH11/12/14 → RoukeGimbalController → RoukePayloadController
+UniRC CH11/12/13/14 → RoukeGimbalController → RoukePayloadController
 Video 2 RTSP → DualVideoManager → 显示与本地媒体
 ```
 
@@ -641,20 +641,21 @@ Video 2 RTSP → DualVideoManager → 显示与本地媒体
 | `roukeLocalPort` | 0 | 0 为自动分配；回包需返回实际绑定端口，也可配置固定本地端口 |
 | `roukePayloadAddress` | 0 | 53022 的 `payload_addr`，范围 0～65535；-1 显式禁止发送控制命令 |
 | `roukeYawSpeedLimit` / `roukePitchSpeedLimit` | 350 / 105 | CH11/12 满量程的协议值，默认分别为 10 档 / 3 档；范围 35～525、步长 35，对应 1～15 档 |
-| `roukeYawReversed` / `roukePitchReversed` | false / false | 两轴分别反向 |
+| `roukeRollSpeedLimit` | 350 | CH13 拨轮满量程的 roll 协议值，默认 10 档；范围 35～525、步长 35，对应 1～15 档 |
+| `roukeYawReversed` / `roukePitchReversed` | false / false | yaw/pitch 分别反向；roll 不提供反向设置 |
 | `Video/secondaryRtspUrl` | `rtsp://192.168.144.100:8554/live` | Video 2 视频地址 |
 
 `payload_addr` 是负载地址码，独立于 IP 和 UDP 端口。默认值只影响未保存的键；已有 -1 仍表示禁控。负载端及 AI 转发节点需支持相同的 53022 定义和回复路径，回复来自已配置远端 IP/端口并返回 QGC 的本地 socket。MAVLink 定义和构建版本的维护落点见本节末表。
 
-飞行视图中的 Rouke 设置保留连接字段、两轴速度上限与方向反向开关。地址备注简述默认值 0 与 -1 禁控；速度备注说明 35～525、每档 35，以及 175 对应 5 档、350 对应 10 档；本地 UDP 端口的 0 自动分配含义直接放在字段标题中。两轴速度上限同时提供“Rouke 控制栏 → 设置 → 控制”入口，两处编辑同一组 SettingsFact，修改后同步显示并持久保存。
+飞行视图中的 Rouke 设置提供连接字段、三轴速度上限及 yaw/pitch 方向反向开关。地址备注简述默认值 0 与 -1 禁控；速度备注说明 35～525、每档 35，以及 175 对应 5 档、350 对应 10 档；本地 UDP 端口的 0 自动分配含义直接放在字段标题中。三轴速度上限同时提供“Rouke 控制栏 → 设置 → 控制”入口，两处编辑同一组 SettingsFact，修改后同步显示并持久保存。
 
-速度上限保存正数，方向由通道杆量和轴反向设置决定。初始化设置时，已保存的上限通过 `RoukeGimbalSpeed::normalizeLimit()` 归一：低于 35 使用对应轴回退常量，高于 525 限制为 525，其余按整除 35 向下对齐到有效档位；通道控制器使用同一规则。首次使用的值由 JSON 元数据提供，已保存的有效值继续沿用。满杆速度及中位停转的计算见 [3.7.3](#unirc)。
+速度上限保存正数，方向由通道杆量决定，yaw/pitch 另受各自反向设置控制。初始化设置时，已保存的上限通过 `RoukeGimbalSpeed::normalizeLimit()` 归一：低于 35 使用对应轴回退常量，高于 525 限制为 525，其余按整除 35 向下对齐到有效档位；通道控制器使用同一规则。首次使用的值由 JSON 元数据提供，已保存的有效值继续沿用；roll 的元数据默认值及无效上限回退值均为 350。满行程速度及中位停转的计算见 [3.7.3](#unirc)。
 
 主栏采用三行双列：图像源/回中、对焦/设置、拍照/录像，对焦位于拍照正上方。`online = enabled && sdkResponding`；普通设备动作要求在线，单个相机请求等待期间禁止叠加相机动作，回中使用独立等待状态。失联关闭图像源菜单，保留已打开设置及未提交草稿；已有录像停止意图仍保留停止入口。
 
 设置入口打开 `RoukeCameraSettings.qml`，提供“相机参数”“测距拍照”“设备校时”“控制”四个同级页面，默认选中“相机参数”。`FlyViewTopRightColumnLayout` 将一级控制栏的可视区域（含负载选择器）传给 `settingsAnchorItem`，设置层在其左侧弹出并保持顶部对齐。弹层按字体缩放限制宽高，优先利用锚点下方的空间；下方不足以容纳可操作的内容区时向上调整，始终限制在窗口内。
 
-设置层采用左侧竖向图标导航，图标配简短文字标识页面，选中项通过底色与强调色区分；导航区域可独立纵向滚动，便于继续增加设置页面。顶部标题与底部通信状态固定，右侧各页面分别纵向滚动。`RoukeCameraSettings` 内的 `ParameterGroup` 以白色圆角卡片承载功能分组：相机页包括曝光与色彩、对焦与镜头、图像输出，测距页包括 TOF 实时测距、拍照触发和距离参数，设备校时页显示本机时间及两个目标的校时操作，控制页分为“云台速度”和“载荷设备”，分别提供两轴最大速度设置及“退出程序”操作和执行状态；分组标题配小型图标底块。卡片内参数行收紧上下留白，标题与确认值并排，输入框、读取和应用操作紧凑排列；窄窗口自动换行。输入框通过 `TextMetrics` 订阅字体加载与字号变化后的文本宽度，保留完整整数与单位的空间；移动端按钮保持最小触控尺寸。离线允许浏览、切页、编辑草稿和修改本地速度上限；有效 UDP 配置允许读取，相机参数应用还要求 `sdkResponding`。本地媒体后端独立管理，一级栏发起新动作仍遵守上述在线门控。
+设置层采用左侧竖向图标导航，图标配简短文字标识页面，选中项通过底色与强调色区分；导航区域可独立纵向滚动，便于继续增加设置页面。顶部标题与底部通信状态固定，右侧各页面分别纵向滚动。`RoukeCameraSettings` 内的 `ParameterGroup` 以白色圆角卡片承载功能分组：相机页包括曝光与色彩、对焦与镜头、图像输出，测距页包括 TOF 实时测距、拍照触发和距离参数，设备校时页显示本机时间及两个目标的校时操作，控制页分为“云台速度”和“载荷设备”，分别提供三轴最大速度设置及“退出程序”操作和执行状态；分组标题配小型图标底块。卡片内参数行收紧上下留白，标题与确认值并排，输入框、读取和应用操作紧凑排列；窄窗口自动换行。输入框通过 `TextMetrics` 订阅字体加载与字号变化后的文本宽度，保留完整整数与单位的空间；移动端按钮保持最小触控尺寸。离线允许浏览、切页、编辑草稿和修改本地速度上限；有效 UDP 配置允许读取，相机参数应用还要求 `sdkResponding`。本地媒体后端独立管理，一级栏发起新动作仍遵守上述在线门控。
 
 页面由 `selectedPage` 连接左侧 `NavigationButton` 与右侧 `StackLayout`。扩展设置页时，在导航列追加 `pageIndex/text/iconName`，在内容栈追加同索引的独立 `Flickable`，并更新完整页标题；导航和内容使用各自滚动区域，无需横向压缩已有入口。设备校时使用时钟图标，控制页使用四向箭头图标，云台速度分组使用双箭头速率图标，载荷设备分组使用与载荷选择器一致的 Rouke 相机轮廓图标，“退出程序”保留电源图标，各入口分别提供完整的可访问名称。极窄窗口下导航收为纯图标，右侧保留完整页标题，鼠标悬停可查看入口名称。
 
@@ -758,7 +759,7 @@ F0 E0 | JSON 字节数 LE16 | UTF-8 紧凑 JSON | 00 | F1 E1
 | 一次对焦 | `lr1_focus`，空 `data`；成功后清除旧焦距值并排队一次 `focusValue` GET，对焦模式设置成功同样补读 |
 | 拍照 | `lr1_take_photo`，空 `data`；成功 ACK 增加设备照片计数 |
 | 录像 | `lr1_record`，`action=0` 开始、1 停止；ACK 更新 `recording/recordingKnown` |
-| 云台速度 | `gimbal_speed_ctrl`；yaw/pitch 为带符号的协议值，非零幅值 35～525、每档 35，0 停转；滚转固定 0，持续刷新不占相机 pending |
+| 云台速度 | `gimbal_speed_ctrl`（M400 3.2.1）；`yaw_speed` / `pitch_speed` / `roll_speed` 为带符号的协议值，非零幅值 35～525、每档 35，0 停止对应轴；持续刷新不占相机 pending |
 | 云台回中 | `gimbal_center`，空 `data`；`gimbalCenterPending` 独立于相机请求 |
 | SD 查询 | `get_sdcard_capacity`，独立 pending、错误及新鲜度；不占用相机或回中通道 |
 | 设备校时 | `time_sync`，机载电脑 `target=osdk`、载荷设备 `target=psdk`；每个目标独立等待与结果，不占用相机或云台通道 |
@@ -841,11 +842,11 @@ F0 E0 | JSON 字节数 LE16 | UTF-8 紧凑 JSON | 00 | F1 E1
 
 校时使用 PC 或 Android 的当地日期时间，部署时先设置正确的本机时间和时区。Controller 在实际提交时取得年、月、日、时、分、秒，按 M400 字段直接发送给目标设备。
 
-**云台速度设置**：入口为“应用设置 → 飞行视图 → Rouke”和“Rouke 控制栏 → 设置 → 控制 → 云台速度”。控制页的 `SpeedLimitRow` 直接使用 `QGroundControl.corePlugin.gimbalControlSettings` 暴露的 `roukeYawSpeedLimit` 和 `roukePitchSpeedLimit`，对应 CH11 偏转与 CH12 俯仰的满杆速度上限。两个入口共用 Fact、元数据和持久化值；任一入口写入后，另一入口通过 Fact 变更信号同步显示。
+**云台速度设置**：入口为“应用设置 → 飞行视图 → Rouke”和“Rouke 控制栏 → 设置 → 控制 → 云台速度”。控制页的 `SpeedLimitRow` 直接使用 `QGroundControl.corePlugin.gimbalControlSettings` 暴露的 `roukeYawSpeedLimit`、`roukePitchSpeedLimit` 和 `roukeRollSpeedLimit`，分别对应 CH11 偏转、CH12 俯仰与 CH13 滚转的最大行程速度上限。两个入口共用 Fact、元数据和持久化值；任一入口写入后，另一入口通过 Fact 变更信号同步显示。
 
 每轴以“最大速度标题、当前档位、数值框、应用按钮”组成一行，沿用浅灰蓝输入底色与细边框。速度输入框使用内置 `QGC Camera Numeric` 半粗数字字体，保留原数字字形并统一两侧留白，关闭字偶距和额外字距；数字间的可见间隔一致，标题及其他参数框沿用原字体。数字字体由 `custom/tools/generate_camera_numeric_font.py` 从现有相机字体生成，通过 QRC 加载。数值框从 Fact 的 `min/max` 读取合法范围 35～525；点击“应用”或按 Enter 将合法整数写入 `rawValue`，档位按 `floor(rawValue / 35)` 显示。输入未改变时应用按钮禁用，范围提示集中放在分组底部。页面打开时读取当前 Fact 值，已保存的速度和应用设置保持一致；载荷离线时仍可修改该本地设置。
 
-更新路径为 `SpeedLimitRow` → `SettingsFact::rawValue` → `rawValueChanged` → `RoukeControlManager::_gimbalSettingsChanged()` → `RoukeGimbalController::setConfiguration()`。SettingsFact 保存配置，Manager 更新两轴上限及反向状态，通道控制器按新上限处理后续杆量。云台速度设置使用本地 Fact 更新流程；相机参数读取、写入和设备回执由各自命令通道处理。
+更新路径为 `SpeedLimitRow` → `SettingsFact::rawValue` → `rawValueChanged` → `RoukeControlManager::_gimbalSettingsChanged()` → `RoukeGimbalController::setConfiguration()`。SettingsFact 保存配置，Manager 更新三轴上限及 yaw/pitch 反向状态；配置变化先取消运动，通道控制器等待新的三轴中位样本后按新上限处理杆量。云台速度设置使用本地 Fact 更新流程；相机参数读取、写入和设备回执由各自命令通道处理。
 
 **载荷程序控制**：入口为“柔克相机控制栏 → 设置 → 控制”，在“载荷设备”分组中提供“退出程序”按钮及执行结果。退出用于进入载荷后台更新执行文件前终止载荷应用；有效 UDP 控制端点且相机命令通道空闲时允许点击。
 
@@ -859,7 +860,7 @@ Manager 先取消当前遥控云台输入，再交给 Controller 发送 `program
 
 后端提供 `restartPayloadProgram()` 和 `programRestartStatus`，对应 M400 3.6.6 `program_restart`，与退出命令共用相机请求通道；当前设置页只绑定退出操作及其状态。
 
-**遥控云台**：`RoukeGimbalController` 将 CH11/12 映射为速度，CH14 回中前先停止连续速度；轴输入要求新鲜和归中解锁，控制端点有效时发送。通道门槛、映射公式和停止周期集中见 [3.7](#unirc)；顶部 MAVLink 云台的 CH10 由独立姿态协调器管理。
+**遥控云台**：`RoukeGimbalController` 将 CH11/12/13 映射为三轴速度，CH14 云台角度回中前先停止三轴连续速度；轴输入要求新鲜和中位解锁，控制端点有效时发送。通道返回中位只把对应轴速度设为 0，不调用 `gimbal_center`。通道门槛、映射公式和停止周期集中见 [3.7](#unirc)；顶部 MAVLink 云台的 CH10 由独立姿态协调器管理。
 
 #### 3.4.6 源码导航与协议维护
 
@@ -867,17 +868,18 @@ Manager 先取消当前遥控云台输入，再交给 Controller 发送 `program
 
 | 文件 / 入口 | 阅读与修改范围 |
 |---|---|
-| `Gimbal/GimbalControlSettings.h/.cc`、JSON；`UI/AppSettings/GimbalControlSettingsGroup.qml` | 连接端点、地址码、速度上限和反向 Fact |
+| `Gimbal/GimbalControlSettings.h/.cc`、JSON；`UI/AppSettings/GimbalControlSettingsGroup.qml` | 连接端点、地址码、三轴速度上限和 yaw/pitch 反向 Fact；`roukeRollSpeedLimit` 同时供相机控制设置页绑定 |
 | `FlightDisplay/RoukeCameraControl.qml` | 一级栏动作、图像源菜单、录像按钮、设置弹层生命周期 |
 | `FlightDisplay/RoukeCameraSettings.qml`、`RoukeCameraParameter.qml`、`RoukeCameraButton.qml` | 竖向导航、四个独立滚动设置页、草稿/报告值、读取与应用门控、共享速度 Fact 编辑、退出程序动作与结果；新增相机参数同步修改此处与后端参数表 |
-| `Gimbal/RoukeControlManager.h/.cc` | QML 接口、设备在线校时与手动校时、`restartPayloadProgram()/exitPayloadProgram()`、状态转发、初始化与 Video 2 首帧通知、SD 轮询、本地照片和录像 |
-| `Gimbal/RoukePayloadController.h/.cc` | 有限参数队列、确认缓存与写后回读；双目标 `synchronizeTime()/timeSyncStates()`、`programRestartStatus()/programExitStatus()`、连接判定与 `_scheduleStartupTimeSync()`；`setConfiguration()`、`sendCommand()`、`_writeCommand()`、接收/ACK 与请求生命周期 |
+| `Gimbal/RoukeControlManager.h/.cc` | QML 接口、CH11/12/13/14 输入转交与三轴速度配置监听、设备在线校时与手动校时、`restartPayloadProgram()/exitPayloadProgram()`、状态转发、初始化与 Video 2 首帧通知、SD 轮询、本地照片和录像 |
+| `Gimbal/RoukePayloadController.h/.cc` | 有限参数队列、确认缓存与写后回读；双目标 `synchronizeTime()/timeSyncStates()`、`programRestartStatus()/programExitStatus()`、连接判定与 `_scheduleStartupTimeSync()`；三轴 `sendGimbalSpeed()` 校验/量化与全轴停控、`setConfiguration()`、`sendCommand()`、`_writeCommand()`、接收/ACK 与请求生命周期 |
 | `Gimbal/RoukeProtocol.h/.cc` | JSON 信封及请求目标、内层帧、128 字节切分、`StreamDecoder` |
 | `Gimbal/RoukeRawMavlinkTrace.h`；`RoukePayloadController.cc`、`CustomPlugin.cc` 的原始观察入口 | 限量 HEX、商家样例精确匹配和每入口累计诊断；不参与业务接纳 |
-| `Gimbal/RoukeGimbalController.h/.cc`；`Android/UniRcChannelController.h/.cc` | CH11/12/14 路由、速度与回中状态机 |
+| `Gimbal/RoukeGimbalController.h/.cc`；`Android/UniRcChannelController.h/.cc` | CH11/12/13/14 路由、三轴速度映射、中位解锁/停转与独立角度回中状态机 |
 | `Gimbal/RoukeGimbalSpeed.h` | 共用速度步长、范围、默认值和归一规则，由设置、通道映射与发送入口使用 |
 | `CustomPlugin.h/.cc`；`VideoManager/DualVideoManager.h/.cc` | 对象创建、Video 2 receiver/item 和媒体回调绑定 |
 | `custom/CMakeLists.txt`、`custom/custom.qrc` | Rouke C++ 构建、QML 模块和资源注册 |
+| `custom/test/Gimbal/RoukeGimbalControllerTest.cc`、`RoukePayloadControllerTest.cc` | 三轴端点/档位映射、组合运动与独立停轴、中位解锁、无效输入/失鲜/配置变化的停控、角度回中仲裁及三轴协议校验 |
 | 外部 `Glados07/mavlink`：`message_definitions/v1.0/rouke.xml`、`all.xml` | 53022 定义及 all 方言包含关系 |
 | 外部 `Glados07/c_library_v2`；`custom/cmake/CustomOverrides.cmake` | 生成的 C 头文件及 QGC 固定提交选择；当前版本与构建方式见 [4.1](#verification) |
 | `custom/src/MAVLink/CMakeLists.txt` | `CustomMAVLink` 编译接口；将原生夹爪枚举 RELEASE/GRAB 对应到团队定义 OPEN/CLOSE，线上值为 0/1 |
@@ -1139,7 +1141,7 @@ UART2 固定使用 `/dev/ttyHS2`、115200 波特率、8N1、无流控，适配�
 Fact / 应用前后台 → _reconcile() → UART2 或 Bluetooth
     → 三份 0x42 请求（freq=5，20 Hz）
     ← transport readyRead → StreamParser → 16 路通道值
-    ├── CH11/12/14 → RoukeControlManager → RoukeGimbalController
+    ├── CH11/12/13/14 → RoukeControlManager → RoukeGimbalController
     └── CH7/8/9/10 → UniRcChannelPolicy
                          ├── A8 连续变倍
                          └── 共享 GimbalCenterCoordinator
@@ -1159,7 +1161,7 @@ SDK 帧格式为 `55 66 + control + length(LE16) + sequence(LE16) + command + pa
 
 #### 3.7.3 通道映射与动作规则
 
-数组从 0 开始，界面通道号从 1 开始。有效 SDK 帧先保存全部实际值并转交 Rouke 的索引 10/11/13，再处理 A8 的索引 6/7/8/9；两组输入校验各自独立。
+数组从 0 开始，界面通道号从 1 开始。有效 SDK 帧先保存全部实际值并转交 Rouke 的索引 10/11/12/13，分别对应 CH11/CH12/CH13/CH14，再处理 A8 的索引 6/7/8/9；两组输入校验各自独立。
 
 | 通道 | 输入条件 | 输出与状态 |
 |---|---|---|
@@ -1167,14 +1169,14 @@ SDK 帧格式为 `55 66 + control + length(LE16) + sequence(LE16) + command + pa
 | CH9 | 首次或恢复后先进入 [1475,1525] | 解除 A8 变倍初始保护 |
 | CH9 | <1475 / >1525 | 默认缩小 / 放大；回中停止；反向设置交换方向 |
 | CH10 | 先 ≤1250 释放，再 ≥1750 按下 | 按下沿请求一次共享姿态动作；确认后按“回中 → 俯仰 -90° → 回中”交替 |
-| CH11 / CH12 | 首次或恢复后两轴同时进入 [1400,1600] | 解除 Rouke 双轴初始保护，随后分别输出 yaw / pitch 速度 |
-| CH14 | 先 ≤1250 释放，再 ≥1750 按下 | 按下沿执行一次 Rouke 回中，优先于同帧双轴输入 |
+| CH11 / CH12 / CH13 | 首次或恢复后三轴同时进入 [1400,1600] | 解除 Rouke 三轴初始保护，随后分别输出 yaw / pitch / roll 速度；各轴返回中位只停止本轴 |
+| CH14 | 先 ≤1250 释放，再 ≥1750 按下 | 按下沿执行一次 Rouke 云台角度回中，优先于同帧三轴速度输入 |
 
 通道合理范围为 900～2100。A8 的 `UniRcChannelPolicy::update()` 只输出有效性、变倍方向/变化、手动输入及 CH10 按下沿，不直接发送协议。Controller 依结果调用 `startUniRcZoom()` / `stopUniRcZoom()`，暂时不满足能力条件时按最新输入重试；CH10 调用共享协调器。手动输入在同帧 CH10 之前处理，故“手动后按键”以回中为目标。CH9/10 越界时只复位 A8 输入，CH7/8 越界值不作为手动操作。
 
 CH10 与顶部姿态操作共享下一动作和 revision，匹配的成功结果推进交替；忙碌、取消、拒绝或超时保持当前动作序列。完整姿态流程见 [3.6](#gimbal)。A8 CH9 与触控长按共用 Manager 的动作所有者机制，按各自所有者释放连续变倍。
 
-**Rouke 双轴速度公式**
+**Rouke 三轴速度公式**
 
 厂家确认速度按 `value / 35` 整数除法解释，非零输入的绝对值为 35～525，符号表示方向，0 表示停转。QGC 直接发送 35 的整数倍，对应 1～15 档；例如 35 对应 1 档、70 对应 2 档、525 对应 15 档。该档位尚无已确认的物理速度单位。
 
@@ -1189,22 +1191,24 @@ v ∈ [1400,1600]：speed = 0
     speed = sign(offset) × level × 35 × (反向 ? -1 : 1)
 ```
 
-满量程采用 SDK 默认 1050～1950，中值为 1500；死区外的剩余行程为 350，超出标称端点但仍在合理范围内的值按满量程饱和。yaw 默认上限为 350（10 档），pitch 默认上限为 105（3 档），两轴均可设置到最高 525（15 档），滚转固定 0。以下为默认上限且未启用反向时，同一通道输入分别映射到两轴的结果：
+三轴满量程均采用 SDK 默认 1050～1950，中值为 1500；死区外的剩余行程为 350，超出标称端点但仍在合理范围内的值按满量程饱和。各轴默认上限及可配置范围见 [3.4.2](#rouke)。公式中的反向因子只适用于 yaw/pitch，roll 固定使用 +1：拨轮低端输出负速，高端输出正速。以下按元数据默认上限且未启用反向，列出同一通道输入分别映射到三轴的结果：
 
-| 通道输入 | yaw 协议值 | pitch 协议值 | 含义 |
-|---|---|---|---|
-| 1050 | -350 | -105 | 反方向满杆 |
-| 1399 | -35 | -35 | 刚越过负向死区，最低有效档 |
-| 1400～1600 | 0 | 0 | 中位停转 |
-| 1601 | 35 | 35 | 刚越过正向死区，最低有效档 |
-| 1775 | 175 | 70 | 死区外半行程，按最近整数档取整 |
-| 1950 | 350 | 105 | 正方向满杆 |
+| 通道输入 | yaw 协议值 | pitch 协议值 | roll 协议值 | 含义 |
+|---|---|---|---|---|
+| 1050 | -350 | -105 | -350 | 负方向满行程 |
+| 1399 | -35 | -35 | -35 | 刚越过负向死区，最低有效档 |
+| 1400～1600 | 0 | 0 | 0 | 中位停转 |
+| 1601 | 35 | 35 | 35 | 刚越过正向死区，最低有效档 |
+| 1775 | 175 | 70 | 175 | 死区外半行程，按最近整数档取整 |
+| 1950 | 350 | 105 | 350 | 正方向满行程 |
 
-`sendGimbalSpeed()` 在发送入口校验两轴：接受 0 或绝对值在 35～525 内的整数，对范围内非 35 倍数按有符号整数除法对齐后再编码。成功 ACK 依据命令及 `code` 判断，回执中的速度字段按设备报告值保存，供协议诊断使用。
+CH13 是自动回中拨轮。松手回到 1500（或中位死区）时只发送 `roll_speed=0` 请求停止滚转，不发送位置回中指令；若 CH11/CH12 仍有合法非零输入，yaw/pitch 继续各自运动。角度回中只由 CH14 按下沿或界面回中按钮触发。
 
-`RoukeGimbalController` 每 50 ms 将最新双轴目标发往 Controller 的有效端点。任一旋转轴越界、350 ms 输入超时、应用后台或配置变化时取消运动并重新要求归中。CH14 使用独立按钮状态机，越界时解除边沿状态，恢复并释放后重新接受按下动作。
+`sendGimbalSpeed(yaw, pitch, roll)` 在发送入口校验三轴：接受 0 或绝对值在 35～525 内的整数，对范围内非 35 倍数按有符号整数除法对齐后再编码；通用 `sendCommand("gimbal_speed_ctrl", data)` 同样校验三项整数字段并进入该发送入口。成功 ACK 依据命令及 `code` 判断，回执中的速度字段按设备报告值保存，供协议诊断使用。
 
-普通停转先立即发送全零速度，再以 50 ms 间隔最多补发两次。回中先停止速度并取消这些延迟副本，再提交独立 `gimbal_center`；等待回中期间不发非零速度，完成或失败后要求新的双轴中位样本。CH14 只控制 Rouke 回中，不参与 CH10 的回中/俯视交替。
+`RoukeGimbalController` 每 50 ms 将最新三轴目标发往 Controller 的有效端点，roll 单轴运动也使用同一刷新与停控链路。任一速度通道缺失或越出 900～2100、350 ms 输入超时、应用后台或配置变化时取消三轴运动，并重新要求三轴通道回到中位解锁。CH14 使用独立按钮状态机，缺失或越界不阻断合法的三轴速度输入，但会解除按钮边沿状态，恢复并释放后才重新接受按下动作。
+
+三轴均停转或发生取消时，先立即发送 `yaw_speed=0`、`pitch_speed=0`、`roll_speed=0`，再以 50 ms 间隔最多补发两次。云台角度回中先停止三轴速度并取消这些延迟副本，再提交独立 `gimbal_center`；等待回中期间不发非零速度，完成或失败后要求新的三轴通道中位样本。CH14 只控制 Rouke 回中，不参与 CH10 的回中/俯视交替。
 
 #### 3.7.4 生命周期与状态含义
 
@@ -1219,7 +1223,7 @@ v ∈ [1400,1600]：speed = 0
 
 `_inputWatchdogExpired()` 先排空当前传输中已到达的字节，再判断是否真的缺少通道帧。失败时 `_scheduleTransportFailure()` 立即释放两路输入，取消 SDK 路由及图传有效状态，关闭当前接口；运行条件仍满足时在 10 s 后重试同一接口。接口切换、禁用、后台和 `shutdown()` 同样关闭旧会话、停止定时器并清空 parser。
 
-正常关闭且曾接通通道流时，先执行本地停止与解锁复位，再尽力发送三份 Off 请求并释放传输。恢复连接后，A8 要求 CH9 回中、CH10 释放，Rouke 要求双轴归中、CH14 释放。`_resetA8Input()` 处理 A8，`_resetInput()` 同时取消 A8 和 Rouke，用于整个传输或应用生命周期结束。
+正常关闭且曾接通通道流时，先执行本地停止与解锁复位，再尽力发送三份 Off 请求并释放传输。恢复连接后，A8 要求 CH9 回中、CH10 释放，Rouke 要求 CH11/12/13 三轴通道回到中位、CH14 释放。`_resetA8Input()` 处理 A8，`_resetInput()` 同时取消 A8 和 Rouke，用于整个传输或应用生命周期结束。
 
 #### 3.7.5 图传查询、状态与显示
 
@@ -1255,7 +1259,7 @@ v ∈ [1400,1600]：speed = 0
 | `Android/UniRcChannelPolicy.h/.cc` | CH7/8 手动输入、CH9 中位解锁/方向、CH10 边沿 |
 | `Gimbal/GimbalControlManager.h/.cc` | A8 CH9 连续变倍及动作所有者 |
 | `Gimbal/GimbalCenterCoordinator.h/.cc`、`Ch10GimbalActionState.h` | CH10 共享姿态流程和下一动作状态 |
-| `Gimbal/RoukeControlManager.h/.cc`、`RoukeGimbalController.h/.cc`、`RoukePayloadController.h/.cc` | CH11/12/14 输入、双轴映射/停止/回中及 53022 发送 |
+| `Gimbal/RoukeControlManager.h/.cc`、`RoukeGimbalController.h/.cc`、`RoukePayloadController.h/.cc` | CH11/12/13/14 输入、三轴速度映射/停止、独立角度回中及 53022 发送 |
 | `Android/UniRcLinkStatus.h/.cc` | 图传数值、分档与 3 s 新鲜度 |
 | `QmlControls/FlyViewToolBarIndicators.qml`；`UI/toolbar/UniRcLinkIndicator.qml` | 保留原生指标顺序并插入入口，按飞控通信控制可见性 |
 | `QmlControls/UniRcLinkIndicatorPage.qml`、`UniRcSignalIcon.qml` | 详情布局、百分比/质量文本、共享五格图标 |
@@ -1763,7 +1767,7 @@ ctest --test-dir build/rouke-mavlink-test -C Release --output-on-failure
 
 | 变更范围 | 检查入口 | 主要覆盖 |
 |---|---|---|
-| Rouke 协议与控制 | `check_rouke_payload` | MAVLink 头文件、内层帧、UDP 分片/重组、参数事务、通道控制、14603 查询登记与 OSDK/PSDK 心跳判定、10 s 观察及独立通信周期自动校时、晚开机/晚载荷/断电后无载荷重上电、QGC 重开与回传端点更新、手动与自动请求隔离、8888/14603 身份与跨端口分片隔离、重启/退出报文与互斥及回执状态 |
+| Rouke 协议与控制 | `check_rouke_payload` | MAVLink 头文件、内层帧、UDP 分片/重组、参数事务、三轴速度与通道控制（含 CH13 端点/中位停转、组合运动、失鲜/无效输入全轴停止及 CH14 独立角度回中）、14603 查询登记与 OSDK/PSDK 心跳判定、10 s 观察及独立通信周期自动校时、晚开机/晚载荷/断电后无载荷重上电、QGC 重开与回传端点更新、手动与自动请求隔离、8888/14603 身份与跨端口分片隔离、重启/退出报文与互斥及回执状态 |
 | A8 SDK 与倍率 | `check_siyi_protocol` | SDK 帧、CRC、命令字段和倍率策略 |
 | 本地媒体 | `check_gimbal_media_session_policy`、`check_gimbal_photo_capture_policy` | 会话状态、拍照源和录像处理规则 |
 | 初始化文件下载 | `check_file_download_recovery` | HTTP 超时、异常状态、重定向、有效缓存零请求命中、资源上下文变化、持久强制更新与失败不回退、完成回调重入 |
@@ -1772,7 +1776,7 @@ ctest --test-dir build/rouke-mavlink-test -C Release --output-on-failure
 | UniRC | `check_unirc_protocol`、`check_unirc_link_status`、`check_unirc_serial_port` | 帧解析、动作策略、图传数据有效期和串口行为 |
 | 视频恢复与路由 | `check_a8_rtsp_recovery_policy`、`check_android_h265_decoder_route_policy` | 恢复条件、重试和候选选择规则 |
 | 硬解格式适配 | [AndroidHardwareAdapterIntegration](custom/test/VideoManager/VideoReceiver/GStreamer/AndroidHardwareAdapterIntegration/README.md) 独立工程 | 真实 GStreamer parser / decodebin 与生产适配器的输入输出契约 |
-| 相机栏及设置 | `custom/test/FlightDisplay/CameraControlPreviewTest.py`、`RoukeCameraControlTest.py` | 生产 QML 资源、主画面联动与手动选择、在线/离线、动作分发、双列布局、弹窗和滚动；控制页两轴速度与共享 Fact 双向同步、35～525 校验、档位显示、离线修改及小屏大字体适配 |
+| 相机栏及设置 | `custom/test/FlightDisplay/CameraControlPreviewTest.py`、`RoukeCameraControlTest.py` | 生产 QML 资源、主画面联动与手动选择、在线/离线、动作分发、双列布局、弹窗和滚动；控制页三轴速度与共享 Fact 双向同步、35～525 校验、档位显示、离线修改及小屏大字体适配 |
 | PIP、罗盘及图传界面 | `DualPipResizeTest.py`、`GimbalCompassTest.py`、`GimbalModeUiTest.py`、`UniRcLinkIndicatorTest.py` | 布局、主画面身份、状态绑定和显示条件；分别位于 `custom/test/FlightDisplay/`、`Gimbal/`、`UI/` |
 | 设置页适配 | [FlyViewSettingsLayout](custom/test/UI/FlyViewSettingsLayout/README.md) | 多尺寸、主题、字号、Fact 写回及通道布局 |
 
@@ -1805,7 +1809,7 @@ python custom/test/FlightDisplay/RoukeCameraControlTest.py --output debug/rouke-
 | Rouke 相机 | 53022 双向收发；设置页四项读取和逐项写入确认；视角、对焦、回中、拍照、录像切换；两个入口的速度上限同步及后续通道控制；控制页退出程序的载荷执行及回执；离线设置浏览及重连状态 |
 | 本地媒体 | 两路保存来源正确，图库文件可打开；A8 断流分段续录、Rouke 断流结束；检查退出收尾、容量限制和发布恢复 |
 | 云台姿态与模式 | 控制权申请、回中/俯视、模式设置和回读、外部操作同步；切换 Vehicle / 云台时取消旧动作 |
-| UniRC 输入与动作 | UART2 / Bluetooth 各自验证 16 通道；CH9/10、CH11/12/14 的方向、边沿、中位保护；输入失鲜、禁用、后台与接口切换时停止 |
+| UniRC 输入与动作 | UART2 / Bluetooth 各自验证 16 通道；CH9/10、CH11/12/13/14 的方向、边沿及中位保护；CH13 低端/高端速度与档位上限、松手只停滚转且不触发角度回中；单轴/三轴组合运动、三轴中位解锁、缺失/无效 CH13、输入失鲜、禁用、后台与接口切换时全轴停止 |
 | UniRC 图传 | `0x44` 状态、强度/质量、3 s 过期和恢复；与 `0x42` 通道流分别断开，核对两类状态独立 |
 | 双罗盘 | 倒装 A8 的左右方向、跨北连续、跟随/锁定表现；数据失效和主画面切换时显隐及布局释放 |
 | 电源与距离 | 电压/功率/Fuel 单位、阈值与缺参数回退；母线计时；距离方向、可配置阈值和无效遥测显示 |

@@ -260,7 +260,7 @@ void RoukePayloadController::setConfiguration(bool enabled, const QString &host,
     // UDP submission cannot guarantee delivery; the payload still needs its
     // own stale-setpoint timeout if the network disappears.
     if (_speedMayBeActive && available()) {
-        (void) sendGimbalSpeed(0, 0);
+        (void) sendGimbalSpeed(0, 0, 0);
     }
     const bool sameTimeSyncEndpoint = _host == address && _port == port && _payloadAddress == payloadAddress;
     _enabled = false;
@@ -495,11 +495,11 @@ bool RoukePayloadController::sendCommand(const QString &command, const QJsonObje
         const auto roll = data.value(QStringLiteral("roll_speed"));
         if (!yaw.isDouble() || !pitch.isDouble() || !roll.isDouble()
             || yaw.toDouble() != yaw.toInt() || pitch.toDouble() != pitch.toInt()
-            || roll.toDouble() != 0) {
-            _setError(tr("Rouke speed controls require integer yaw/pitch values and zero roll."));
+            || roll.toDouble() != roll.toInt()) {
+            _setError(tr("Rouke speed controls require integer yaw/pitch/roll values."));
             return false;
         }
-        return sendGimbalSpeed(yaw.toInt(), pitch.toInt());
+        return sendGimbalSpeed(yaw.toInt(), pitch.toInt(), roll.toInt());
     }
     if (pending()) {
         _setError(tr("Wait for the pending Rouke command acknowledgement."));
@@ -613,7 +613,8 @@ bool RoukePayloadController::_writeCommand(const QString &command, const QJsonOb
     bool trace = RoukePayloadTraceLog().isDebugEnabled();
     if (trace && command == QStringLiteral("gimbal_speed_ctrl")) {
         const bool zero = data.value(QStringLiteral("yaw_speed")).toInt() == 0
-            && data.value(QStringLiteral("pitch_speed")).toInt() == 0;
+            && data.value(QStringLiteral("pitch_speed")).toInt() == 0
+            && data.value(QStringLiteral("roll_speed")).toInt() == 0;
         trace = !_txSpeedTraceElapsed.isValid() || _txSpeedTraceElapsed.hasExpired(1000)
             || zero != _lastTracedSpeedZero;
         if (trace) {
@@ -1229,9 +1230,10 @@ bool RoukePayloadController::_applyParameterAck(const QString &command, const QJ
     return true;
 }
 
-bool RoukePayloadController::sendGimbalSpeed(int yaw, int pitch)
+bool RoukePayloadController::sendGimbalSpeed(int yaw, int pitch, int roll)
 {
-    if (!RoukeGimbalSpeed::isValid(yaw) || !RoukeGimbalSpeed::isValid(pitch)) {
+    if (!RoukeGimbalSpeed::isValid(yaw) || !RoukeGimbalSpeed::isValid(pitch)
+        || !RoukeGimbalSpeed::isValid(roll)) {
         _gimbalError = tr("Rouke speed must be 0 or have a magnitude between 35 and 525.");
         emit stateChanged();
         return false;
@@ -1240,19 +1242,20 @@ bool RoukePayloadController::sendGimbalSpeed(int yaw, int pitch)
     // the wire values describe the requested direction and effective level.
     yaw = RoukeGimbalSpeed::quantize(yaw);
     pitch = RoukeGimbalSpeed::quantize(pitch);
+    roll = RoukeGimbalSpeed::quantize(roll);
     QString error;
     const bool wasActive = _speedMayBeActive;
     // Retain the stop obligation even if a nonzero frame is partially written.
-    if (yaw || pitch) _speedMayBeActive = true;
+    if (yaw || pitch || roll) _speedMayBeActive = true;
     if (!_writeCommand(QStringLiteral("gimbal_speed_ctrl"),
                        {{QStringLiteral("yaw_speed"), yaw},
                         {QStringLiteral("pitch_speed"), pitch},
-                        {QStringLiteral("roll_speed"), 0}}, &error)) {
+                        {QStringLiteral("roll_speed"), roll}}, &error)) {
         _gimbalError = error;
         emit stateChanged();
         return false;
     }
-    _speedMayBeActive = yaw || pitch;
+    _speedMayBeActive = yaw || pitch || roll;
     if (_speedMayBeActive && !wasActive) _speedErrorNotified = false;
     // No pending command, retry, request serial change, or camera error reset.
     return true;
@@ -1261,7 +1264,7 @@ bool RoukePayloadController::sendGimbalSpeed(int yaw, int pitch)
 bool RoukePayloadController::centerGimbal()
 {
     if (_gimbalCenterPending) return false;
-    if (_speedMayBeActive && !sendGimbalSpeed(0, 0)) return false;
+    if (_speedMayBeActive && !sendGimbalSpeed(0, 0, 0)) return false;
     QString error;
     if (!_writeCommand(QStringLiteral("gimbal_center"), {}, &error)) {
         _gimbalError = error;

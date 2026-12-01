@@ -277,6 +277,13 @@ ColumnLayout {
                 enabled: root.gimbalControlSettings.roukeEnabled.rawValue
             }
 
+            FlyViewFactTextField {
+                Layout.fillWidth: true
+                label: qsTr("Maximum Roll Speed (protocol value)")
+                fact: root.gimbalControlSettings.roukeRollSpeedLimit
+                enabled: root.gimbalControlSettings.roukeEnabled.rawValue
+            }
+
             FlyViewFactSwitch {
                 Layout.fillWidth: true
                 text: qsTr("Reverse CH11 yaw direction")

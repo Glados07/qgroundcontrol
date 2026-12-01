@@ -852,18 +852,19 @@ void UniRcChannelController::_handleChannelPacket(
         const qint16 center = channels.at(13);
         const int buttonGate = center < 900 || center > 2100 ? 0 : center <= 1250 ? 1 : center >= 1750 ? 3 : 2;
         const int gate = axisGate(channels.at(10)) | (axisGate(channels.at(11)) << 2)
-            | (buttonGate << 4) | (_roukeControlManager ? 0x100 : 0);
+            | (axisGate(channels.at(12)) << 4) | (buttonGate << 6) | (_roukeControlManager ? 0x100 : 0);
         if (gate != _roukeTraceGate || !_roukeTraceElapsed.isValid() || _roukeTraceElapsed.hasExpired(1000)) {
             _roukeTraceGate = gate;
             _roukeTraceElapsed.start();
             qCDebug(UniRcRoukeTraceLog) << "ROUKE_RC_SDK attempt" << _connectionAttempt
                 << "frame" << _channelFrameCount << "sequence" << packet.sequence
-                << "CH11" << channels.at(10) << "CH12" << channels.at(11) << "CH14" << center
+                << "CH11" << channels.at(10) << "CH12" << channels.at(11)
+                << "CH13" << channels.at(12) << "CH14" << center
                 << "managerPresent" << bool(_roukeControlManager);
         }
     }
     if (_roukeControlManager) {
-        _roukeControlManager->updateUniRcGimbalChannels(channels.at(10), channels.at(11), channels.at(13));
+        _roukeControlManager->updateUniRcGimbalChannels(channels.at(10), channels.at(11), channels.at(12), channels.at(13));
     }
 
     const UniRcChannelPolicy::Result result =

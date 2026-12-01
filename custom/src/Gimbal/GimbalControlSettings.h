@@ -31,6 +31,7 @@ public:
     DEFINE_SETTINGFACT(roukeLocalPort)
     DEFINE_SETTINGFACT(roukeYawSpeedLimit)
     DEFINE_SETTINGFACT(roukePitchSpeedLimit)
+    DEFINE_SETTINGFACT(roukeRollSpeedLimit)
     DEFINE_SETTINGFACT(roukeYawReversed)
     DEFINE_SETTINGFACT(roukePitchReversed)
     DEFINE_SETTINGFACT(mt11Enabled)

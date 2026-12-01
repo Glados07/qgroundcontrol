@@ -203,7 +203,7 @@ class Core(QObject):
         metadata = ui.facts("custom/src/Gimbal/GimbalControl.SettingsGroup.json")
         self.gimbal = {
             name: SpeedFact(metadata[name].get_value(), metadata[name].data)
-            for name in ("roukeYawSpeedLimit", "roukePitchSpeedLimit")
+            for name in ("roukeYawSpeedLimit", "roukePitchSpeedLimit", "roukeRollSpeedLimit")
         }
 
     corePlugin = Property("QVariantMap", lambda self: {
@@ -1130,8 +1130,11 @@ Rectangle {
     # object even while no payload is connected, without camera commands.
     yaw_fact = core.gimbal["roukeYawSpeedLimit"]
     pitch_fact = core.gimbal["roukePitchSpeedLimit"]
-    original_speeds = (yaw_fact.get_value(), pitch_fact.get_value())
-    for axis, fact in (("yaw", yaw_fact), ("pitch", pitch_fact)):
+    roll_fact = core.gimbal["roukeRollSpeedLimit"]
+    original_speeds = (yaw_fact.get_value(), pitch_fact.get_value(), roll_fact.get_value())
+    assert roll_fact.get_value() == 350, "CH13 roll defaults to protocol speed 350 (level 10)"
+    assert "10" in named("level_speed_roll").property("text")
+    for axis, fact in (("yaw", yaw_fact), ("pitch", pitch_fact), ("roll", roll_fact)):
         assert named("editor_speed_" + axis).property("text") == str(fact.get_value())
         assert named("editor_speed_" + axis).isEnabled()
         assert not named("apply_speed_" + axis).isEnabled()
@@ -1174,19 +1177,47 @@ Rectangle {
     assert "15" in named("level_speed_pitch").property("text")
     assert not named("apply_speed_pitch").isEnabled()
     assert yaw_fact.get_value() == 139
+    roll_fact.set_value(490)
+    QTest.qWait(40)
+    assert named("editor_speed_roll").property("text") == "490"
+    assert "14" in named("level_speed_roll").property("text")
+    assert not named("apply_speed_roll").isEnabled()
+    roll_editor, roll_apply = named("editor_speed_roll"), named("apply_speed_roll")
+    scroll_to(control_scroll, roll_editor)
+    for invalid in ("0", "34", "526", "", "35.5"):
+        roll_editor.setProperty("text", invalid)
+        QTest.qWait(30)
+        assert not roll_apply.isEnabled(), invalid
+        invoke(roll_editor, "accepted")
+        assert roll_fact.get_value() == 490, invalid
+    type_value(roll_editor, "70")
+    click_item(roll_apply)
+    assert roll_fact.get_value() == 70
+    assert_apply_indicator("speed_roll", True)
+    assert "2" in named("level_speed_roll").property("text")
+    type_value(roll_editor, "315")
+    QTest.keyClick(view, Qt.Key_Return)
+    QTest.qWait(40)
+    assert roll_fact.get_value() == 315
+    assert_apply_indicator("speed_roll", True)
+    assert yaw_fact.get_value() == 139 and pitch_fact.get_value() == 525
     assert manager.actions == before_exit, "Speed limits are local settings, not camera SET commands"
     invoke(root, "closeTransientUi")
     click_item(named("settingsButton"))
     click_item(named("controlTab"))
     assert named("editor_speed_yaw").property("text") == "139"
     assert named("editor_speed_pitch").property("text") == "525"
+    assert named("editor_speed_roll").property("text") == "315"
     yaw_fact.set_value(original_speeds[0])
     pitch_fact.set_value(original_speeds[1])
+    roll_fact.set_value(original_speeds[2])
     QTest.qWait(40)
     assert named("editor_speed_yaw").property("text") == str(original_speeds[0])
     assert named("editor_speed_pitch").property("text") == str(original_speeds[1])
+    assert named("editor_speed_roll").property("text") == str(original_speeds[2])
     assert_apply_indicator("speed_yaw", False)
     assert_apply_indicator("speed_pitch", False)
+    assert_apply_indicator("speed_roll", False)
     assert manager.actions == before_exit
 
     exit_button = named("exitPayloadProgramButton")
@@ -1328,7 +1359,7 @@ Rectangle {
                         assert position.x() >= -1 and position.x() + item.width() <= range_scroll.width() + 1, (name, width, scale)
                 manager.update_tof(37)
             elif tab_name == "controlTab":
-                for axis in ("yaw", "pitch"):
+                for axis in ("yaw", "pitch", "roll"):
                     editor = named("editor_speed_" + axis)
                     action = named("apply_speed_" + axis)
                     scroll_to(control_scroll, editor)
@@ -1418,7 +1449,7 @@ Rectangle {
     QTest.qWait(30)
     assert_no_qml_warnings(warnings)
     print("PASS: camera actions, cache-only page lifecycle, offline GET-only probe, SET/readback states, separate ISO report/setting domains, retained drafts, explicit parameter dispatch, independent photo mode/trigger with manual capture available, blank unconfirmed editors, compact range page with mode/trigger/threshold and push-only TOF display with left values/right units and blank unknown state, "
-          "range validation, index-only camera hints and name-only options with encoded dispatch, indexed confirmation badges and confirmed-value editor synchronization, confirmed refresh hiding and recovery, apply status dots after successful confirmation/local save with pending/failure/edit resets, independent time-sync actions/status, shared yaw/pitch speed Facts with bounded apply/Enter and offline editing, payload exit action/results with pending-request gating and no restart control, four-page navigation with shared field/action sizes and aligned columns, TOF value below its title, scrolling, compact top-aligned popup/low-anchor fallback, popup lifecycle, resize/font layouts, bundled semibold glyphs; no QML warnings")
+          "range validation, index-only camera hints and name-only options with encoded dispatch, indexed confirmation badges and confirmed-value editor synchronization, confirmed refresh hiding and recovery, apply status dots after successful confirmation/local save with pending/failure/edit resets, independent time-sync actions/status, shared yaw/pitch/roll speed Facts with bounded apply/Enter and offline editing, payload exit action/results with pending-request gating and no restart control, four-page navigation with shared field/action sizes and aligned columns, TOF value below its title, scrolling, compact top-aligned popup/low-anchor fallback, popup lifecycle, resize/font layouts, bundled semibold glyphs; no QML warnings")
     view.close()
 
 

@@ -363,15 +363,29 @@ def main():
     assert core.gimbal["sdkHost"].get_value() == "192.168.144.26"
 
     for key, label, value in (("roukeYawSpeedLimit", "Maximum Yaw Speed (protocol value)", "420"),
-                              ("roukePitchSpeedLimit", "Maximum Pitch Speed (protocol value)", "210")):
+                              ("roukePitchSpeedLimit", "Maximum Pitch Speed (protocol value)", "210"),
+                              ("roukeRollSpeedLimit", "Maximum Roll Speed (protocol value)", "315")):
         row = next(item for item in descendants(root)
                    if "FlyViewFactTextField" in item.metaObject().className()
                    and item.property("label") == QCoreApplication.translate("GimbalControlSettingsGroup", label))
         field = next(item for item in descendants(row)
                      if item.metaObject().className().startswith("FactTextField"))
+        original = core.gimbal[key].get_value()
+        if key == "roukeRollSpeedLimit":
+            assert original == 350, "Roll speed defaults to level 10"
         field.setProperty("text", value)
         assert QMetaObject.invokeMethod(field, "editingFinished", Qt.DirectConnection)
         assert str(core.gimbal[key].get_value()) == value, key
+        core.gimbal[key].set_value(original)
+    view.resize(1200, 1100)
+    settle()
+    rouke_section = next(item for item in descendants(root)
+                         if "FlyViewSettingsSection" in item.metaObject().className()
+                         and item.property("heading") == QCoreApplication.translate("GimbalControlSettingsGroup", "Rouke"))
+    position = rouke_section.mapToItem(content, QPointF(0, 0)).y() - 16
+    flick.setProperty("contentY", max(0, min(position, flick.property("contentHeight") - view.height())))
+    settle()
+    assert view.grabWindow().save(str(output / "rouke-speed-settings.png"))
     for key, label in (("roukeYawReversed", "Reverse CH11 yaw direction"),
                        ("roukePitchReversed", "Reverse CH12 pitch direction")):
         row = next(item for item in descendants(root)
@@ -386,7 +400,7 @@ def main():
         settle()
         assert core.gimbal[key].get_value() != old_value, key
         core.gimbal[key].set_value(old_value)
-    print("PASS: Rouke yaw/pitch protocol-speed fields and CH11/CH12 reverse switches write through to Facts")
+    print("PASS: Rouke yaw/pitch/roll protocol-speed fields and CH11/CH12 reverse switches write through to Facts")
 
     core.viewer["useExternal3DMapSource"].set_value(True)
     settle()
