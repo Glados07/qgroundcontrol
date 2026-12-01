@@ -1601,6 +1601,18 @@
 <context>
     <name>RoukeCameraControl</name>
     <message>
+        <source>Switch to TOF capture</source>
+        <translation>切换为 TOF 触发拍照</translation>
+    </message>
+    <message>
+        <source>Switch to manual capture</source>
+        <translation>切换为手动拍照</translation>
+    </message>
+    <message>
+        <source>Manual</source>
+        <translation>手动</translation>
+    </message>
+    <message>
         <source>Start recording</source>
         <translation>开始录像</translation>
     </message>
@@ -1679,6 +1691,10 @@
 </context>
 <context>
     <name>RoukePayloadController</name>
+    <message>
+        <source>Wait for the Rouke payload to respond before switching photo capture mode.</source>
+        <translation>等待柔克负载响应后再切换拍照模式。</translation>
+    </message>
     <message>
         <source>Rouke recording requires a start or stop action.</source>
         <translation>柔克录像命令必须指定开始或停止。</translation>

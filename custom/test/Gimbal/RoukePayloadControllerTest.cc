@@ -2836,6 +2836,177 @@ private slots:
         QVERIFY(!controller.sdCardQueryPending());
     }
 
+    void photoCaptureModeSequence()
+    {
+        QUdpSocket box;
+        QVERIFY(box.bind(QHostAddress(QHostAddress::LocalHost), quint16(0)));
+        RoukePayloadController controller;
+        controller.setConfiguration(true, "127.0.0.1", box.localPort(), 0, 7);
+        QVERIFY(!controller.setPhotoCaptureMode(true));
+        QVERIFY(!box.hasPendingDatagrams());
+        send(box, controller, ack("heartbeat"));
+        QTRY_VERIFY(controller.responding());
+        bool laneWasReleased = false;
+        connect(&controller, &RoukePayloadController::stateChanged, &controller, [&]() {
+            if (controller.photoCaptureModePending() && !controller.pending()) laneWasReleased = true;
+        });
+        for (bool tof : {true, false}) {
+            QVERIFY(controller.setPhotoCaptureMode(tof));
+            QVERIFY(controller.photoCaptureModePending());
+            QCOMPARE(controller.pendingParameter(), QString("photoMode"));
+            const auto mode = receiveStreamRequest(box);
+            QCOMPARE(mode.value("cmd").toString(), QString("lr1_photo_mode"));
+            QCOMPARE(mode.value("data").toObject(), QJsonObject({{"mode", tof ? 1 : 0}}));
+            QVERIFY(!controller.setPhotoCaptureMode(!tof));
+            QVERIFY(!controller.setCameraParameter("triggerPhoto", 0));
+            QVERIFY(!controller.autoFocus());
+            QVERIFY(!box.hasPendingDatagrams());
+            send(box, controller, ack("lr1_photo_mode"));
+            QTRY_COMPARE(controller.pendingParameter(), QString("triggerPhoto"));
+            QVERIFY(controller.photoCaptureModePending());
+            QCOMPARE(controller.cameraParameters().value("photoMode").toInt(), tof ? 1 : 0);
+            const auto trigger = receiveStreamRequest(box);
+            QCOMPARE(trigger.value("cmd").toString(), QString("lr1_trigger_photo"));
+            QCOMPARE(trigger.value("data").toObject(), QJsonObject({{"enable", tof ? 1 : 0}}));
+            QVERIFY(!controller.setCameraParameter("photoMode", tof ? 0 : 1));
+            send(box, controller, ack("lr1_trigger_photo"));
+            QTRY_VERIFY(!controller.pending());
+            QVERIFY(!controller.photoCaptureModePending());
+            QCOMPARE(controller.cameraParameters().value("triggerPhoto").toInt(), tof ? 1 : 0);
+            QVERIFY(controller.lastError().isEmpty());
+        }
+        QVERIFY(!laneWasReleased);
+        // Settings continue to write the same cache independently of shortcuts.
+        QVERIFY(controller.setCameraParameter("photoMode", 1));
+        receiveStreamRequest(box);
+        send(box, controller, ack("lr1_photo_mode"));
+        QTRY_VERIFY(!controller.pending());
+        QCOMPARE(controller.cameraParameters().value("photoMode").toInt(), 1);
+        QCOMPARE(controller.cameraParameters().value("triggerPhoto").toInt(), 0);
+        QVERIFY(!box.hasPendingDatagrams());
+    }
+
+    void photoCaptureModeFailure_data()
+    {
+        QTest::addColumn<bool>("secondStep");
+        QTest::addColumn<QString>("failure");
+        for (bool second : {false, true}) {
+            for (const char *failure : {"reject", "timeout", "opposite", "malformed"}) {
+                const QByteArray name = QByteArray(second ? "trigger-" : "mode-") + failure;
+                QTest::newRow(name.constData()) << second << QString::fromLatin1(failure);
+            }
+        }
+    }
+
+    void photoCaptureModeFailure()
+    {
+        QFETCH(bool, secondStep);
+        QFETCH(QString, failure);
+        QUdpSocket box;
+        QVERIFY(box.bind(QHostAddress(QHostAddress::LocalHost), quint16(0)));
+        RoukePayloadController controller;
+        controller.setConfiguration(true, "127.0.0.1", box.localPort(), 0, 7);
+        send(box, controller, ack("heartbeat"));
+        QTRY_VERIFY(controller.responding());
+        QSignalSpy finished(&controller, &RoukePayloadController::commandFinished);
+        QVERIFY(controller.setPhotoCaptureMode(true));
+        receiveStreamRequest(box);
+        if (secondStep) {
+            send(box, controller, ack("lr1_photo_mode"));
+            QTRY_COMPARE(controller.pendingParameter(), QString("triggerPhoto"));
+            receiveStreamRequest(box);
+        }
+        const QString command = secondStep ? "lr1_trigger_photo" : "lr1_photo_mode";
+        const QString key = secondStep ? "triggerPhoto" : "photoMode";
+        if (failure != "timeout") {
+            auto response = ack(command, failure == "reject" ? 1 : 0);
+            if (failure == "opposite" || failure == "malformed") {
+                response["data"] = QJsonObject{{secondStep ? "enable" : "mode", failure == "opposite" ? 0 : 2}};
+            }
+            send(box, controller, response);
+        }
+        QTRY_VERIFY_WITH_TIMEOUT(!controller.pending(), 5000);
+        QVERIFY(!controller.photoCaptureModePending());
+        QVERIFY(!controller.lastError().isEmpty());
+        QVERIFY(!finished.last().at(1).toBool());
+        if (failure == "opposite") QCOMPARE(controller.cameraParameters().value(key).toInt(), 0);
+        else QVERIFY(!controller.cameraParameters().contains(key));
+        if (secondStep) QCOMPARE(controller.cameraParameters().value("photoMode").toInt(), 1);
+        else QVERIFY(!controller.cameraParameters().contains("triggerPhoto"));
+        QTest::qWait(80);
+        QVERIFY(!box.hasPendingDatagrams());
+        if (failure == "timeout") {
+            // A late success cannot resume the cancelled two-command operation.
+            send(box, controller, ack(command));
+            QTest::qWait(80);
+            QVERIFY(!controller.photoCaptureModePending());
+            QVERIFY(!controller.cameraParameters().contains(key));
+            QVERIFY(!box.hasPendingDatagrams());
+        }
+    }
+
+    void photoCaptureModeReset_data()
+    {
+        QTest::addColumn<bool>("secondStep");
+        QTest::newRow("mode") << false;
+        QTest::newRow("trigger") << true;
+    }
+
+    void photoCaptureModeReset()
+    {
+        QFETCH(bool, secondStep);
+        QUdpSocket box;
+        QVERIFY(box.bind(QHostAddress(QHostAddress::LocalHost), quint16(0)));
+        RoukePayloadController controller;
+        controller.setConfiguration(true, "127.0.0.1", box.localPort(), 0, 7);
+        send(box, controller, ack("heartbeat"));
+        QTRY_VERIFY(controller.responding());
+        QVERIFY(controller.setPhotoCaptureMode(true));
+        receiveStreamRequest(box);
+        if (secondStep) {
+            send(box, controller, ack("lr1_photo_mode"));
+            QTRY_COMPARE(controller.pendingParameter(), QString("triggerPhoto"));
+            receiveStreamRequest(box);
+        }
+        controller.setConfiguration(false, "127.0.0.1", box.localPort(), 0, 7);
+        QVERIFY(!controller.pending());
+        QVERIFY(!controller.photoCaptureModePending());
+        QVERIFY(controller.cameraParameters().isEmpty());
+        controller.setConfiguration(true, "127.0.0.1", box.localPort(), 0, 8);
+        send(box, controller, ack(secondStep ? "lr1_trigger_photo" : "lr1_photo_mode"));
+        QTest::qWait(80);
+        QVERIFY(controller.cameraParameters().isEmpty());
+        QVERIFY(!box.hasPendingDatagrams());
+    }
+
+    void photoCaptureModeKeepsQueuedWorkOutsideSequence()
+    {
+        QUdpSocket box;
+        QVERIFY(box.bind(QHostAddress(QHostAddress::LocalHost), quint16(0)));
+        RoukePayloadController controller;
+        controller.setConfiguration(true, "127.0.0.1", box.localPort(), 0, 7);
+        send(box, controller, ack("heartbeat"));
+        QTRY_VERIFY(controller.responding());
+        QVERIFY(controller.setPhotoCaptureMode(true));
+        receiveStreamRequest(box);
+        controller.refreshCameraParameters();
+        QVERIFY(controller.setRecording(false));
+        QTest::qWait(80);
+        QVERIFY(!box.hasPendingDatagrams());
+        send(box, controller, ack("lr1_photo_mode"));
+        QTRY_COMPARE(controller.pendingParameter(), QString("triggerPhoto"));
+        QCOMPARE(receiveStreamRequest(box).value("cmd").toString(), QString("lr1_trigger_photo"));
+        QVERIFY(controller.recordingStopQueued());
+        send(box, controller, ack("lr1_trigger_photo"));
+        QTRY_COMPARE(controller.pendingCommand(), QString("lr1_record"));
+        QVERIFY(!controller.photoCaptureModePending());
+        const auto stop = receiveStreamRequest(box);
+        QCOMPARE(stop.value("data").toObject(), QJsonObject({{"action", 1}}));
+        send(box, controller, ack("lr1_record"));
+        QTRY_VERIFY(box.hasPendingDatagrams());
+        QCOMPARE(receiveStreamRequest(box).value("cmd").toString(), QString("lr1_iso"));
+    }
+
     void cameraParameters_data()
     {
         QTest::addColumn<QString>("key");

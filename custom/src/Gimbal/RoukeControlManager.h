@@ -22,6 +22,7 @@ class RoukeControlManager : public QObject
     Q_PROPERTY(bool controlAvailable READ controlAvailable NOTIFY stateChanged)
     Q_PROPERTY(bool sdkResponding READ sdkResponding NOTIFY stateChanged)
     Q_PROPERTY(bool pending READ pending NOTIFY stateChanged)
+    Q_PROPERTY(bool photoCaptureModePending READ photoCaptureModePending NOTIFY stateChanged)
     Q_PROPERTY(bool gimbalCenterPending READ gimbalCenterPending NOTIFY stateChanged)
     Q_PROPERTY(bool recording READ recording NOTIFY stateChanged)
     Q_PROPERTY(bool recordingKnown READ recordingKnown NOTIFY stateChanged)
@@ -59,6 +60,7 @@ public:
     bool controlAvailable() const { return _controller.available(); }
     bool sdkResponding() const { return _controller.responding(); }
     bool pending() const { return _controller.pending(); }
+    bool photoCaptureModePending() const { return _controller.photoCaptureModePending(); }
     bool gimbalCenterPending() const { return _controller.gimbalCenterPending(); }
     bool recording() const { return _controller.recording(); }
     bool recordingKnown() const { return _controller.recordingKnown(); }
@@ -98,6 +100,8 @@ public:
     Q_INVOKABLE bool autoFocus() { return _controller.autoFocus(); }
     Q_INVOKABLE bool setCameraParameter(const QString &key, const QVariant &value)
         { return _controller.setCameraParameter(key, value); }
+    Q_INVOKABLE bool setPhotoCaptureMode(bool tofEnabled)
+        { return _controller.setPhotoCaptureMode(tofEnabled); }
     Q_INVOKABLE bool requestCameraParameter(const QString &key)
         { return _controller.requestCameraParameter(key); }
     Q_INVOKABLE void refreshCameraParameters();

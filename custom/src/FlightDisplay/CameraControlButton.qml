@@ -60,7 +60,8 @@ QtControls.Button {
             font.family: ScreenTools.normalFontFamily
             font.pointSize: ScreenTools.smallFontPointSize * 0.8
             font.weight: Font.DemiBold
-            color: root.mutedAppearance ? "#8795a3" : root.down ? "#152733" : root.checked ? "#176b83" : "#3d5262"
+            color: root.mutedAppearance ? "#8795a3" : root.down ? "#152733"
+                   : root.checked ? "#176b83" : "#3d5262"
         }
         Rectangle {
             visible: root.menuIndicator

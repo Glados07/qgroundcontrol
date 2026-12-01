@@ -620,10 +620,9 @@ Rectangle {
                                                            ? root.recordingTimeText()
                                                            : ""))
 
-            // Keep the rail narrow when recording. The elapsed time sits under
-            // the icon, so a media state change does not move the whole rail.
             Layout.preferredWidth: root.cellWidth
-            Layout.preferredHeight: root.actionSize + ScreenTools.defaultFontPixelHeight * 0.85
+            Layout.preferredHeight: root.actionSize + (statusText.length
+                ? videoStatusLabel.implicitHeight + ScreenTools.defaultFontPixelHeight * 0.1 : 0)
             Layout.alignment: Qt.AlignHCenter | Qt.AlignTop
             radius: ScreenTools.defaultFontPixelHeight * 0.4
             color: "transparent"
@@ -664,6 +663,7 @@ Rectangle {
                 QGCLabel {
                     id: videoStatusLabel
                     objectName: "videoStatusLabel"
+                    visible: text.length > 0
                     anchors.horizontalCenter: parent.horizontalCenter
                     width: videoButton.width
                     text: videoButton.statusText

@@ -1554,6 +1554,18 @@
 <context>
     <name>RoukeCameraControl</name>
     <message>
+        <source>Switch to TOF capture</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Switch to manual capture</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Manual</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Start recording</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1632,6 +1644,10 @@
 </context>
 <context>
     <name>RoukePayloadController</name>
+    <message>
+        <source>Wait for the Rouke payload to respond before switching photo capture mode.</source>
+        <translation type="unfinished"></translation>
+    </message>
     <message>
         <source>Rouke recording requires a start or stop action.</source>
         <translation type="unfinished"></translation>

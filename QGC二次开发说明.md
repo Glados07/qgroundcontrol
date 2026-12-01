@@ -587,7 +587,7 @@ UniRC 的 `startUniRcZoom()`、`stopUniRcZoom()`、`cancelUniRcZoom()` 使用相
 
 `SiyiSdk::_readPendingDatagrams()` 检查来源 IP，`SiyiProtocol::decodeDatagram()` 拆解同一 UDP 内的完整帧并校验长度、CRC、ACK；`_dispatchAck()` 在 payload 合法后先发 `packetReceived`，再发对应业务信号。模式查询采用独立 socket 与 requestId，具体流程见 3.6。
 
-录像由三个不同属性表达：`recordingSessionActive` 表示存在录制或待收尾会话；`cameraRecordingPending` / `localRecordingPending` 表示等待；`recordingSessionCapturing` 表示设备状态已确认录制或本地已实际采集。主栏红色及计时只依赖实际采集，待确认与失败使用各自提示。设备 SD 与本地录像分别收尾，文件处理见 3.5。
+两路录像按钮共用单色摄像机轮廓，以圆点和方块区分开始与停止动作；正常时为深色，实际采集中为红色，等待或失败时为琥珀色，禁用时灰显。宽度保持稳定，仅在状态文字非空时显示下方状态区域，空闲时收起计时空位，缩小 SD 状态上方间距。录像由三个不同属性表达：`recordingSessionActive` 表示存在录制或待收尾会话；`cameraRecordingPending` / `localRecordingPending` 表示等待；`recordingSessionCapturing` 表示设备状态已确认录制或本地已实际采集。录制计时只依赖实际采集，待确认与失败使用各自提示。设备 SD 与本地录像分别收尾，文件处理见 3.5。
 
 一级栏普通拍照、开始录像和变倍要求 `enabled && sdkResponding`，离线时灰显。已有录像会话保留停止入口，并继续遵守 `videoRecordingAvailable`。SD 圆点绿色仅表示 `sdCardStatusKnown && sdCardInserted`；明确无卡或尚未确认均用红点，具体区别由提示文字表达。端点变化、禁用和状态过期使旧 SD 状态失效。
 
@@ -651,7 +651,7 @@ Video 2 RTSP → DualVideoManager → 显示与本地媒体
 
 速度上限保存正数，方向由通道杆量决定，yaw/pitch 另受各自反向设置控制。初始化设置时，已保存的上限通过 `RoukeGimbalSpeed::normalizeLimit()` 归一：低于 35 使用对应轴回退常量，高于 525 限制为 525，其余按整除 35 向下对齐到有效档位；通道控制器使用同一规则。首次使用的值由 JSON 元数据提供，已保存的有效值继续沿用；roll 的元数据默认值及无效上限回退值均为 350。满行程速度及中位停转的计算见 [3.7.3](#unirc)。
 
-主栏采用三行双列：图像源/回中、对焦/设置、拍照/录像，对焦位于拍照正上方。`online = enabled && sdkResponding`；普通设备动作要求在线，单个相机请求等待期间禁止叠加相机动作，回中使用独立等待状态。失联关闭图像源菜单，保留已打开设置及未提交草稿；已有录像停止意图仍保留停止入口。
+主栏采用三行双列：图像源/回中、对焦/设置、拍照/录像，对焦位于拍照正上方。下方以短横线分隔 TOF／手动拍照模式组合入口，不增加分隔标题。两按钮根据共享的已确认参数同步高亮选中图标及 TOF／手动文字，不添加选中边框或底色。`online = enabled && sdkResponding`；普通设备动作要求在线，单个相机请求或组合切换等待期间禁止叠加相机动作，回中使用独立等待状态。失联关闭图像源菜单，保留已打开设置及未提交草稿；已有录像停止意图仍保留停止入口。
 
 设置入口打开 `RoukeCameraSettings.qml`，提供“相机参数”“测距拍照”“设备校时”“控制”四个同级页面，默认选中“相机参数”。`FlyViewTopRightColumnLayout` 将一级控制栏的可视区域（含负载选择器）传给 `settingsAnchorItem`，设置层在其左侧弹出并保持顶部对齐。`FlyView.qml` 的 `cameraSettingsBounds` 根据原生右下仪表与 custom 底部罗盘的实际 inset 划定可用区域，经 `settingsBoundsItem` 传给弹层；弹层将该区域映射到 Overlay 后限制位置和高度，内容超出时在页内滚动。独立加载相机栏时回退到宿主提供的区域，窗口和字号变化后重新计算边界。
 
@@ -693,7 +693,9 @@ ISO、白平衡、图片大小的 GET 在操作字段置 0，并按协议带值�
 
 **拍照模式与触发开关**：“测距拍照”页的“拍照触发”分组依次放置拍照模式和触发拍照开关，两项各自编辑、应用和确认。该页的参数设置行沿用共用输入框与按钮尺寸，应用按钮固定在行右侧，输入框紧邻应用按钮，主行不预留读取位置；内容区独立纵向滚动。模式与开关的下拉框只显示状态名称，确认徽标保留“0/1 · 状态名称”，未确认时下拉框留空；下拉草稿由 `optionDraftValue` 保存，翻译重建选项列表后按数值恢复选中项，保留确认状态和未提交编辑。页面通过 `showReadSupportHint=false` 隐藏协议读取限制说明，距离参数保留必要的整数范围和单位。拍照模式通过 `photoMode → lr1_photo_mode`（M400 3.1.4）发送 `data.mode=0/1`，触发开关通过 `triggerPhoto → lr1_trigger_photo`（3.1.5）发送 `data.enable=0/1`；请求均为 `source=msdk`、`target=psdk`、`type=req`，经 MAVLink 53022 传输。
 
-使用 TOF 拍照时先应用 TOF 模式，确认后再应用开启触发；切回手动时应用手动模式。选项改变只更新草稿，成功 ACK 后更新确认徽标；两项首次显示空白，均按仅设置命令处理。一级拍照按钮继续发送 `lr1_take_photo`（3.1.2），其可用条件保持现有通信与本地存储状态判断，不受 TOF 模式或触发开关影响；具体拍摄由设备当前模式执行。
+一级栏通过 `RoukeControlManager::setPhotoCaptureMode(bool tofEnabled)` 发起组合切换，由 `RoukePayloadController` 串行执行：TOF 先发送 `photoMode=1`，收到成功 ACK 后再发送 `triggerPhoto=1`；手动按相同顺序发送 `photoMode=0`、`triggerPhoto=0`。`photoCaptureModePending` 跨两步保持等待，阻止其他相机写入与自动读取插队；失败、ACK 确认值与目标不符、超时或端点重置中止剩余步骤，不把目标模式提前标记为成功。
+
+两个入口共用 `cameraParameters` 中逐项成功 ACK 确认的值。在线、无相关写入等待且两项均已确认时，仅 `(photoMode, triggerPhoto)=(1,1)` 选中 TOF、`(0,0)` 选中手动；未知、混合、离线或切换进行中均不选中。组合切换的各步成功 ACK 同步设置页确认值，设置页单项操作也会更新一级栏组合判定；设置页仍只提交用户操作的单项，选项变化只修改草稿，成功 ACK 后更新确认显示。两项首次显示空白，均按仅设置命令处理。一级拍照按钮继续发送 `lr1_take_photo`（3.1.2），其可用条件保持现有通信与本地存储状态判断，不受 TOF 模式或触发开关取值影响；具体拍摄由设备当前模式执行。
 
 **TOF 实时测距**：“测距拍照”页增加只读测距栏，数值框位于标题下方，宽高与其他参数框一致并对齐输入列，数值靠左、单位 `m` 靠右。数据由机载电脑通过 53022 转发至 QGC，内层信封为 `source=psdk`、`target=msdk`、`type=req`、`cmd=push_ranging_result`、`code=0`；M400 3.1.31 的 `data.distance` 按非负整数米解析，0 显示为 `0 m`。Controller 在既有分片重组及路由校验后更新 `tofDistanceKnown/tofDistanceMeters`，Manager 通过独立 `tofDistanceChanged` 通知界面；相同数值仅续期，数值变化或有效性变化才通知。有效推送维护载荷在线状态，按相机命令原有流程处理参数提交和回执。测距值独立保留 10 秒，持续推送时刷新；超时、断联、禁用或端点重设后清空显示。该栏随页面纵向滚动，无数据时留空，页面打开与切换只读取最新测距状态。
 
@@ -871,17 +873,17 @@ Manager 先取消当前遥控云台输入，再交给 Controller 发送 `program
 | 文件 / 入口 | 阅读与修改范围 |
 |---|---|
 | `Gimbal/GimbalControlSettings.h/.cc`、JSON；`UI/AppSettings/GimbalControlSettingsGroup.qml` | 连接端点、地址码、三轴速度上限和 yaw/pitch 反向 Fact；`roukeRollSpeedLimit` 同时供相机控制设置页绑定 |
-| `FlightDisplay/RoukeCameraControl.qml` | 一级栏动作、图像源菜单、录像按钮、设置弹层生命周期 |
+| `FlightDisplay/RoukeCameraControl.qml` | 一级栏动作、图像源菜单、录像按钮、TOF／手动组合入口与已确认模式选中、设置弹层生命周期 |
 | `FlightDisplay/RoukeCameraSettings.qml`、`RoukeCameraParameter.qml`、`RoukeCameraButton.qml` | 竖向导航、四个独立滚动设置页、草稿/报告值、读取与应用门控、共享速度 Fact 编辑、退出程序动作与结果；新增相机参数同步修改此处与后端参数表 |
-| `Gimbal/RoukeControlManager.h/.cc` | QML 接口、CH11/12/13/14 输入转交与三轴速度配置监听、设备在线校时与手动校时、`restartPayloadProgram()/exitPayloadProgram()`、状态转发、初始化与 Video 2 首帧通知、SD 轮询、本地照片和录像 |
-| `Gimbal/RoukePayloadController.h/.cc` | 有限参数队列、确认缓存与写后回读；双目标 `synchronizeTime()/timeSyncStates()`、`programRestartStatus()/programExitStatus()`、连接判定与 `_scheduleStartupTimeSync()`；三轴 `sendGimbalSpeed()` 校验/量化与全轴停控、`setConfiguration()`、`sendCommand()`、`_writeCommand()`、接收/ACK 与请求生命周期 |
+| `Gimbal/RoukeControlManager.h/.cc` | QML 接口、`setPhotoCaptureMode()` 组合切换与等待状态转发、CH11/12/13/14 输入转交与三轴速度配置监听、设备在线校时与手动校时、`restartPayloadProgram()/exitPayloadProgram()`、初始化与 Video 2 首帧通知、SD 轮询、本地照片和录像 |
+| `Gimbal/RoukePayloadController.h/.cc` | 有限参数队列、确认缓存与写后回读、拍照模式两步 ACK 串行事务；双目标 `synchronizeTime()/timeSyncStates()`、`programRestartStatus()/programExitStatus()`、连接判定与 `_scheduleStartupTimeSync()`；三轴 `sendGimbalSpeed()` 校验/量化与全轴停控、`setConfiguration()`、`sendCommand()`、`_writeCommand()`、接收/ACK 与请求生命周期 |
 | `Gimbal/RoukeProtocol.h/.cc` | JSON 信封及请求目标、内层帧、128 字节切分、`StreamDecoder` |
 | `Gimbal/RoukeRawMavlinkTrace.h`；`RoukePayloadController.cc`、`CustomPlugin.cc` 的原始观察入口 | 限量 HEX、商家样例精确匹配和每入口累计诊断；不参与业务接纳 |
 | `Gimbal/RoukeGimbalController.h/.cc`；`Android/UniRcChannelController.h/.cc` | CH11/12/13/14 路由、三轴速度映射、中位解锁/停转与独立角度回中状态机 |
 | `Gimbal/RoukeGimbalSpeed.h` | 共用速度步长、范围、默认值和归一规则，由设置、通道映射与发送入口使用 |
 | `CustomPlugin.h/.cc`；`VideoManager/DualVideoManager.h/.cc` | 对象创建、Video 2 receiver/item 和媒体回调绑定 |
 | `custom/CMakeLists.txt`、`custom/custom.qrc` | Rouke C++ 构建、QML 模块和资源注册 |
-| `custom/test/Gimbal/RoukeGimbalControllerTest.cc`、`RoukePayloadControllerTest.cc` | 三轴端点/档位映射、组合运动与独立停轴、中位解锁、无效输入/失鲜/配置变化的停控、角度回中仲裁及三轴协议校验 |
+| `custom/test/Gimbal/RoukeGimbalControllerTest.cc`、`RoukePayloadControllerTest.cc` | 三轴端点/档位映射、组合运动与独立停轴、中位解锁、无效输入/失鲜/配置变化的停控、角度回中仲裁及三轴协议校验；拍照模式组合顺序、ACK 等待、失败中止和参数状态同步 |
 | 外部 `Glados07/mavlink`：`message_definitions/v1.0/rouke.xml`、`all.xml` | 53022 定义及 all 方言包含关系 |
 | 外部 `Glados07/c_library_v2`；`custom/cmake/CustomOverrides.cmake` | 生成的 C 头文件及 QGC 固定提交选择；当前版本与构建方式见 [4.1](#verification) |
 | `custom/src/MAVLink/CMakeLists.txt` | `CustomMAVLink` 编译接口；将原生夹爪枚举 RELEASE/GRAB 对应到团队定义 OPEN/CLOSE，线上值为 0/1 |
@@ -1778,7 +1780,7 @@ ctest --test-dir build/rouke-mavlink-test -C Release --output-on-failure
 | UniRC | `check_unirc_protocol`、`check_unirc_link_status`、`check_unirc_serial_port` | 帧解析、动作策略、图传数据有效期和串口行为 |
 | 视频恢复与路由 | `check_a8_rtsp_recovery_policy`、`check_android_h265_decoder_route_policy` | 恢复条件、重试和候选选择规则 |
 | 硬解格式适配 | [AndroidHardwareAdapterIntegration](custom/test/VideoManager/VideoReceiver/GStreamer/AndroidHardwareAdapterIntegration/README.md) 独立工程 | 真实 GStreamer parser / decodebin 与生产适配器的输入输出契约 |
-| 相机栏及设置 | `custom/test/FlightDisplay/CameraControlPreviewTest.py`、`RoukeCameraControlTest.py` | 生产 QML 资源、主画面联动与手动选择、在线/离线、动作分发、双列布局、弹窗和滚动；三轴速度与共享 Fact 双向同步、35～525 校验、档位显示；紧凑参数行、输入宽度、半透明背景、底部仪表/罗盘避让及小屏大字体适配 |
+| 相机栏及设置 | `custom/test/FlightDisplay/CameraControlPreviewTest.py`、`RoukeCameraControlTest.py` | 生产 QML 资源、主画面联动与手动选择、在线/离线、动作分发、双列布局、弹窗和滚动；录像图标、TOF／手动组合入口及与设置页确认状态联动；三轴速度与共享 Fact 双向同步、35～525 校验、档位显示；紧凑参数行、输入宽度、半透明背景、底部仪表/罗盘避让及小屏大字体适配 |
 | PIP、罗盘及图传界面 | `DualPipResizeTest.py`、`GimbalCompassTest.py`、`GimbalModeUiTest.py`、`UniRcLinkIndicatorTest.py` | 布局、主画面身份、状态绑定和显示条件；分别位于 `custom/test/FlightDisplay/`、`Gimbal/`、`UI/` |
 | 设置页适配 | [FlyViewSettingsLayout](custom/test/UI/FlyViewSettingsLayout/README.md) | 多尺寸、主题、字号、Fact 写回及通道布局 |
 
@@ -1808,7 +1810,7 @@ python custom/test/FlightDisplay/RoukeCameraControlTest.py --output debug/rouke-
 | Viewer3D | OSM / 外部模型加载、坐标配准、飞行器与任务显示；有 WebEngine 的平台检查 Google 来源切换 |
 | 双视频 | 两路同时播放，分别确认实际 decoder 和 sink 出帧；切换主辅窗、缩放、前后台、断网重连时状态正确，正常一路保持工作 |
 | A8 相机 | SDK 在线/离线、倍率能力、点按/长按变倍、拍照、录像启停、SD 状态；视频与控制分别断开后核对界面 |
-| Rouke 相机 | 53022 双向收发；设置页四项读取和逐项写入确认；视角、对焦、回中、拍照、录像切换；两个入口的速度上限同步及后续通道控制；控制页退出程序的载荷执行及回执；离线设置浏览及重连状态；79% 默认缩放下参数可读、半透明控件可辨且弹层避让底部仪表/罗盘 |
+| Rouke 相机 | 53022 双向收发；设置页四项读取和逐项写入确认；视角、对焦、回中、拍照、录像切换；TOF／手动组合两步确认、失败中止及两入口状态联动；两个入口的速度上限同步及后续通道控制；控制页退出程序的载荷执行及回执；离线设置浏览及重连状态；79% 默认缩放下参数可读、半透明控件可辨且弹层避让底部仪表/罗盘 |
 | 本地媒体 | 两路保存来源正确，图库文件可打开；A8 断流分段续录、Rouke 断流结束；检查退出收尾、容量限制和发布恢复 |
 | 云台姿态与模式 | 控制权申请、回中/俯视、模式设置和回读、外部操作同步；切换 Vehicle / 云台时取消旧动作 |
 | UniRC 输入与动作 | UART2 / Bluetooth 各自验证 16 通道；CH9/10、CH11/12/13/14 的方向、边沿及中位保护；CH13 低端/高端速度与档位上限、松手只停滚转且不触发角度回中；单轴/三轴组合运动、三轴中位解锁、缺失/无效 CH13、输入失鲜、禁用、后台与接口切换时全轴停止 |

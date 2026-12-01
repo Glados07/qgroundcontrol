@@ -159,15 +159,18 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--output", default=str(ROOT / "debug/camera-icons-preview"))
     parser.add_argument("--translation")
+    parser.add_argument("--resource", help="Reuse a compiled custom.rcc")
     parser.add_argument("--mobile-only", action="store_true", help="Run just constrained mobile/offline cases")
     parser.add_argument("--pip-only", action="store_true", help="Run only main-view camera selection integration")
+    parser.add_argument("--recording-layout-only", action="store_true", help="Run recording status geometry and rail bounds")
     args = parser.parse_args()
     output = Path(args.output).resolve()
     output.mkdir(parents=True, exist_ok=True)
     qt_root = Path(PySide6.__file__).parent
     rcc = next(path for path in (qt_root / "rcc.exe", qt_root / "Qt/libexec/rcc") if path.is_file())
-    resource = output / "custom.rcc"
-    subprocess.run([str(rcc), "--binary", str(ROOT / "custom/custom.qrc"), "-o", str(resource)], check=True)
+    resource = Path(args.resource).resolve() if args.resource else output / "custom.rcc"
+    if not args.resource:
+        subprocess.run([str(rcc), "--binary", str(ROOT / "custom/custom.qrc"), "-o", str(resource)], check=True)
     modules_resource = production_module_resources(output, rcc)
     # Production A8 retains the optional MT11 menu. Register its real image
     # assets as well, even though that menu is not shown in this product.
@@ -474,7 +477,7 @@ Rectangle {
         assert surface.property("color").alpha() == 0, "Release restores the transparent resting state"
         assert view.grabWindow().save(str(output / (prefix + "-photo-released.png")))
 
-    if not args.mobile_only:
+    if not (args.mobile_only or args.recording_layout_only):
         # Exercise production PIP/PipState and the native column together. The
         # bridge above is taken from FlyView, so a missing/renamed binding does
         # not silently pass through direct writes to the column's selection.
@@ -613,7 +616,7 @@ Rectangle {
             view.close()
             return
 
-    if not args.mobile_only:
+    if not (args.mobile_only or args.recording_layout_only):
         assert_equal_panel_widths("videoButton")
         capture("01-a8-controls")
         photo_press_preview(a8, "zoomInButton", "01a-a8")
@@ -952,6 +955,97 @@ Rectangle {
         click_mobile("selectRouke")
         QTest.qWait(160)
 
+    def recording_status_geometry(manager, record_name):
+        record = named(record_name)
+        panel = ancestor_with_property(record, "recordingSeconds")
+        label = named("videoStatusLabel")
+        sd = named("sdStatusRow")
+        idle_height, idle_width = record.height(), panel.width()
+        idle_sd_y = sd.mapToItem(panel, QPointF()).y()
+        assert not label.isVisible() and label.property("text") == ""
+        expected_height = panel.property("actionSize" if record_name == "videoButton" else "recordingActionSize")
+        assert abs(record.height() - expected_height) <= 1, "Idle recording has no empty status slot"
+        icon = icon_of(record)
+        assert icon.property("kind") == "record" and icon.property("color").name() == "#152733"
+        assert icon.metaObject().indexOfProperty("accentColor") < 0, "Recording uses the restored single-color pictogram"
+        manager.update(controlAvailable=False, sdkResponding=False)
+        QTest.qWait(120)
+        assert not record.isEnabled() and icon.property("color").name() == "#8795a3"
+        manager.update(controlAvailable=True, sdkResponding=True)
+
+        for phase in ("starting", "recording", "stopping-active", "failed", "stopping"):
+            capturing = phase in ("recording", "stopping-active")
+            waiting = phase in ("starting", "stopping-active", "stopping")
+            manager.update(recordingSessionActive=True, recordingStopRequired=True,
+                           recordingSessionCapturing=capturing, recording=capturing,
+                           localRecording=capturing, cameraRecordingPending=waiting,
+                           localRecordingPending=False, pending=waiting,
+                           lastError="Recording request failed" if phase == "failed" else "")
+            panel.setProperty("recordingSeconds", 5025)
+            QTest.qWait(120)
+            assert icon.property("kind") == "recordStop", phase
+            assert icon.property("color").name() == ("#c73d4d" if capturing else "#96621d"), phase
+            assert label.isVisible() and label.property("text"), phase
+            assert abs(panel.width() - idle_width) <= 1, "Status changes retain rail width"
+            assert record.height() > idle_height, (phase, record.height(), idle_height)
+            assert label.property("paintedWidth") <= label.width() + 1, phase
+            assert label.property("paintedHeight") <= label.height() + 1, phase
+            label_position = label.mapToItem(record, QPointF())
+            assert label_position.y() >= -1 and label_position.y() + label.height() <= record.height() + 1, phase
+            sd_y = sd.mapToItem(panel, QPointF()).y()
+            assert sd_y > idle_sd_y, "SD status moves down with the active recording status"
+            for name in (record_name, "photoButton"):
+                action = named(name)
+                bottom = action.mapToItem(panel, QPointF(0, action.height())).y()
+                assert bottom <= sd_y + 1, (phase, name, bottom, sd_y)
+            assert sd_y + sd.height() <= panel.height() + 1, phase
+            reveal(record)
+            reveal(sd)
+            scroll = named("cameraColumnScroll")
+            assert scroll.mapToScene(QPointF(0, scroll.height())).y() <= named("compassReserve").mapToScene(QPointF()).y() - 7
+            assert record.isEnabled(), "A pending or failed recording must remain stoppable"
+        manager.finish_recording_stop()
+        QTest.qWait(100)
+        assert not label.isVisible() and label.property("text") == ""
+        assert abs(record.height() - idle_height) <= 1
+        assert abs(sd.mapToItem(panel, QPointF()).y() - idle_sd_y) <= 1
+
+    if args.recording_layout_only:
+        for width, height, scale in ((1280, 720, 1.0), (731, 411, 1.0), (800, 480, 1.5)):
+            style.scale_value, style.viewport_height = scale, height
+            style.changed.emit()
+            style.mobileChanged.emit()
+            view.resize(width, height)
+            QTest.qWait(100)
+            for manager, selector, record_name in ((a8, "selectA8", "videoButton"),
+                                                   (payload, "selectRouke", "recordButton")):
+                manager.finish_recording_stop()
+                manager.update(controlAvailable=True, sdkResponding=True)
+                click_mobile(selector)
+                recording_status_geometry(manager, record_name)
+            # Mode selection highlights both the pictogram and its caption,
+            # retaining a transparent resting background.
+            for mode in (1, 0):
+                payload.update(cameraParameters={"photoMode": mode, "triggerPhoto": mode})
+                QTest.mouseMove(view, QPoint(8, view.height() - 8))
+                QTest.qWait(120)
+                separator = named("photoCaptureModeSeparator")
+                assert not any(child.property("text") for child in ui.descendants(separator)), "Mode divider has no heading"
+                for name in ("tofPhotoModeButton", "manualPhotoModeButton"):
+                    button = named(name)
+                    caption = next(child for child in ui.descendants(button)
+                                   if child.property("text") == button.property("caption") and child.isVisible())
+                    assert button.property("background").property("color").alphaF() == 0
+                    assert caption.property("color").name() == ("#176b83" if button.property("checked") else "#3d5262"), "Confirmed mode highlights its caption"
+                    assert icon_of(button).property("color").name() == ("#176b83" if button.property("checked") else "#152733")
+                    reveal(button)
+        view.setSource(QUrl())
+        QTest.qWait(60)
+        rouke.assert_no_qml_warnings(warnings)
+        print("PASS: both camera rails idle/pending/recording/failure/stop geometry, readable status, SD movement without overlap, compact idle return, recording STOP reachability and compass/scroll bounds; mode divider without heading, transparent selection background and selected icon/caption highlight; no QML warnings")
+        view.close()
+        return
+
     for width, height, scale in ((731, 411, 1.0), (800, 480, 1.0),
                                  (731, 411, 1.5), (800, 480, 1.5)):
         style.scale_value, style.viewport_height = scale, height
@@ -961,7 +1055,7 @@ Rectangle {
         QTest.qWait(180)
         for manager, selector, prefix, action_names, record_name in (
                 (a8, "selectA8", "a8", ("zoomInButton", "zoomOutButton", "photoButton", "videoButton"), "videoButton"),
-                (payload, "selectRouke", "rouke", ("viewButton", "centerButton", "focusButton", "photoButton", "recordButton", "settingsButton"), "recordButton")):
+                (payload, "selectRouke", "rouke", ("viewButton", "centerButton", "focusButton", "photoButton", "recordButton", "settingsButton", "tofPhotoModeButton", "manualPhotoModeButton"), "recordButton")):
             manager.finish_recording_stop()
             manager.update(controlAvailable=True, sdkResponding=True, lastError="")
             click_mobile(selector)

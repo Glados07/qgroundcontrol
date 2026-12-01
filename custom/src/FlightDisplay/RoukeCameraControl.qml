@@ -16,9 +16,26 @@ Rectangle {
     property Item settingsAnchorItem: root
     property Item settingsBoundsItem
     readonly property bool available: Boolean(manager && manager.enabled)
-    readonly property bool canControl: Boolean(online && manager.controlAvailable && !manager.pending)
+    readonly property bool canControl: Boolean(online && manager.controlAvailable
+                                               && !manager.pending && !photoCaptureModePending)
     readonly property bool canSaveLocally: Boolean(online && manager.localMediaStorageEnabled)
     readonly property bool online: Boolean(available && manager.sdkResponding)
+    readonly property bool photoCaptureModePending: Boolean(manager && manager.photoCaptureModePending)
+    readonly property int confirmedPhotoCaptureMode: {
+        if (!online || photoCaptureModePending || !manager.cameraParameters) return -1
+        if (manager.pending && (manager.pendingParameter === "photoMode"
+                                || manager.pendingParameter === "triggerPhoto")) return -1
+        const verification = manager.cameraParameterVerification || {}
+        for (const key of ["photoMode", "triggerPhoto"]) {
+            const state = verification[key]
+            if (state === "applying" || state === "verifying"
+                    || state === "unverified" || state === "mismatch") return -1
+        }
+        const parameters = manager.cameraParameters
+        if (parameters.photoMode === 1 && parameters.triggerPhoto === 1) return 1
+        if (parameters.photoMode === 0 && parameters.triggerPhoto === 0) return 0
+        return -1
+    }
     readonly property real recordingActionSize: Math.max(ScreenTools.defaultFontPixelHeight * 2.35,
                                                         ScreenTools.isMobile ? ScreenTools.minTouchPixels : 0)
     readonly property bool recordingSessionActive: Boolean(manager && manager.recordingSessionActive)
@@ -87,6 +104,18 @@ Rectangle {
     Connections {
         target: Qt.application
         function onStateChanged() { if (Qt.application.state !== Qt.ApplicationActive) root.closeTransientUi() }
+    }
+    component CaptureModeButton: CameraControlButton {
+        required property int captureMode
+        Layout.row: 6
+        Layout.preferredWidth: root.cellWidth
+        Layout.preferredHeight: root.actionHeight * 1.35
+        Layout.alignment: Qt.AlignHCenter | Qt.AlignTop
+        checked: root.confirmedPhotoCaptureMode === captureMode
+        enabled: root.canControl
+        onClicked: {
+            if (!checked) root.manager.setPhotoCaptureMode(captureMode === 1)
+        }
     }
     // Block map clicks, but allow the host Flickable to take scrolling gestures.
     MouseArea {
@@ -270,10 +299,9 @@ Rectangle {
                                                  : root.recordingSessionFailed ? qsTr("FAILED")
                                                  : root.recordingSessionVisualActive ? root.recordingTimeText() : ""
 
-            // Match the A8 recording control, including its fixed footprint
-            // and elapsed-time label below the single start/stop pictogram.
             Layout.preferredWidth: root.cellWidth
-            Layout.preferredHeight: root.recordingActionSize + ScreenTools.defaultFontPixelHeight * 0.85
+            Layout.preferredHeight: root.recordingActionSize + (statusText.length
+                ? videoStatusLabel.implicitHeight + ScreenTools.defaultFontPixelHeight * 0.1 : 0)
             Layout.alignment: Qt.AlignHCenter | Qt.AlignTop
             radius: ScreenTools.defaultFontPixelHeight * 0.4
             color: "transparent"
@@ -306,6 +334,7 @@ Rectangle {
                 QGCLabel {
                     id: videoStatusLabel
                     objectName: "videoStatusLabel"
+                    visible: text.length > 0
                     anchors.horizontalCenter: parent.horizontalCenter
                     width: recordButton.width
                     text: recordButton.statusText
@@ -343,6 +372,36 @@ Rectangle {
             Layout.fillWidth: true
             known: Boolean(root.manager && root.manager.sdCardStatusKnown)
             inserted: Boolean(root.manager && root.manager.sdCardInserted)
+        }
+        Item {
+            objectName: "photoCaptureModeSeparator"
+            Layout.row: 5
+            Layout.column: 0
+            Layout.columnSpan: 2
+            Layout.fillWidth: true
+            Layout.preferredHeight: ScreenTools.defaultFontPixelHeight * 0.6
+            Rectangle {
+                anchors.centerIn: parent
+                width: parent.width * 0.65
+                height: 1
+                color: "#80aab8c2"
+            }
+        }
+        CaptureModeButton {
+            objectName: "tofPhotoModeButton"
+            Layout.column: 0
+            captureMode: 1
+            iconName: "range"
+            text: qsTr("Switch to TOF capture")
+            caption: "TOF"
+        }
+        CaptureModeButton {
+            objectName: "manualPhotoModeButton"
+            Layout.column: 1
+            captureMode: 0
+            iconName: "camera"
+            text: qsTr("Switch to manual capture")
+            caption: qsTr("Manual")
         }
     }
 }

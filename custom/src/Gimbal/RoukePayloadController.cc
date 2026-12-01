@@ -233,6 +233,7 @@ RoukePayloadController::RoukePayloadController(QObject *parent)
             return;
         }
         _responding = false;
+        if (photoCaptureModePending()) _timeout();
         _setTofDistance(false);
         _onboardTimeSyncPort = kOnboardTimeSyncPort;
         _recordingKnown = false;
@@ -389,6 +390,7 @@ void RoukePayloadController::_reset(bool preserveTimeSyncResults)
     _gimbalError.clear();
     _pendingCommand.clear();
     _pendingData = {};
+    _photoCaptureModeStep = PhotoCaptureModeStep::Idle;
     _cameraParameters.clear();
     _recordingStopQueued = false;
     _pendingStartCreatedIntent = false;
@@ -483,6 +485,12 @@ void RoukePayloadController::_rememberUncertainRequest(const QString &command, c
 
 bool RoukePayloadController::sendCommand(const QString &command, const QJsonObject &data)
 {
+    return _sendCameraCommand(command, data);
+}
+
+bool RoukePayloadController::_sendCameraCommand(const QString &command, const QJsonObject &data,
+                                               bool photoCaptureModeCommand)
+{
     if (command == QStringLiteral("time_sync")) {
         _setError(tr("Use the time synchronization control to select the target device."));
         return false;
@@ -501,7 +509,7 @@ bool RoukePayloadController::sendCommand(const QString &command, const QJsonObje
         }
         return sendGimbalSpeed(yaw.toInt(), pitch.toInt(), roll.toInt());
     }
-    if (pending()) {
+    if (!_pendingCommand.isEmpty() || (photoCaptureModePending() && !photoCaptureModeCommand)) {
         _setError(tr("Wait for the pending Rouke command acknowledgement."));
         return false;
     }
@@ -1042,6 +1050,60 @@ bool RoukePayloadController::setCameraParameter(const QString &key, const QVaria
     QJsonObject data{{QString::fromLatin1(parameter->field), jsonValue.toInt()}};
     if (parameter->operation) data.insert(QString::fromLatin1(parameter->operation), 1);
     return sendCommand(QString::fromLatin1(parameter->command), data);
+}
+
+bool RoukePayloadController::setPhotoCaptureMode(bool tofEnabled)
+{
+    if (!available() || !responding()) {
+        _setError(tr("Wait for the Rouke payload to respond before switching photo capture mode."));
+        return false;
+    }
+    if (pending() || _recordingStopQueued) {
+        _setError(tr("Wait for the pending Rouke command acknowledgement."));
+        return false;
+    }
+    const quint64 session = _configurationSerial;
+    _photoCaptureModeStep = PhotoCaptureModeStep::Mode;
+    _photoCaptureModeTof = tofEnabled;
+    if (_sendCameraCommand(QStringLiteral("lr1_photo_mode"),
+                           {{QStringLiteral("mode"), tofEnabled ? 1 : 0}}, true)) return true;
+    if (session == _configurationSerial) {
+        _photoCaptureModeStep = PhotoCaptureModeStep::Idle;
+        _scheduleParameterRead();
+        emit stateChanged();
+    }
+    return false;
+}
+
+bool RoukePayloadController::_advancePhotoCaptureMode(const QString &command, bool success)
+{
+    if (!photoCaptureModePending()) return success;
+    const QString expected = _photoCaptureModeStep == PhotoCaptureModeStep::Mode
+        ? QStringLiteral("lr1_photo_mode") : QStringLiteral("lr1_trigger_photo");
+    if (command != expected) return success;
+    const QString key = _photoCaptureModeStep == PhotoCaptureModeStep::Mode
+        ? QStringLiteral("photoMode") : QStringLiteral("triggerPhoto");
+    const int target = _photoCaptureModeTof ? 1 : 0;
+    if (success && _cameraParameters.value(key).toInt() != target) {
+        _lastError = tr("Rouke reported %1 as %2 after requesting %3.")
+                        .arg(key).arg(_cameraParameters.value(key).toInt()).arg(target);
+        success = false;
+    }
+    if (!success || !available() || !responding()
+        || _photoCaptureModeStep == PhotoCaptureModeStep::Trigger) {
+        _photoCaptureModeStep = PhotoCaptureModeStep::Idle;
+        return success;
+    }
+    // Reserve the camera lane through both ACKs. State-change observers and
+    // queued initialization reads must not insert another write between them.
+    const quint64 session = _configurationSerial;
+    _photoCaptureModeStep = PhotoCaptureModeStep::Trigger;
+    if (!_sendCameraCommand(QStringLiteral("lr1_trigger_photo"),
+                            {{QStringLiteral("enable"), _photoCaptureModeTof ? 1 : 0}}, true)
+        && session == _configurationSerial) {
+        _photoCaptureModeStep = PhotoCaptureModeStep::Idle;
+    }
+    return success;
 }
 
 bool RoukePayloadController::requestCameraParameter(const QString &key)
@@ -1750,6 +1812,7 @@ void RoukePayloadController::_handleFrame(const QJsonObject &object, uint16_t pa
             : accepted ? QStringLiteral("uncertain") : QStringLiteral("failed");
     }
     _pendingStartCreatedIntent = false;
+    success = _advancePhotoCaptureMode(command, success);
     qCDebug(RoukePayloadTraceLog) << "ROUKE_RX_RESULT cmd" << traceCommand(command)
         << "success" << success << "writeOutcomeUncertain" << _uncertainCommands.contains(command)
         << "parameterKnown" << (parameter && _cameraParameters.contains(QString::fromLatin1(parameter->key)));
@@ -1775,6 +1838,7 @@ void RoukePayloadController::_timeout()
 {
     const QString command = _pendingCommand;
     if (command.isEmpty()) return;
+    _commandTimer.stop();
     _logTimeoutDiagnostics(command);
     if (command == QStringLiteral("lr1_record")
         && _pendingData.value(QStringLiteral("action")).toInt(-1) == 0) {
@@ -1792,6 +1856,7 @@ void RoukePayloadController::_timeout()
     if (!parameterRead) _invalidateParameter(command);
     _finishParameterVerification(command, false);
     _lastError = tr("No acknowledgement for Rouke command %1; device state is unknown.").arg(command);
+    _advancePhotoCaptureMode(command, false);
     _sendQueuedStop();
     _scheduleParameterRead();
     emit stateChanged();

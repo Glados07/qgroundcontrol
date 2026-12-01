@@ -39,6 +39,7 @@ class Manager(QObject):
     tofDistanceKnown = Property(bool, lambda self: self.values["tofDistanceKnown"], notify=tofDistanceChanged)
     tofDistanceMeters = Property(int, lambda self: self.values["tofDistanceMeters"], notify=tofDistanceChanged)
     pending = Property(bool, lambda self: self.values["pending"], notify=changed)
+    photoCaptureModePending = Property(bool, lambda self: self.values["photoCaptureModePending"], notify=changed)
     gimbalCenterPending = Property(bool, lambda self: self.values["gimbalCenterPending"], notify=changed)
     localMediaStorageEnabled = Property(bool, lambda self: self.values["localMediaStorageEnabled"], notify=changed)
     recordingSessionActive = Property(bool, lambda self: self.values["recordingSessionActive"], notify=changed)
@@ -71,7 +72,7 @@ class Manager(QObject):
         super().__init__()
         self.values = dict(enabled=True, controlAvailable=False, sdkResponding=False,
                            tofDistanceKnown=False, tofDistanceMeters=0,
-                           pending=False, gimbalCenterPending=False, localMediaStorageEnabled=True,
+                           pending=False, photoCaptureModePending=False, gimbalCenterPending=False, localMediaStorageEnabled=True,
                            recordingSessionActive=False, recordingSessionCapturing=False,
                            cameraRecordingPending=False, recordingStopRequired=False,
                            sdCardStatusKnown=False, sdCardInserted=False, recording=False,
@@ -151,6 +152,15 @@ class Manager(QObject):
         if key in ("iso", "whiteBalance", "focusValue", "imageSize"):
             verification[key] = "applying"
         self.update(pending=True, pendingParameter=key, cameraParameterVerification=verification, lastError="")
+        return True
+
+    @Slot(bool, result=bool)
+    def setPhotoCaptureMode(self, tof):
+        # Transport sequencing is covered by the controller tests. The UI
+        # receives independently supplied ACKs and never confirms optimistically.
+        self.actions.append(("capture-mode", tof))
+        self.update(photoCaptureModePending=True, pending=True,
+                    pendingParameter="photoMode", lastError="")
         return True
 
     @Slot(str, result=bool)
@@ -1489,6 +1499,128 @@ Rectangle {
         QTest.qWait(160)
         assert popup.property("visible")
     assert manager.actions == previous_actions, "Layout changes must not send writes or manual commands"
+
+    # The primary shortcuts and detailed settings share confirmed parameters.
+    # The public transaction flag must gate UI even between two wire commands.
+    invoke(root, "closeTransientUi")
+    style.scale_value = 1.0
+    style.changed.emit()
+    view.resize(1200, 850)
+    manager.update(enabled=True, controlAvailable=True, sdkResponding=True,
+                   pending=False, pendingParameter="", photoCaptureModePending=False,
+                   cameraParameters={}, lastError="")
+    QTest.qWait(180)
+    record_action = named("recordButton")
+    record_bottom = record_action.mapToItem(root, QPointF(0, record_action.height())).y()
+    for name in ("tofPhotoModeButton", "manualPhotoModeButton"):
+        action = named(name)
+        position = action.mapToItem(root, QPointF())
+        assert position.y() > record_bottom, "Photo mode section belongs below the existing actions"
+        assert position.y() + action.height() <= root.height() + 1
+        assert abs(action.width() - record_action.width()) <= 1
+
+    def assert_capture_mode(expected):
+        assert named("tofPhotoModeButton").property("checked") == (expected == "tof"), expected
+        assert named("manualPhotoModeButton").property("checked") == (expected == "manual"), expected
+
+    def capture_parameters(mode=None, trigger=None):
+        values = dict(manager.values["cameraParameters"])
+        for key, value in (("photoMode", mode), ("triggerPhoto", trigger)):
+            if value is None:
+                values.pop(key, None)
+            else:
+                values[key] = value
+        manager.update(cameraParameters=values)
+
+    for mode, trigger, expected in ((None, None, None), (1, None, None),
+                                   (None, 1, None), (1, 0, None), (0, 1, None),
+                                   (0, 0, "manual"), (1, 1, "tof")):
+        capture_parameters(mode, trigger)
+        assert_capture_mode(expected)
+    before_selected_mode = list(manager.actions)
+    click_item(named("tofPhotoModeButton"))
+    assert manager.actions == before_selected_mode, "An already confirmed mode needs no repeated write"
+    verification = dict(manager.values["cameraParameterVerification"])
+    for state in ("applying", "verifying", "unverified", "mismatch"):
+        manager.update(cameraParameterVerification=dict(verification, photoMode=state))
+        assert_capture_mode(None)
+    manager.update(cameraParameterVerification=verification)
+    assert_capture_mode("tof")
+    manager.update(sdkResponding=False)
+    assert_capture_mode(None)
+    before_offline_mode = list(manager.actions)
+    for name in ("tofPhotoModeButton", "manualPhotoModeButton"):
+        click_disabled(named(name))
+    assert manager.actions == before_offline_mode
+    manager.update(sdkResponding=True)
+    assert_capture_mode("tof")
+
+    before_mode = list(manager.actions)
+    click_item(named("manualPhotoModeButton"))
+    assert manager.actions == before_mode + [("capture-mode", False)]
+    assert_capture_mode(None)
+    manager.update(pending=False, pendingParameter="")  # Between the two SETs.
+    for name in ("tofPhotoModeButton", "manualPhotoModeButton"):
+        click_disabled(named(name))
+    assert manager.actions == before_mode + [("capture-mode", False)]
+    capture_parameters(0, 1)
+    assert_capture_mode(None)
+    # The backend keeps its general busy flag set throughout the transaction.
+    manager.update(pending=True, pendingParameter="triggerPhoto")
+    click_item(named("settingsButton"))
+    click_item(named("rangeTab"))
+    for key in ("photoMode", "triggerPhoto", "distanceThreshold"):
+        assert not named("apply_" + key).isEnabled(), key
+    capture_parameters(0, 0)
+    assert_capture_mode(None)
+    manager.update(photoCaptureModePending=False, pending=False, pendingParameter="")
+    assert_capture_mode("manual")
+    assert named("parameter_photoMode").property("confirmedValue") == 0
+    assert named("parameter_triggerPhoto").property("confirmedValue") == 0
+    assert named("choice_photoMode").property("displayText") == ("手动拍照" if args.translation else "Manual capture")
+    invoke(root, "closeTransientUi")
+    click_item(named("tofPhotoModeButton"))
+    assert manager.actions[-1] == ("capture-mode", True)
+    capture_parameters(1, 0)
+    manager.update(pending=False, pendingParameter="", photoCaptureModePending=False,
+                   lastError="Trigger SET rejected")
+    assert_capture_mode(None)
+    click_item(named("tofPhotoModeButton"))
+    capture_parameters(1, 1)
+    manager.update(pending=False, pendingParameter="", photoCaptureModePending=False, lastError="")
+    assert_capture_mode("tof")
+
+    click_item(named("settingsButton"))
+    click_item(named("rangeTab"))
+    assert named("parameter_photoMode").property("confirmedValue") == 1
+    assert named("parameter_triggerPhoto").property("confirmedValue") == 1
+    # Selecting a detailed-page draft never changes primary selection.
+    scroll_to(range_scroll, named("choice_triggerPhoto"))
+    click_item(named("choice_triggerPhoto"))
+    QTest.keyClick(view, Qt.Key_Home)
+    QTest.keyClick(view, Qt.Key_Return)
+    QTest.qWait(60)
+    assert named("parameter_triggerPhoto").property("draftValue") == 0
+    assert_capture_mode("tof")
+    capture_parameters(1, 1)
+    assert named("parameter_triggerPhoto").property("draftValue") == 0, "External confirmations preserve unsent drafts"
+    click_item(named("apply_triggerPhoto"))
+    assert manager.actions[-1] == ("set", "triggerPhoto", 0)
+    assert_capture_mode(None)
+    manager.acknowledge("triggerPhoto", 0)
+    assert_capture_mode(None)
+    scroll_to(range_scroll, named("choice_photoMode"))
+    click_item(named("choice_photoMode"))
+    QTest.keyClick(view, Qt.Key_Home)
+    QTest.keyClick(view, Qt.Key_Return)
+    QTest.qWait(60)
+    click_item(named("apply_photoMode"))
+    assert manager.actions[-1] == ("set", "photoMode", 0)
+    assert_capture_mode(None)
+    manager.acknowledge("photoMode", 0)
+    assert_capture_mode("manual")
+    manager.update(sdkResponding=False)
+    assert_capture_mode(None)
     manager.update(enabled=False)
     QTest.qWait(150)
     assert not root.isVisible()
@@ -1496,7 +1628,7 @@ Rectangle {
     view.setSource(QUrl())
     QTest.qWait(30)
     assert_no_qml_warnings(warnings)
-    print("PASS: camera actions, cache-only page lifecycle, offline GET-only probe, SET/readback states, separate ISO report/setting domains, retained drafts, explicit parameter dispatch, independent photo mode/trigger with manual capture available, blank unconfirmed editors, compact range page with mode/trigger/threshold and push-only TOF display with left values/right units and blank unknown state, "
+    print("PASS: primary photo-mode transactions with confirmed-pair selection, pending/failure/offline gating, two-way detailed-settings synchronization and draft retention; camera actions, cache-only page lifecycle, offline GET-only probe, SET/readback states, separate ISO report/setting domains, retained drafts, explicit parameter dispatch, independent photo mode/trigger with manual capture available, blank unconfirmed editors, compact range page with mode/trigger/threshold and push-only TOF display with left values/right units and blank unknown state, "
           "range validation, index-only camera hints and name-only options with encoded dispatch, indexed confirmation badges and confirmed-value editor synchronization, confirmed refresh hiding and recovery, apply status dots after successful confirmation/local save with pending/failure/edit resets, independent time-sync actions/status, shared yaw/pitch/roll speed Facts with bounded apply/Enter and offline editing, payload exit action/results with pending-request gating and no restart control, four-page navigation with content-sized fields and readable controls, scrolling, compact top-aligned popup/low-anchor fallback, popup lifecycle, resize/font layouts, bundled control glyphs; no QML warnings")
     view.close()
 

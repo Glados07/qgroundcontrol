@@ -31,7 +31,8 @@ public:
                           quint16 localPort, int payloadAddress);
     bool available() const;
     bool responding() const { return _responding; }
-    bool pending() const { return !_pendingCommand.isEmpty(); }
+    bool pending() const { return !_pendingCommand.isEmpty() || photoCaptureModePending(); }
+    bool photoCaptureModePending() const { return _photoCaptureModeStep != PhotoCaptureModeStep::Idle; }
     QString pendingCommand() const { return _pendingCommand; }
     bool recordingStopQueued() const { return _recordingStopQueued; }
     bool recording() const { return _recording; }
@@ -83,6 +84,7 @@ public:
     bool setView(int viewType);
     bool autoFocus();
     bool setCameraParameter(const QString &key, const QVariant &value);
+    bool setPhotoCaptureMode(bool tofEnabled);
     bool requestCameraParameter(const QString &key);
     bool centerGimbal();
     // Latest velocity setpoint; never waits behind camera or gimbal ACKs.
@@ -101,6 +103,8 @@ signals:
     void gimbalControlError();
 
 private:
+    bool _sendCameraCommand(const QString &command, const QJsonObject &data, bool photoCaptureModeCommand = false);
+    bool _advancePhotoCaptureMode(const QString &command, bool success);
     QString *_programCommandStatus(const QString &command);
     using TimeSyncSerials = std::array<quint64, 2>;
     void _readDatagrams();
@@ -203,6 +207,9 @@ private:
     bool _speedMayBeActive = false;
     bool _speedErrorNotified = false;
     QString _pendingCommand;
+    enum class PhotoCaptureModeStep { Idle, Mode, Trigger };
+    PhotoCaptureModeStep _photoCaptureModeStep = PhotoCaptureModeStep::Idle;
+    bool _photoCaptureModeTof = false;
     QString _programExitStatus = QStringLiteral("idle");
     QString _programRestartStatus = QStringLiteral("idle");
     QJsonObject _pendingData;

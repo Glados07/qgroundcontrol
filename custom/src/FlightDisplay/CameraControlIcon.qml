@@ -62,8 +62,12 @@ Canvas {
             circle(12,12,6.2,false); circle(12,12,1.5,true)
             path([[12,2.8],[12,5.8]],false,false); path([[12,18.2],[12,21.2]],false,false)
             path([[2.8,12],[5.8,12]],false,false); path([[18.2,12],[21.2,12]],false,false); break
-        case "record": circle(12,12,7.8,false); circle(12,12,2.3,true); break
-        case "recordStop": circle(12,12,8.5,false); roundedBox(8,8,8,8,1.3,true); break
+        case "record": case "recordStop":
+            roundedBox(2.8,6.5,12.6,11,2,false)
+            path([[15.4,9.1],[21.2,6.7],[21.2,17.3],[15.4,14.9]],true,false)
+            if (kind === "recordStop") roundedBox(7,9.9,4.2,4.2,0.6,true)
+            else circle(9.1,12,2.1,true)
+            break
         case "stop": roundedBox(5.5,5.5,13,13,2.5,false); break
         case "sdCard":
             c.beginPath(); c.moveTo(6,3); c.lineTo(14,3); c.lineTo(19,8); c.lineTo(19,19)
