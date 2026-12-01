@@ -3,6 +3,7 @@
  ****************************************************************************/
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Window
 import QtQuick.Controls as QtControls
 import QGroundControl.ScreenTools
 
@@ -20,10 +21,13 @@ Rectangle {
     property bool showReadSupportHint: true
     // Some commands report a physical value but accept a separate setting code.
     property bool syncReportedValueToDraft: true
-    property real minimumEditorWidth: ScreenTools.defaultFontPixelWidth * 18
-    property real controlHeight: Math.max(ScreenTools.defaultFontPixelHeight * 2.25,
-                                          ScreenTools.isMobile ? ScreenTools.minTouchPixels : 0)
-    property real actionWidth: ScreenTools.defaultFontPixelWidth * 13.5
+    property Item popupBoundsItem
+    property real minimumEditorWidth: ScreenTools.defaultFontPixelWidth * 6
+    property real sharedEditorWidth: 0
+    property real sharedActionsWidth: 0
+    property real controlHeight: Math.max(ScreenTools.defaultFontPixelHeight * 1.65,
+                                          ScreenTools.isMobile ? ScreenTools.minTouchPixels * 0.75 : 0)
+    property real actionWidth: ScreenTools.defaultFontPixelWidth * 7
     property int resetSerial: 0
     property bool dirty: false
     property var optionDraftValue: undefined
@@ -65,41 +69,48 @@ Rectangle {
     readonly property bool valid: draftValue !== undefined && isFinite(draftValue)
                                  && Math.floor(draftValue) === draftValue
                                  && draftValue >= minimum && draftValue <= maximum
-    readonly property bool wideLayout: width >= ScreenTools.defaultFontPixelWidth * 39
-    // Keep the edit group compact while reserving enough room for the full
-    // protocol integer and unit at the current application font size.
-    readonly property real numericEditorWidth: Math.max(ScreenTools.defaultFontPixelWidth * 13,
-                                                        numericMetrics.advanceWidth
-                                                        + numeric.leftPadding
-                                                        + Math.max(numeric.rightPadding,
-                                                                   unitMetrics.advanceWidth + ScreenTools.defaultFontPixelWidth * 2.0)
-                                                        + 4)
-    readonly property real preferredEditorWidth: Math.max(minimumEditorWidth,
-                                                           numericEditorWidth)
-    readonly property real editorFontPointSize: ScreenTools.defaultFontPointSize * 1.08
-    readonly property bool inlineEditorLayout: wideLayout
-            && layout.width >= preferredEditorWidth + controlHeight + actionWidth + ScreenTools.defaultFontPixelWidth * 1.3
-    readonly property real inset: ScreenTools.defaultFontPixelHeight * 0.32
-    readonly property real horizontalInset: ScreenTools.defaultFontPixelWidth * 0.65
+    readonly property bool wideLayout: width >= ScreenTools.defaultFontPixelWidth * 28
+    readonly property real numericEditorWidth: Math.max(numericMetrics.advanceWidth, minimumMetrics.advanceWidth)
+                                               + numeric.leftPadding + numeric.rightPadding + 3
+    readonly property real optionEditorWidth: {
+        if (optionMetrics.font.pointSize <= 0) return minimumEditorWidth
+        let widest = 0
+        for (let i = 0; i < options.length; ++i)
+            widest = Math.max(widest, optionMetrics.advanceWidth(options[i].text))
+        return widest + ScreenTools.defaultFontPixelHeight * 0.8 + ScreenTools.defaultFontPixelWidth * 2.2 + 3
+    }
+    readonly property real naturalEditorWidth: Math.max(minimumEditorWidth,
+        hasOptions ? optionEditorWidth : numericEditorWidth)
+    readonly property real preferredEditorWidth: Math.max(naturalEditorWidth, sharedEditorWidth)
+    readonly property real editorFontPointSize: ScreenTools.defaultFontPointSize * 0.95
+    readonly property real columnGap: ScreenTools.defaultFontPixelWidth * 0.5
+    readonly property real naturalActionsWidth: Math.max(actionWidth, applyButton.implicitWidth)
+    readonly property real actionsWidth: Math.max(naturalActionsWidth, sharedActionsWidth)
+    readonly property bool inlineEditorLayout: layout.width >= preferredEditorWidth + actionsWidth
+        + ScreenTools.defaultFontPixelWidth * 9 + columnGap * 2
+    readonly property bool inlineActions: layout.width >= preferredEditorWidth + actionsWidth + columnGap
+    readonly property real editorOffset: layout.x + inputGrid.x + editorItem.x
+    readonly property real actualEditorWidth: editorItem.width
+    readonly property real inset: ScreenTools.defaultFontPixelHeight * 0.22
+    readonly property real horizontalInset: ScreenTools.defaultFontPixelWidth * 0.45
     objectName: "parameter_" + parameterKey
     implicitHeight: layout.implicitHeight + inset * 2
-    radius: ScreenTools.defaultFontPixelHeight * 0.4
-    color: pending ? "#e9f2f5" : "transparent"
+    radius: ScreenTools.defaultFontPixelHeight * 0.25
+    color: pending ? "#24c4dbe5" : "transparent"
 
     CameraControlFont { id: controlFont }
-    // Property-based metrics update after the resource font loads and whenever
-    // application font scaling changes, so long values remain fully visible.
-    TextMetrics { id: numericMetrics; font: numeric.font; text: "2147483647" }
-    TextMetrics { id: unitMetrics; font: unitLabel.font; text: "cm" }
+    TextMetrics { id: numericMetrics; font: numeric.font; text: String(root.maximum) }
+    TextMetrics { id: minimumMetrics; font: numeric.font; text: String(root.minimum) }
+    FontMetrics { id: optionMetrics; font: choices.font }
     component EditorSurface: Rectangle {
         property bool controlEnabled: true
         property bool focused: false
         property bool pointerOver: false
-        radius: ScreenTools.defaultFontPixelHeight * 0.35
-        color: controlEnabled ? "#dfe8ee" : "#f3f5f7"
+        radius: ScreenTools.defaultFontPixelHeight * 0.2
+        color: controlEnabled ? "#38ffffff" : "#18ffffff"
         border.width: 1
-        border.color: !controlEnabled ? "#dce3e9" : focused ? "#6f9eaf"
-                      : pointerOver ? "#a7bfce" : "#c5d3df"
+        border.color: !controlEnabled ? "#40aab8c2" : focused ? "#6f9eaf"
+                      : pointerOver ? "#a7bfce" : "#80aab8c2"
         Behavior on border.color { ColorAnimation { duration: 100 } }
     }
     Rectangle {
@@ -110,7 +121,7 @@ Rectangle {
         anchors.rightMargin: root.horizontalInset
         height: 1
         visible: root.showSeparator
-        color: "#dce3ea"
+        color: "#50aab8c2"
     }
 
     function valueText(value) {
@@ -192,66 +203,32 @@ Rectangle {
         anchors.leftMargin: root.horizontalInset
         anchors.rightMargin: root.horizontalInset
         anchors.topMargin: root.inset
-        spacing: ScreenTools.defaultFontPixelHeight * 0.22
+        spacing: ScreenTools.defaultFontPixelHeight * 0.12
         GridLayout {
+            id: inputGrid
             Layout.fillWidth: true
-            columns: root.wideLayout ? 2 : 1
-            columnSpacing: ScreenTools.defaultFontPixelWidth * 0.75
-            rowSpacing: ScreenTools.defaultFontPixelHeight * 0.22
+            columns: root.inlineActions ? 3 : 1
+            columnSpacing: root.columnGap
+            rowSpacing: ScreenTools.defaultFontPixelHeight * 0.15
             Text {
+                id: titleLabel
                 Layout.fillWidth: true
+                Layout.columnSpan: root.inlineEditorLayout ? 1 : parent.columns
                 text: root.title
                 color: "#152733"
                 font.family: controlFont.status === FontLoader.Ready ? controlFont.name : ScreenTools.normalFontFamily
                 font.styleName: ""
-                font.pointSize: ScreenTools.defaultFontPointSize
-                font.weight: Font.DemiBold
+                font.pointSize: root.editorFontPointSize
+                font.weight: Font.Medium
                 wrapMode: Text.Wrap
             }
-            Rectangle {
-                objectName: "confirmation_" + root.parameterKey
-                Layout.alignment: Qt.AlignRight
-                Layout.maximumWidth: root.wideLayout ? root.width * 0.58 : layout.width
-                Layout.preferredWidth: Math.min(implicitWidth, root.wideLayout ? root.width * 0.58 : layout.width)
-                implicitWidth: badgeText.implicitWidth + ScreenTools.defaultFontPixelWidth * 2.6
-                implicitHeight: badgeText.implicitHeight + ScreenTools.defaultFontPixelHeight * 0.25
-                radius: implicitHeight * 0.5
-                color: root.verificationFailed ? "#fff1d9" : root.pending || root.verifying ? "#dcecf1"
-                       : root.known && root.online ? "#e1efe9" : "#e9eff4"
-                Rectangle {
-                    x: ScreenTools.defaultFontPixelWidth * 0.65
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: Math.max(4, ScreenTools.defaultFontPixelHeight * 0.22)
-                    height: width
-                    radius: width * 0.5
-                    color: root.verificationFailed ? "#96621d" : root.pending || root.verifying ? "#176b83"
-                           : root.known && root.online ? "#23835f" : "#8b98a3"
-                }
-                Text {
-                    id: badgeText
-                    objectName: "confirmed_" + root.parameterKey
-                    x: ScreenTools.defaultFontPixelWidth * 1.65
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: parent.width - x - ScreenTools.defaultFontPixelWidth * 0.65
-                    text: (root.statusText.length ? root.statusText + "\n" : "") + root.valueStatusText
-                    color: root.verificationFailed ? "#96621d" : root.pending || root.verifying ? "#176b83"
-                           : root.known && root.online ? "#236548" : "#3d5262"
-                    font.family: ScreenTools.normalFontFamily
-                    font.pointSize: ScreenTools.smallFontPointSize
-                    font.weight: Font.Medium
-                    wrapMode: Text.Wrap
-                }
-            }
-        }
-        GridLayout {
-            Layout.alignment: Qt.AlignLeft
-            Layout.fillWidth: true
-            Layout.maximumWidth: layout.width
-            columns: root.inlineEditorLayout ? 2 : 1
-            columnSpacing: ScreenTools.defaultFontPixelWidth * 0.65
-            rowSpacing: ScreenTools.defaultFontPixelHeight * 0.22
             Item {
-                Layout.alignment: Qt.AlignLeft
+                visible: !root.inlineEditorLayout && root.inlineActions
+                Layout.fillWidth: true
+            }
+            Item {
+                id: editorItem
+                Layout.alignment: Qt.AlignRight
                 Layout.preferredWidth: Math.min(root.preferredEditorWidth, layout.width)
                 Layout.minimumWidth: Layout.preferredWidth
                 Layout.maximumWidth: Layout.preferredWidth
@@ -271,15 +248,15 @@ Rectangle {
                     font.family: controlFont.status === FontLoader.Ready ? controlFont.name : ScreenTools.normalFontFamily
                     font.styleName: ""
                     font.pointSize: root.editorFontPointSize
-                    font.weight: Font.DemiBold
+                    font.weight: Font.Medium
                     hoverEnabled: true
-                    leftPadding: ScreenTools.defaultFontPixelWidth * 1.2
-                    rightPadding: root.unit.length ? unitLabel.implicitWidth + ScreenTools.defaultFontPixelWidth * 2.0
-                                                  : ScreenTools.defaultFontPixelWidth
+                    leftPadding: ScreenTools.defaultFontPixelWidth * 0.6
+                    rightPadding: root.unit.length ? unitLabel.implicitWidth + ScreenTools.defaultFontPixelWidth * 1.2
+                                                  : ScreenTools.defaultFontPixelWidth * 0.6
                     Text {
                         id: unitLabel
                         anchors.right: parent.right
-                        anchors.rightMargin: ScreenTools.defaultFontPixelWidth * 1.2
+                        anchors.rightMargin: ScreenTools.defaultFontPixelWidth * 0.6
                         anchors.verticalCenter: parent.verticalCenter
                         visible: root.unit.length > 0
                         text: root.unit
@@ -307,6 +284,8 @@ Rectangle {
                     model: root.options
                     textRole: "text"
                     currentIndex: -1
+                    onWidthChanged: if (optionPopup.visible) optionPopup.reposition()
+                    onHeightChanged: if (optionPopup.visible) optionPopup.reposition()
                     onActivated: function(index) {
                         root.optionDraftValue = root.options[index].value
                         root.editDraft()
@@ -314,13 +293,13 @@ Rectangle {
                     font.family: controlFont.status === FontLoader.Ready ? controlFont.name : ScreenTools.normalFontFamily
                     font.styleName: ""
                     font.pointSize: root.editorFontPointSize
-                    font.weight: Font.DemiBold
+                    font.weight: Font.Medium
                     hoverEnabled: true
                     leftPadding: 0
                     rightPadding: 0
                     contentItem: Text {
-                        leftPadding: ScreenTools.defaultFontPixelWidth * 1.2
-                        rightPadding: ScreenTools.defaultFontPixelHeight * 1.4
+                        leftPadding: ScreenTools.defaultFontPixelWidth * 0.6
+                        rightPadding: ScreenTools.defaultFontPixelHeight * 0.8 + ScreenTools.defaultFontPixelWidth * 1.2
                         text: choices.currentIndex < 0 ? "" : choices.displayText
                         color: !choices.enabled ? "#8b98a3" : choices.currentIndex < 0 ? "#3d5262" : "#152733"
                         font: choices.font
@@ -330,7 +309,7 @@ Rectangle {
                     indicator: CameraControlIcon {
                         width: ScreenTools.defaultFontPixelHeight * 0.8
                         height: width
-                        x: choices.width - width - ScreenTools.defaultFontPixelWidth
+                        x: choices.width - width - ScreenTools.defaultFontPixelWidth * 0.6
                         anchors.verticalCenter: parent.verticalCenter
                         kind: "chevronDown"
                         color: choices.enabled ? "#3d5262" : "#8b98a3"
@@ -343,8 +322,10 @@ Rectangle {
                     delegate: QtControls.ItemDelegate {
                         required property var modelData
                         required property int index
-                        width: choices.width
+                        width: choices.popup.availableWidth
                         height: root.controlHeight
+                        leftPadding: ScreenTools.defaultFontPixelWidth * 0.6
+                        rightPadding: leftPadding
                         highlighted: choices.highlightedIndex === index
                         contentItem: Text {
                             text: modelData.text
@@ -355,19 +336,46 @@ Rectangle {
                         }
                         background: Rectangle {
                             radius: ScreenTools.defaultFontPixelHeight * 0.25
-                            color: parent.highlighted ? "#dcecf1" : "#ffffff"
+                            color: parent.highlighted ? "#50b9d0dc" : "transparent"
                         }
                     }
                     popup: QtControls.Popup {
-                        y: choices.height + 4
+                        id: optionPopup
+                        objectName: "options_" + root.parameterKey
+                        y: choices.height + 2
                         width: choices.width
-                        padding: 4
-                        implicitHeight: Math.min(contentItem.implicitHeight + 8, ScreenTools.defaultFontPixelHeight * 13)
+                        padding: 2
+                        closePolicy: QtControls.Popup.CloseOnEscape | QtControls.Popup.CloseOnPressOutside
+                        function reposition() {
+                            const bounds = root.popupBoundsItem || (root.Window.window ? root.Window.window.contentItem : null)
+                            const p = bounds ? bounds.mapToItem(choices, 0, 0) : Qt.point(0, -choices.height)
+                            const top = p.y + 2
+                            const bottom = bounds ? p.y + bounds.height - 2 : ScreenTools.defaultFontPixelHeight * 15
+                            const above = Math.max(0, -top - 2)
+                            const below = Math.max(0, bottom - choices.height - 2)
+                            const desired = Math.min(optionList.contentHeight + padding * 2,
+                                                     ScreenTools.defaultFontPixelHeight * 10)
+                            const openBelow = below >= desired || below >= above
+                            height = Math.min(desired, Math.max(0, bottom - top), openBelow ? below : above)
+                            y = Math.max(top, Math.min(bottom - height,
+                                openBelow ? choices.height + 2 : -height - 2))
+                            width = Math.min(choices.width, bounds ? Math.max(0, bounds.width - 4) : choices.width)
+                            x = bounds ? Math.max(p.x + 2, Math.min(0, p.x + bounds.width - width - 2)) : 0
+                        }
+                        onAboutToShow: reposition()
+                        onOpened: reposition()
+                        Connections {
+                            target: root.popupBoundsItem
+                            function onWidthChanged() { if (optionPopup.visible) optionPopup.reposition() }
+                            function onHeightChanged() { if (optionPopup.visible) optionPopup.reposition() }
+                        }
                         contentItem: ListView {
+                            id: optionList
                             clip: true
                             implicitHeight: contentHeight
                             model: choices.popup.visible ? choices.delegateModel : null
                             currentIndex: choices.highlightedIndex
+                            onContentHeightChanged: if (optionPopup.visible) optionPopup.reposition()
                             QtControls.ScrollIndicator.vertical: QtControls.ScrollIndicator {
                                 contentItem: Rectangle {
                                     implicitWidth: 4
@@ -377,75 +385,94 @@ Rectangle {
                                 }
                             }
                         }
-                        background: Rectangle { color: "#ffffff"; radius: 6; border.color: "#176b83" }
+                        background: Rectangle { color: "#ccf5f7fa"; radius: 4; border.color: "#8fa6b3" }
                     }
                 }
             }
-            Item {
-                Layout.fillWidth: true
-                Layout.preferredHeight: actionRow.implicitHeight
-                GridLayout {
-                    id: actionRow
-                    anchors.right: parent.right
-                    width: Math.min(parent.width, root.controlHeight + root.actionWidth + columnSpacing)
-                    columns: width >= root.controlHeight + root.actionWidth + columnSpacing ? 2 : 1
-                    columnSpacing: ScreenTools.defaultFontPixelWidth * 0.65
-                    rowSpacing: ScreenTools.defaultFontPixelHeight * 0.22
-                    // Reserve the read position while keeping the action at the right edge.
-                    Item {
-                        Layout.alignment: Qt.AlignRight
-                        Layout.preferredWidth: root.controlHeight
-                        Layout.preferredHeight: root.controlHeight
-                        RoukeCameraButton {
-                            objectName: "read_" + root.parameterKey
-                            anchors.fill: parent
-                            visible: root.showRead
-                            compact: true
-                            text: qsTr("Read")
-                            iconName: "read"
-                            iconOnly: true
-                            subtle: true
-                            enabled: root.canRead
-                            onClicked: {
-                                root.manager.requestCameraParameter(root.parameterKey)
-                            }
-                        }
-                    }
-                    RoukeCameraButton {
-                        id: applyButton
-                        objectName: "apply_" + root.parameterKey
-                        Layout.alignment: Qt.AlignRight
-                        Layout.preferredWidth: Math.min(root.actionWidth, actionRow.width)
-                        Layout.minimumWidth: Layout.preferredWidth
-                        Layout.maximumWidth: Layout.preferredWidth
-                        Layout.preferredHeight: root.controlHeight
-                        Layout.minimumHeight: root.controlHeight
-                        Layout.maximumHeight: root.controlHeight
-                        compact: true
-                        text: qsTr("Apply")
-                        showApplyIndicator: true
-                        applySucceeded: root.online && root.known && root.valid && !root.pending
-                                        && !root.verifying && !root.verificationFailed
-                                        && root.appliedValue !== undefined && root.draftValue === root.appliedValue
-                        primary: root.dirty || !root.known
-                        enabled: root.canControl && root.valid
-                        onClicked: root.applyDraft()
-                    }
-                }
+            RoukeCameraButton {
+                id: applyButton
+                objectName: "apply_" + root.parameterKey
+                Layout.alignment: Qt.AlignRight
+                Layout.preferredWidth: Math.min(root.actionsWidth, layout.width)
+                Layout.minimumWidth: Layout.preferredWidth
+                Layout.maximumWidth: Layout.preferredWidth
+                Layout.preferredHeight: root.controlHeight
+                Layout.minimumHeight: root.controlHeight
+                Layout.maximumHeight: root.controlHeight
+                compact: true
+                font.pointSize: root.editorFontPointSize
+                leftPadding: ScreenTools.defaultFontPixelWidth * 0.4
+                rightPadding: leftPadding
+                text: qsTr("Apply")
+                showApplyIndicator: true
+                applySucceeded: root.online && root.known && root.valid && !root.pending
+                                && !root.verifying && !root.verificationFailed
+                                && root.appliedValue !== undefined && root.draftValue === root.appliedValue
+                primary: root.dirty || !root.known
+                enabled: root.canControl && root.valid
+                onClicked: root.applyDraft()
             }
         }
-        Text {
-            objectName: "hint_" + root.parameterKey
+        Item {
             Layout.fillWidth: true
-            visible: text.length > 0
-            text: root.hint + (!root.readable && root.showReadSupportHint
-                              ? (root.hint.length ? " · " : "") + qsTr("Set only; no read command.")
-                              : "")
-            color: "#3d5262"
-            font.family: ScreenTools.normalFontFamily
-            font.pointSize: ScreenTools.smallFontPointSize
-            font.weight: Font.Medium
-            wrapMode: Text.WordWrap
+            implicitHeight: Math.max(statusDetails.implicitHeight, root.showRead ? root.controlHeight : 0)
+            GridLayout {
+                id: statusDetails
+                anchors.left: parent.left
+                anchors.verticalCenter: parent.verticalCenter
+                width: Math.max(0, parent.width - (root.showRead ? root.controlHeight + root.columnGap : 0))
+                columns: root.wideLayout ? 2 : 1
+                columnSpacing: root.columnGap
+                rowSpacing: ScreenTools.defaultFontPixelHeight * 0.08
+                Rectangle {
+                    objectName: "confirmation_" + root.parameterKey
+                    Layout.fillWidth: true
+                    implicitWidth: badgeText.implicitWidth
+                    implicitHeight: badgeText.implicitHeight
+                    color: "transparent"
+                    Text {
+                        id: badgeText
+                        objectName: "confirmed_" + root.parameterKey
+                        width: parent.width
+                        text: (root.statusText.length ? root.statusText + " · " : "") + root.valueStatusText
+                        color: root.verificationFailed ? "#96621d" : root.pending || root.verifying ? "#176b83"
+                               : root.known && root.online ? "#236548" : "#3d5262"
+                        font.family: ScreenTools.normalFontFamily
+                        font.pointSize: ScreenTools.smallFontPointSize
+                        wrapMode: Text.Wrap
+                    }
+                }
+                Text {
+                    id: hintLabel
+                    objectName: "hint_" + root.parameterKey
+                    Layout.fillWidth: !root.wideLayout
+                    Layout.maximumWidth: root.wideLayout ? statusDetails.width * 0.5 : statusDetails.width
+                    Layout.alignment: root.wideLayout ? Qt.AlignRight : Qt.AlignLeft
+                    visible: text.length > 0
+                    text: root.hint + (!root.readable && root.showReadSupportHint
+                                      ? (root.hint.length ? " · " : "") + qsTr("Set only; no read command.")
+                                      : "")
+                    color: "#526674"
+                    font.family: ScreenTools.normalFontFamily
+                    font.pointSize: ScreenTools.smallFontPointSize
+                    wrapMode: Text.WordWrap
+                }
+            }
+            RoukeCameraButton {
+                objectName: "read_" + root.parameterKey
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                width: root.controlHeight
+                height: root.controlHeight
+                visible: root.showRead
+                compact: true
+                text: qsTr("Read")
+                iconName: "read"
+                iconOnly: true
+                subtle: true
+                enabled: root.canRead
+                onClicked: root.manager.requestCameraParameter(root.parameterKey)
+            }
         }
     }
 }

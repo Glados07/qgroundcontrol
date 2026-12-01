@@ -15,7 +15,7 @@ Rectangle {
     implicitWidth: choices.implicitWidth + inset * 2
     implicitHeight: choices.implicitHeight + inset * 2
     radius: ScreenTools.defaultFontPixelHeight * 0.55
-    color: "#f5f7fa"
+    color: "#ccf5f7fa"
     border.color: "#cbd5df"
     RowLayout {
         id: choices

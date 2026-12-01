@@ -34,11 +34,11 @@ Rectangle {
     readonly property real panelPadding: ScreenTools.defaultFontPixelHeight * 0.22
     readonly property real itemSpacing: panelPadding
     readonly property color accentColor: "#176b83"
-    readonly property color panelColor: "#f5f7fa"
+    readonly property color panelColor: "#ccf5f7fa"
     readonly property color panelBorderColor: "#cbd5df"
-    readonly property color innerBorderColor: "#ffffff"
+    readonly property color innerBorderColor: "#55ffffff"
     readonly property color controlBorderColor: "transparent"
-    readonly property color popupColor: "#f5f7fa"
+    readonly property color popupColor: "#ccf5f7fa"
     readonly property color buttonColor: "transparent"
     readonly property color buttonHoverColor: "transparent"
     readonly property color buttonPressedColor: "#c5e1e9"

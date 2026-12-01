@@ -160,6 +160,8 @@ ColumnLayout {
                     const loadedCameraIndex = root._selectedCamera
                     if (loadedCameraIndex === 1) {
                         item.settingsAnchorItem = privateCameraControlLayout
+                        item.settingsBoundsItem = typeof _cameraSettingsBounds !== "undefined"
+                                                  ? _cameraSettingsBounds : root
                     }
                     item.manager = Qt.binding(function() {
                         return loadedCameraIndex === 1 ? root._roukeManager : root._gimbalManager

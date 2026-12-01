@@ -511,7 +511,7 @@ A8 对应 Video 1。右侧相机栏提供目标倍率显示、短按步进、长
 
 `CustomPlugin` 创建 Manager 并连接主路视频对象。飞行页的 `FlyViewTopRightColumnLayout.qml` 根据主画面联动或手动选择加载 A8 或 Rouke 面板，联动路径见 3.2.5；每个 Loader 实例固定绑定其对应 Manager。两路一级栏共用双列宽度、矢量图标、录制反馈和 SD 状态组件；可用高度不足时由外层滚动区域容纳，按钮保持最小触控尺寸。
 
-相机栏采用浅灰白背景，主要图标与文字使用深蓝灰 `#152733`，标题、标签和数值通过中粗或加粗字重保持清晰，面板边框和分隔线使用浅灰色。`CameraPayloadSelector`、`CameraControlButton`、`CameraControlIcon` 和 `CameraStorageStatus` 统一选择器、动作图标及状态反馈；`CameraControlToolTip` 为一级栏提供白底深色文字提示，同时注册到自定义资源及 `Custom.FlightDisplay` 模块。A8 的变倍、拍照、录像控件使用同一配色。默认动作保留纯图标，选中和焦点使用深青色，按下显示浅青底色；录制中显示红色，SD 状态点以绿/红表示已确认可用/其余状态。离线动作灰显，控件是否可操作仍由各 Manager 的连接与能力状态决定。
+两路相机栏及负载选择器采用 80% 不透明的浅灰白背景（`#ccf5f7fa`），主要图标与文字使用深蓝灰 `#152733` 并保持不透明；面板边框和分隔线使用浅灰色。`CameraPayloadSelector`、`CameraControlButton`、`CameraControlIcon` 和 `CameraStorageStatus` 统一选择器、动作图标及状态反馈；`CameraControlToolTip` 提供深色文字提示，同时注册到自定义资源及 `Custom.FlightDisplay` 模块。A8 的变倍、拍照、录像控件使用同一配色。默认动作保留纯图标，选中和焦点使用深青色，按下显示浅青底色；录制中显示红色，SD 状态点以绿/红表示已确认可用/其余状态。离线动作灰显，控件是否可操作仍由各 Manager 的连接与能力状态决定。
 
 #### 3.3.2 配置与能力建立
 
@@ -653,15 +653,17 @@ Video 2 RTSP → DualVideoManager → 显示与本地媒体
 
 主栏采用三行双列：图像源/回中、对焦/设置、拍照/录像，对焦位于拍照正上方。`online = enabled && sdkResponding`；普通设备动作要求在线，单个相机请求等待期间禁止叠加相机动作，回中使用独立等待状态。失联关闭图像源菜单，保留已打开设置及未提交草稿；已有录像停止意图仍保留停止入口。
 
-设置入口打开 `RoukeCameraSettings.qml`，提供“相机参数”“测距拍照”“设备校时”“控制”四个同级页面，默认选中“相机参数”。`FlyViewTopRightColumnLayout` 将一级控制栏的可视区域（含负载选择器）传给 `settingsAnchorItem`，设置层在其左侧弹出并保持顶部对齐。弹层按字体缩放限制宽高，优先利用锚点下方的空间；下方不足以容纳可操作的内容区时向上调整，始终限制在窗口内。
+设置入口打开 `RoukeCameraSettings.qml`，提供“相机参数”“测距拍照”“设备校时”“控制”四个同级页面，默认选中“相机参数”。`FlyViewTopRightColumnLayout` 将一级控制栏的可视区域（含负载选择器）传给 `settingsAnchorItem`，设置层在其左侧弹出并保持顶部对齐。`FlyView.qml` 的 `cameraSettingsBounds` 根据原生右下仪表与 custom 底部罗盘的实际 inset 划定可用区域，经 `settingsBoundsItem` 传给弹层；弹层将该区域映射到 Overlay 后限制位置和高度，内容超出时在页内滚动。独立加载相机栏时回退到宿主提供的区域，窗口和字号变化后重新计算边界。
 
-设置层采用左侧竖向图标导航，图标配简短文字标识页面，选中项通过底色与强调色区分；导航区域可独立纵向滚动，便于继续增加设置页面。顶部标题与底部通信状态固定，右侧各页面分别纵向滚动。`RoukeCameraSettings` 内的 `ParameterGroup` 以白色圆角卡片承载功能分组：相机页包括曝光与色彩、对焦与镜头、图像输出，测距页包括 TOF 实时测距、拍照触发和距离参数，设备校时页显示本机时间及两个目标的校时操作，控制页分为“云台速度”和“载荷设备”，分别提供三轴最大速度设置及“退出程序”操作和执行状态；分组标题配小型图标底块。卡片内参数行收紧上下留白，标题与确认值并排，输入框、读取和应用操作紧凑排列；窄窗口自动换行。输入框通过 `TextMetrics` 订阅字体加载与字号变化后的文本宽度，保留完整整数与单位的空间；移动端按钮保持最小触控尺寸。离线允许浏览、切页、编辑草稿和修改本地速度上限；有效 UDP 配置允许读取，相机参数应用还要求 `sdkResponding`。本地媒体后端独立管理，一级栏发起新动作仍遵守上述在线门控。
+设置层保留紧凑的左侧竖向导航，顶部标题与底部通信状态固定，右侧各页面分别纵向滚动。`ParameterGroup` 使用透明底色和细边线分组：相机页包括曝光与色彩、对焦与镜头、图像输出，测距页包括 TOF 实时测距、拍照触发和距离参数，设备校时页显示本机时间及两个目标的校时操作，控制页提供三轴最大速度及“退出程序”。参数名称、输入和应用操作紧凑排列，状态文字贴近对应参数；速度行左侧合并名称与当前档位，右侧放数值框和应用按钮，窄窗口自动换行。相机参数页与测距拍照页共用编辑列宽及控件高度，`TextMetrics` / `FontMetrics` 按最长有效数值、单位和选项文字测量所需宽度，并随字体和字号更新。数值框、下拉框及 TOF 显示框的左边缘保持一致；应用按钮固定在参数行右侧，输入框紧邻其左侧，读取按钮放在下方状态行，主行不再预留读取按钮位置。离线允许浏览、切页、编辑草稿和修改本地速度上限；有效 UDP 配置允许读取，相机参数应用还要求 `sdkResponding`。本地媒体后端独立管理，一级栏发起新动作仍遵守上述在线门控。
 
-页面由 `selectedPage` 连接左侧 `NavigationButton` 与右侧 `StackLayout`。扩展设置页时，在导航列追加 `pageIndex/text/iconName`，在内容栈追加同索引的独立 `Flickable`，并更新完整页标题；导航和内容使用各自滚动区域，无需横向压缩已有入口。设备校时使用时钟图标，控制页使用四向箭头图标，云台速度分组使用双箭头速率图标，载荷设备分组使用与载荷选择器一致的 Rouke 相机轮廓图标，“退出程序”保留电源图标，各入口分别提供完整的可访问名称。极窄窗口下导航收为纯图标，右侧保留完整页标题，鼠标悬停可查看入口名称。
+页面由 `selectedPage` 连接左侧 `NavigationButton` 与右侧 `StackLayout`。扩展设置页时，在导航列追加 `pageIndex/text/iconName`，在内容栈追加同索引的独立 `Flickable`，并更新完整页标题和 `pageContentHeight` 映射；导航和内容使用各自滚动区域，无需横向压缩已有入口。设备校时使用时钟图标，控制页使用四向箭头图标，云台速度分组使用双箭头速率图标，载荷设备分组使用与载荷选择器一致的 Rouke 相机轮廓图标，“退出程序”保留电源图标，各入口分别提供完整的可访问名称。极窄窗口下导航收为纯图标，右侧保留完整页标题，鼠标悬停可查看入口名称。
 
-`RoukeCameraSettings`、`RoukeCameraParameter` 与 `RoukeCameraButton` 统一灰色外层、白色卡片和深色文字的层次。卡片边框与行分隔线区分参数区域，导航选中项采用白底、深青色图标和左侧短标记。数值框和下拉框共用 `EditorSurface`，统一浅灰蓝底色（`#dfe8ee`）、1 像素细边框、小圆角、字号与尺寸规则；悬停和聚焦仅调整边框颜色。四个设置页通过 `settingsEditorWidth/settingsControlHeight/settingsActionWidth` 共用尺寸：数值框和下拉框以相机参数页宽度为基准，并为完整整数预留空间；数值框与操作按钮等高，应用、校时和退出程序按钮等宽。数值框固定左对齐，应用和校时按钮、确认徽标固定右对齐；读取按钮位于应用按钮左侧。控制页的“退出程序”按钮与数值框左边缘对齐。窄窗口按行换行并保持两侧对齐。测距数值靠左、单位靠右，下拉箭头单独预留空间。可用的应用按钮常态底色与参数框一致，搭配深色文字；悬停和按下时调整底色，禁用时灰显。应用按钮以小圆点替代对勾，待应用、等待及失败状态显示灰点，成功后显示绿点。参数行记录本次提交值并在 Manager 状态通知中确认结果：仅设置项等待成功回执，可读项等待回读完成，ISO 以实际 ISO 已读回为完成条件。继续编辑、再次提交或设备离线时清除绿色状态；云台速度在本地 Fact 保存成功后亮绿灯，其他入口修改该值后清除。读取按钮使用圆形底块；确认、等待及核对失败状态通过徽标底色和状态文字表示。下拉菜单、提示气泡和滚动条保持一致的浅色样式，内容无需滚动时隐藏滚动条。
+`RoukeCameraSettings`、`RoukeCameraParameter` 与 `RoukeCameraButton` 统一采用浅色背景、深色文字、细边框和小圆角。二级设置及三级选项菜单的主体背景为 80% 不透明，文字和图标保持清晰，分组背景透明，避免多层实色卡片遮住飞行画面。数值框和下拉框共用 `EditorSurface` 及所在页面的统一列宽，操作按钮与输入框保持一致的紧凑高度，窄窗口按行换行。下拉菜单限制在设置内容区域内，父页面滚动时关闭菜单并保留草稿。输入框为单位和下拉箭头分别留出空间，悬停和聚焦通过边框或浅色底区分。
 
-参数名称、输入值、下拉选项和操作按钮通过 `CameraControlFont.qml` 加载资源字体 `QGC Camera Sans`，使用固定 600 字重；页面标题仍使用应用字体加粗，提示、状态与单位保留应用字体。字体由 Noto Sans SC 固定版本生成静态子集，覆盖拉丁字符、GB2312 汉字及标点，资源位于 `custom/resources/fonts/`，字体和 `OFL.txt` 一并打包。维护字体时，按该目录说明取得固定源文件，再使用 `custom/tools/generate_camera_font.py` 和 fontTools 离线生成；正常 QGC 构建直接使用已提交的字体资源。
+应用按钮保留状态圆点：待应用、等待及失败时显示灰点，成功后显示绿点。参数行记录本次提交值并在 Manager 状态通知中确认结果：仅设置项等待成功回执，可读项等待回读完成，ISO 以实际 ISO 已读回为完成条件。继续编辑、再次提交或设备离线时清除绿色状态；云台速度在本地 Fact 保存成功后亮绿灯，其他入口修改该值后清除。确认、等待及核对失败状态由对应的状态文字表示；内容无需滚动时隐藏滚动条。
+
+参数名称、输入值、下拉选项和操作按钮通过 `CameraControlFont.qml` 加载资源字体 `QGC Camera Sans`，按层级采用中等或半粗字重；页面标题仍使用应用字体加粗，提示、状态与单位保留应用字体。字体由 Noto Sans SC 固定版本生成静态子集，覆盖拉丁字符、GB2312 汉字及标点，资源位于 `custom/resources/fonts/`，字体和 `OFL.txt` 一并打包。维护字体时，按该目录说明取得固定源文件，再使用 `custom/tools/generate_camera_font.py` 和 fontTools 离线生成；正常 QGC 构建直接使用已提交的字体资源。
 
 #### 3.4.3 参数模型与读写流程
 
@@ -683,13 +685,13 @@ Video 2 RTSP → DualVideoManager → 显示与本地媒体
 
 ISO 设置使用 M400 文档的 0…34 编码，读取返回相机报告的实际 ISO；输入框和确认值分别展示这两个值。白平衡按文档索引输入；快门、光圈输入厂家索引，焦距值采用十进制原始整数。“相机参数”页的行下提示仅显示已定义的索引范围：ISO 0–34、白平衡 0–14、对焦模式 0–4、成像质量 1–4、图片大小 0–3；快门、光圈与焦距值的设备范围未定义，隐藏行下提示。对焦模式、成像质量、图片大小的下拉框只显示名称（如 AF-S、精细、大），确认徽标显示“索引 · 名称”（如“3 · 精细”）。确认值按索引同步选中对应选项，数值参数填入已确认数值；用户正在编辑的草稿继续保留。未确认且未编辑的输入框留空，不显示输入占位文字。各选项的 `value` 保留协议索引，按名称选择后仍发送对应整数。设置页统一由 `Parameter` 组件设置 `showReadSupportHint=false`，读取结果与应用状态继续通过确认徽标和按钮状态灯显示。原始整数及 ISO 读取值通过 `int` 类型校验；相机运行参数保存在当前端点会话中，由用户的应用动作提交。
 
-**有限事件读取**：Manager 在有效配置启动后调用 `initializeCameraParameters()`，在 Rouke 视频接收器首次输出画面时调用 `notifyVideoFrameReceived()`；Controller 接纳首个有效内层回执时触发通信就绪阶段。三个阶段在当前端点会话各执行一次，按 `iso → whiteBalance → focusValue → imageSize` 补读尚未确认的项目。已确认项目直接跳过，队列中的同项请求合并；相机通道空闲后由 `_dispatchParameterRead()` 逐项发送，一项完成或超时再处理下一项。失败项目可在后续阶段补读，三个阶段结束后由用户点击行内读取按钮重试。
+**有限事件读取**：Manager 在有效配置启动后调用 `initializeCameraParameters()`，在 Rouke 视频接收器首次输出画面时调用 `notifyVideoFrameReceived()`；Controller 接纳首个有效内层回执时触发通信就绪阶段。三个阶段在当前端点会话各执行一次，按 `iso → whiteBalance → focusValue → imageSize` 补读尚未确认的项目。已确认项目直接跳过，队列中的同项请求合并；相机通道空闲后由 `_dispatchParameterRead()` 逐项发送，一项完成或超时再处理下一项。失败项目可在后续阶段补读，三个阶段结束后由用户点击下方状态行的读取按钮重试。
 
-ISO、白平衡、图片大小的 GET 在操作字段置 0，并按协议带值字段 0；焦距使用独立 GET 命令。这四项读取可以建立首次 SDK 响应。已确认且在线、未处于等待或核对失败状态的参数隐藏行内读取按钮；未确认、离线或核对失败时显示读取入口，等待请求期间禁用。隐藏时保留操作列的对齐位置。`requestCameraParameter()` 显式刷新单项，`refreshCameraParameters()` 手动批量刷新四项。设置页展示 Controller 的缓存和队列状态，提供逐行读取、编辑与应用；七项仅设置参数通过成功 SET 回执建立确认值。
+ISO、白平衡、图片大小的 GET 在操作字段置 0，并按协议带值字段 0；焦距使用独立 GET 命令。这四项读取可以建立首次 SDK 响应。已确认且在线、未处于等待或核对失败状态的参数隐藏下方状态行的读取按钮；未确认、离线或核对失败时显示读取入口，等待请求期间禁用。读取按钮隐藏时不占位，主行输入框与应用按钮的位置保持不变。`requestCameraParameter()` 显式刷新单项，`refreshCameraParameters()` 手动批量刷新四项。设置页展示 Controller 的缓存和队列状态，提供逐行读取、编辑与应用；七项仅设置参数通过成功 SET 回执建立确认值。
 
 **单项提交与回读**：用户编辑 → 点击应用 → `setCameraParameter()` 校验类型和范围 → 发送 SET。可读项进入 `applying`，SET 成功 ACK 后进入 `verifying` 并排队一次强制 GET。GET 返回合法值后更新缓存：读写值域相同的参数与提交值相同为 `verified`，不同为 `mismatch`，界面保留草稿并展示实际回读值和差异提示；ISO 回读成功标记为 `reported`（“已读回”），展示实际 ISO。GET 失败为 `unverified`，保留最近确认值供参考。仅设置项以成功 ACK 中的合法值确认；协议允许的空成功 `data` 确认本次提交值。SET 超时或部分发送时结束本次操作，由用户重新提交。一次对焦或对焦模式设置成功后追加一次 `focusValue` 读取。
 
-**拍照模式与触发开关**：“测距拍照”页的“拍照触发”分组依次放置拍照模式和触发拍照开关，两项各自编辑、应用和确认。该页的参数设置行沿用共用输入框与按钮尺寸，确认提示和应用按钮对齐内容区右边缘；内容区独立纵向滚动。模式与开关的下拉框只显示状态名称，确认徽标保留“0/1 · 状态名称”，未确认时下拉框留空；下拉草稿由 `optionDraftValue` 保存，翻译重建选项列表后按数值恢复选中项，保留确认状态和未提交编辑。页面通过 `showReadSupportHint=false` 隐藏协议读取限制说明，距离参数保留必要的整数范围和单位。拍照模式通过 `photoMode → lr1_photo_mode`（M400 3.1.4）发送 `data.mode=0/1`，触发开关通过 `triggerPhoto → lr1_trigger_photo`（3.1.5）发送 `data.enable=0/1`；请求均为 `source=msdk`、`target=psdk`、`type=req`，经 MAVLink 53022 传输。
+**拍照模式与触发开关**：“测距拍照”页的“拍照触发”分组依次放置拍照模式和触发拍照开关，两项各自编辑、应用和确认。该页的参数设置行沿用共用输入框与按钮尺寸，应用按钮固定在行右侧，输入框紧邻应用按钮，主行不预留读取位置；内容区独立纵向滚动。模式与开关的下拉框只显示状态名称，确认徽标保留“0/1 · 状态名称”，未确认时下拉框留空；下拉草稿由 `optionDraftValue` 保存，翻译重建选项列表后按数值恢复选中项，保留确认状态和未提交编辑。页面通过 `showReadSupportHint=false` 隐藏协议读取限制说明，距离参数保留必要的整数范围和单位。拍照模式通过 `photoMode → lr1_photo_mode`（M400 3.1.4）发送 `data.mode=0/1`，触发开关通过 `triggerPhoto → lr1_trigger_photo`（3.1.5）发送 `data.enable=0/1`；请求均为 `source=msdk`、`target=psdk`、`type=req`，经 MAVLink 53022 传输。
 
 使用 TOF 拍照时先应用 TOF 模式，确认后再应用开启触发；切回手动时应用手动模式。选项改变只更新草稿，成功 ACK 后更新确认徽标；两项首次显示空白，均按仅设置命令处理。一级拍照按钮继续发送 `lr1_take_photo`（3.1.2），其可用条件保持现有通信与本地存储状态判断，不受 TOF 模式或触发开关影响；具体拍摄由设备当前模式执行。
 
@@ -1657,7 +1659,7 @@ Fly View 的布局由下列组件分工：
 
 Fly View 章节顺序为原有飞行设置、Instrument Panel、云台相机、Viewer3D。云台设置入口不依赖设备在线；Android UniRC 区根据 Bluetooth/UART2 选择显示 MAC 或固定串口信息，CH1～CH16 网格仅在 SDK 路由激活时显示实际值，否则显示 `--`。Video 页面继续使用原生自适应设置容器。
 
-Android 未保存字号时，`CustomPlugin::adjustSettingMetaData()` 将 `appFontPointSize` 默认值设为 12 pt；General 的加减按钮仍每次调整 1 pt，百分比按平台基准计算，14 pt 基准时约为 86%。已有保存值保持优先，非 Android 继续使用原生默认值。页面尺寸应随 ScreenTools 的字体度量变化，并保留滚动空间。
+Android 未保存字号时，`CustomPlugin::adjustSettingMetaData()` 将 `appFontPointSize` 默认值设为 11 pt；General 的加减按钮仍每次调整 1 pt，百分比按平台基准计算，14 pt 基准时约为 79%。已有保存值保持优先，非 Android 继续使用原生默认值。页面尺寸应随 ScreenTools 的字体度量变化，并保留滚动空间。
 
 #### 3.13.4 翻译与维护方法
 
@@ -1776,7 +1778,7 @@ ctest --test-dir build/rouke-mavlink-test -C Release --output-on-failure
 | UniRC | `check_unirc_protocol`、`check_unirc_link_status`、`check_unirc_serial_port` | 帧解析、动作策略、图传数据有效期和串口行为 |
 | 视频恢复与路由 | `check_a8_rtsp_recovery_policy`、`check_android_h265_decoder_route_policy` | 恢复条件、重试和候选选择规则 |
 | 硬解格式适配 | [AndroidHardwareAdapterIntegration](custom/test/VideoManager/VideoReceiver/GStreamer/AndroidHardwareAdapterIntegration/README.md) 独立工程 | 真实 GStreamer parser / decodebin 与生产适配器的输入输出契约 |
-| 相机栏及设置 | `custom/test/FlightDisplay/CameraControlPreviewTest.py`、`RoukeCameraControlTest.py` | 生产 QML 资源、主画面联动与手动选择、在线/离线、动作分发、双列布局、弹窗和滚动；控制页三轴速度与共享 Fact 双向同步、35～525 校验、档位显示、离线修改及小屏大字体适配 |
+| 相机栏及设置 | `custom/test/FlightDisplay/CameraControlPreviewTest.py`、`RoukeCameraControlTest.py` | 生产 QML 资源、主画面联动与手动选择、在线/离线、动作分发、双列布局、弹窗和滚动；三轴速度与共享 Fact 双向同步、35～525 校验、档位显示；紧凑参数行、输入宽度、半透明背景、底部仪表/罗盘避让及小屏大字体适配 |
 | PIP、罗盘及图传界面 | `DualPipResizeTest.py`、`GimbalCompassTest.py`、`GimbalModeUiTest.py`、`UniRcLinkIndicatorTest.py` | 布局、主画面身份、状态绑定和显示条件；分别位于 `custom/test/FlightDisplay/`、`Gimbal/`、`UI/` |
 | 设置页适配 | [FlyViewSettingsLayout](custom/test/UI/FlyViewSettingsLayout/README.md) | 多尺寸、主题、字号、Fact 写回及通道布局 |
 
@@ -1806,7 +1808,7 @@ python custom/test/FlightDisplay/RoukeCameraControlTest.py --output debug/rouke-
 | Viewer3D | OSM / 外部模型加载、坐标配准、飞行器与任务显示；有 WebEngine 的平台检查 Google 来源切换 |
 | 双视频 | 两路同时播放，分别确认实际 decoder 和 sink 出帧；切换主辅窗、缩放、前后台、断网重连时状态正确，正常一路保持工作 |
 | A8 相机 | SDK 在线/离线、倍率能力、点按/长按变倍、拍照、录像启停、SD 状态；视频与控制分别断开后核对界面 |
-| Rouke 相机 | 53022 双向收发；设置页四项读取和逐项写入确认；视角、对焦、回中、拍照、录像切换；两个入口的速度上限同步及后续通道控制；控制页退出程序的载荷执行及回执；离线设置浏览及重连状态 |
+| Rouke 相机 | 53022 双向收发；设置页四项读取和逐项写入确认；视角、对焦、回中、拍照、录像切换；两个入口的速度上限同步及后续通道控制；控制页退出程序的载荷执行及回执；离线设置浏览及重连状态；79% 默认缩放下参数可读、半透明控件可辨且弹层避让底部仪表/罗盘 |
 | 本地媒体 | 两路保存来源正确，图库文件可打开；A8 断流分段续录、Rouke 断流结束；检查退出收尾、容量限制和发布恢复 |
 | 云台姿态与模式 | 控制权申请、回中/俯视、模式设置和回读、外部操作同步；切换 Vehicle / 云台时取消旧动作 |
 | UniRC 输入与动作 | UART2 / Bluetooth 各自验证 16 通道；CH9/10、CH11/12/13/14 的方向、边沿及中位保护；CH13 低端/高端速度与档位上限、松手只停滚转且不触发角度回中；单轴/三轴组合运动、三轴中位解锁、缺失/无效 CH13、输入失鲜、禁用、后台与接口切换时全轴停止 |

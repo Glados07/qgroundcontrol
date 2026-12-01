@@ -50,6 +50,7 @@ Item {
                                     === mapControl.pipState.fullState
     // Forward the PIP selection through the native widget-layer context.
     readonly property string _cameraMainViewKey: _pipView.mainViewKey
+    readonly property Item _cameraSettingsBounds: cameraSettingsBounds
     property bool _isFullWindowItemDark: !_mainWindowIsMap
                                          || mapControl.isSatelliteMap
     property var _activeVehicle: QGroundControl.multiVehicleManager.activeVehicle
@@ -205,6 +206,14 @@ Item {
             visible: !_anyVideoFullScreen
             utmspActTrigger: utmspSendActTrigger
             isViewer3DOpen: viewer3DWindow.isOpen
+        }
+
+        Item {
+            id: cameraSettingsBounds
+            anchors.fill: widgetLayer
+            anchors.bottomMargin: Math.max(widgetLayer.totalToolInsets.bottomEdgeRightInset,
+                                           customOverlay.totalToolInsets.bottomEdgeCenterInset)
+            visible: false
         }
 
         FlyViewCustomLayer {

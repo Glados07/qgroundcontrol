@@ -223,11 +223,15 @@ def main():
     fly_source = (ROOT / "custom/src/FlightDisplay/FlyView.qml").read_text(encoding="utf-8")
     main_view_binding = re.search(r"readonly property string _cameraMainViewKey:\s*([^\n]+)", fly_source)
     assert main_view_binding, "FlyView must bridge the committed PIP main view to the camera column"
+    bounds_binding = re.search(r"readonly property Item _cameraSettingsBounds:\s*[^\n]+", fly_source)
+    bounds_item = re.search(r"Item\s*\{\s*id:\s*cameraSettingsBounds\b[^}]+\}", fly_source)
+    assert bounds_binding and bounds_item, "Use FlyView's actual safe-area bridge in the preview host"
     harness.write_text('''
 import QtQuick
 import QGroundControl.Controls
 import Custom.FlightDisplay as CustomFlightDisplay
 Rectangle {
+    id: previewStage
     objectName: "previewStage"
     width: 380; height: 660
     color: "#14222c"
@@ -237,7 +241,19 @@ Rectangle {
     property bool columnActive: true
     property bool includeVideo1: true
     property bool includeVideo2: true
+    property real extraBottomInset: 0
     readonly property string _cameraMainViewKey: __MAIN_VIEW_BINDING__
+    __BOUNDS_BINDING__
+    Item {
+        id: widgetLayer
+        anchors.fill: parent
+        property var totalToolInsets: ({bottomEdgeRightInset: previewStage.mobileStage ? compassReserve.height + 20 : 0})
+    }
+    QtObject {
+        id: customOverlay
+        property var totalToolInsets: ({bottomEdgeCenterInset: previewStage.extraBottomInset})
+    }
+    __BOUNDS_ITEM__
     Item {
         anchors.fill: parent
         visible: parent.pipTestStage
@@ -294,7 +310,9 @@ Rectangle {
         Text { anchors.centerIn: parent; text: "COMPASS SPACE"; color: "#a9bbc5"; font.pixelSize: 11 }
     }
 }
-'''.replace("__MAIN_VIEW_BINDING__", main_view_binding.group(1)), encoding="utf-8")
+'''.replace("__MAIN_VIEW_BINDING__", main_view_binding.group(1))
+       .replace("__BOUNDS_BINDING__", bounds_binding.group(0))
+       .replace("__BOUNDS_ITEM__", bounds_item.group(0).replace("id: cameraSettingsBounds", 'id: cameraSettingsBounds; objectName: "productionCameraSettingsBounds"')), encoding="utf-8")
     view.setResizeMode(QQuickView.SizeRootObjectToView)
     view.resize(380, 660)
     view.setSource(QUrl.fromLocalFile(str(harness)))
@@ -358,6 +376,9 @@ Rectangle {
         assert abs(selector.mapToScene(QPointF()).x() - panel.mapToScene(QPointF()).x()) <= 1
         # The former rail was 134 px at the fixture's 20 px base font.
         assert panel.width() < 134 * style.scale_value, "Lower action panel should be narrower"
+        for surface in (selector, panel):
+            assert abs(surface.property("color").alphaF() - 0.8) < 0.01, "Only the panel background is translucent"
+            assert surface.opacity() == 1, "Text and icons must remain fully opaque"
 
     def assert_settings_anchor(popup):
         viewport = named("cameraColumnScroll")
@@ -367,13 +388,17 @@ Rectangle {
         top = viewport.mapToScene(QPointF()).y()
         margin = popup.property("edgeMargin")
         popup_top = popup.property("y")
-        assert popup.property("width") <= 480 * style.scale_value + 1
-        assert popup.property("height") <= 600 * style.scale_value + 1
+        assert popup.property("width") <= 416 * style.scale_value + 1
+        assert popup.property("height") <= 480 * style.scale_value + 1
         assert popup.property("x") >= 0 and popup_top >= 0
         assert popup.property("x") + popup.property("width") <= view.width() + 1
         assert popup_top + popup.property("height") <= view.height() + 1
-        if top >= margin and view.height() - top - margin >= popup.property("minimumUsableHeight"):
-            assert abs(popup_top - top) <= 1, ("Popup and entire camera column must share a top edge", popup_top, top)
+        bounds = panel.property("settingsBoundsItem")
+        assert bounds is not None, "The host must give settings the same compass-safe viewport as the rail"
+        assert bounds == named("productionCameraSettingsBounds"), "Use the actual FlyView bridge rather than the column fallback"
+        assert popup_top + popup.property("height") <= bounds.mapToScene(QPointF(0, bounds.height())).y() + 1
+        if bounds.mapToScene(QPointF(0, bounds.height())).y() - top - margin >= popup.property("minimumUsableHeight"):
+            assert -1 <= popup_top - top <= margin + 1, ("Popup top aligns with the rail inside its safety margin", popup_top, top)
         if viewport.property("contentHeight") > viewport.height() + 1:
             original = viewport.property("contentY")
             viewport.setProperty("contentY", viewport.property("contentHeight") - viewport.height())
@@ -381,6 +406,14 @@ Rectangle {
             assert abs(popup.property("y") - popup_top) <= 1, "Scrolling the rail must not move its settings popup"
             viewport.setProperty("contentY", original)
             QTest.qWait(50)
+        if view.height() >= 600:
+            reserve = min(view.height() - 300, view.height() - bounds.height() + 60)
+            host.setProperty("extraBottomInset", reserve)
+            QTest.qWait(80)
+            assert abs(bounds.height() - (view.height() - reserve)) <= 1, "FlyView takes the larger compass/center inset"
+            assert popup.property("y") + popup.property("height") <= view.height() - reserve + 1
+            host.setProperty("extraBottomInset", 0)
+            QTest.qWait(80)
 
     def sd_snapshot():
         row = named("sdStatusRow")
@@ -837,7 +870,7 @@ Rectangle {
             point = sync.mapToItem(time_form, QPointF())
             assert sync.isEnabled(), "Clock sync does not require payload liveness"
             assert point.y() >= -1 and point.y() + sync.height() <= time_form.height() + 1
-            assert sync.height() >= 45 * scale
+            assert sync.height() >= 32 * scale
             capture(f"mobile-time-sync-{target}-{width}x{height}-{scale}")
         capture(f"mobile-time-sync-{width}x{height}-{scale}")
         assert payload.actions == before, "Scrolling clock tools must not send requests"

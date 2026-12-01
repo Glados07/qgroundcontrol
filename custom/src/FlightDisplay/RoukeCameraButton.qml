@@ -22,16 +22,16 @@ QtControls.Button {
     readonly property color accent: "#176b83"
     readonly property color foreground: !enabled ? "#8b98a3" : destructive ? "#c73d4d" : "#152733"
     readonly property real iconSize: ScreenTools.defaultFontPixelHeight * (iconOnly ? 1.05 : 0.9)
-    implicitHeight: Math.max(ScreenTools.defaultFontPixelHeight * (compact ? 2.1 : 2.45),
+    implicitHeight: Math.max(ScreenTools.defaultFontPixelHeight * (compact ? 1.65 : 1.9),
                              contentItem.implicitHeight + topPadding + bottomPadding,
-                             ScreenTools.isMobile ? ScreenTools.minTouchPixels : 0)
+                             ScreenTools.isMobile ? ScreenTools.minTouchPixels * 0.75 : 0)
     implicitWidth: iconOnly ? implicitHeight : contentItem.implicitWidth + leftPadding + rightPadding
-    leftPadding: ScreenTools.defaultFontPixelWidth * 1.25
+    leftPadding: ScreenTools.defaultFontPixelWidth * 0.65
     rightPadding: leftPadding
     topPadding: compact ? 0 : ScreenTools.defaultFontPixelHeight * 0.3
     bottomPadding: topPadding
     hoverEnabled: true
-    font.pointSize: ScreenTools.defaultFontPointSize
+    font.pointSize: ScreenTools.defaultFontPointSize * 0.95
     font.family: controlFont.status === FontLoader.Ready ? controlFont.name : ScreenTools.normalFontFamily
     font.styleName: ""
     font.weight: Font.DemiBold
@@ -55,17 +55,17 @@ QtControls.Button {
         }
         background: Rectangle {
             radius: ScreenTools.defaultFontPixelHeight * 0.3
-            color: "#ffffff"
+            color: "#ccf5f7fa"
             border.color: "#cbd5df"
         }
     }
     background: Rectangle {
-        radius: root.iconOnly ? height / 2 : ScreenTools.defaultFontPixelHeight * 0.45
-        color: !root.enabled ? (root.tabStyle || (root.iconOnly && root.iconName !== "read") ? "#00ffffff" : "#f0f3f5")
-               : root.down ? "#bfdde6" : root.tabStyle && root.checked ? "#ffffff"
-               : root.hovered ? "#d3e0e8" : root.primary ? "#dfe8ee"
-               : root.iconOnly ? (root.iconName === "read" ? "#edf3f6" : "#00ffffff")
-               : root.subtle || root.tabStyle ? "#00ffffff" : "#dfe8ee"
+        radius: root.iconOnly ? height / 2 : ScreenTools.defaultFontPixelHeight * 0.25
+        color: !root.enabled ? (root.tabStyle || (root.iconOnly && root.iconName !== "read") ? "transparent" : "#30ffffff")
+               : root.down ? "#aabfdde6" : root.tabStyle && root.checked ? "#70ffffff"
+               : root.hovered ? "#70d3e0e8" : root.primary ? "#60dfe8ee"
+               : root.iconOnly ? (root.iconName === "read" ? "#40edf3f6" : "transparent")
+               : root.subtle || root.tabStyle ? "transparent" : "#60dfe8ee"
         border.width: root.visualFocus ? 2 : (root.tabStyle && root.checked) || (root.primary && root.enabled) ? 1 : 0
         border.color: root.visualFocus ? root.accent : root.tabStyle ? "#b9cbd5" : "#b1ced9"
         Behavior on color { ColorAnimation { duration: 100 } }
@@ -85,7 +85,7 @@ QtControls.Button {
         Behavior on scale { NumberAnimation { duration: 90 } }
         columns: root.iconAbove ? 1 : 2
         rowSpacing: ScreenTools.defaultFontPixelHeight * 0.2
-        columnSpacing: ScreenTools.defaultFontPixelWidth * 0.75
+        columnSpacing: ScreenTools.defaultFontPixelWidth * 0.4
         CameraControlIcon {
             visible: !root.showApplyIndicator && root.iconName.length > 0
             Layout.preferredWidth: root.iconSize

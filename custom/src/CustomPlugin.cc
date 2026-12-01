@@ -476,8 +476,8 @@ bool CustomPlugin::adjustSettingMetaData(const QString &settingsGroup, FactMetaD
 #ifdef Q_OS_ANDROID
     if (settingsGroup == AppSettings::settingsGroup &&
         metaData.name() == AppSettings::appFontPointSizeName) {
-        // QGC's regular Android baseline is 14 pt; the native integer setting displays 12/14 as 86%.
-        metaData.setRawDefaultValue(12U); //设置默认缩放字号12pt
+        // The regular Android baseline is 14 pt; 11 pt displays as 79%.
+        metaData.setRawDefaultValue(11U);
     }
 #endif
 

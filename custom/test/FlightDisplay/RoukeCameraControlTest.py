@@ -226,7 +226,7 @@ def assert_control_fonts(named):
         assert font.family() == "QGC Camera Sans", (item.objectName(), font.family())
         raw = QRawFont.fromFont(font)
         assert raw.isValid() and raw.familyName() == "QGC Camera Sans"
-        assert raw.weight() == 600, ("Use real semibold outlines", raw.familyName(), raw.weight())
+        assert raw.weight() in (500, 600), ("Use the compact medium/semibold control typography", raw.familyName(), raw.weight())
         text = str(item.property("text") or "") + "0123456789白平衡应用拍摄距离阈值"
         assert all(raw.supportsCharacter(ord(character)) for character in text if not character.isspace()), text
 
@@ -401,10 +401,11 @@ Rectangle {
                     "Unit stays at the right inset", item.objectName(), view.width(), style.scale_value)
                 assert item.property("leftPadding") + item.property("contentWidth") <= child.x() + 1, (
                     "Numeric text must not overlap its unit", item.objectName())
-                assert QFontMetricsF(item.property("font")).horizontalAdvance("2147483647") <= usable_width + 1, (
-                    "Shared numeric width reserves ten digits beside the unit", item.objectName(),
-                    view.width(), style.scale_value, item.width(), usable_width,
-                    QFontMetricsF(item.property("font")).horizontalAdvance("2147483647"))
+                parameter = named("parameter_" + item.objectName().removeprefix("editor_"))
+                for bound in (parameter.property("minimum"), parameter.property("maximum")):
+                    assert QFontMetricsF(item.property("font")).horizontalAdvance(str(bound)) <= usable_width + 1, (
+                        "Each field reserves its own valid range beside the unit", item.objectName(), bound,
+                        view.width(), style.scale_value, item.width(), usable_width)
 
     def assert_tof_value_layout(distance):
         surface = named("tofDistanceSurface")
@@ -418,7 +419,9 @@ Rectangle {
         assert value.x() >= 0 and value.x() + value.width() <= unit.x() + 1
         assert unit.x() >= 0 and unit.x() + unit.width() <= surface.width() + 1
         for text in (value, unit):
-            assert text.property("paintedWidth") <= text.width() + 1
+            assert text.property("paintedWidth") <= text.width() + 1, (
+                "TOF telemetry must fit", distance, view.width(), view.height(), style.scale_value,
+                text.objectName(), text.property("paintedWidth"), text.width())
             assert text.property("paintedHeight") <= text.height() + 1
 
     def settings_geometry(tab_name, flick):
@@ -428,28 +431,59 @@ Rectangle {
         for key in keys:
             parameter = named("parameter_" + key)
             fields.append(named(("choice_" if parameter.property("hasOptions") else "editor_") + key))
+            if parameter.property("hasOptions"):
+                label = fields[-1].property("contentItem")
+                usable = label.width() - label.property("leftPadding") - label.property("rightPadding")
+                assert QFontMetricsF(label.property("font")).horizontalAdvance(str(label.property("text"))) <= usable + 1, (
+                    "Selected option must fit without ellipsis", key, label.property("text"), usable)
             action = named("apply_" + key)
             actions.append(action)
-            badge = named("confirmed_" + key).parentItem()
-            badge_right = badge.mapToItem(flick, QPointF()).x() + badge.width()
-            action_right = action.mapToItem(flick, QPointF()).x() + action.width()
-            assert abs(badge_right - action_right) <= 1, (
-                "Confirmation badges and Apply share the right edge", key, view.width(),
-                style.scale_value, badge_right, action_right)
+            badge = named("confirmed_" + key)
+            for item in (fields[-1], action, badge):
+                point = item.mapToItem(parameter, QPointF())
+                assert point.x() >= -1 and point.x() + item.width() <= parameter.width() + 1, (
+                    "Parameter controls remain inside their compact row", key, item.objectName(), point, item.width())
+            field_pos, action_pos = fields[-1].mapToItem(parameter, QPointF()), action.mapToItem(parameter, QPointF())
+            assert abs(action_pos.x() + action.width() - (parameter.width() - parameter.property("horizontalInset"))) <= 1, (
+                "Apply ends at the parameter content right edge", key, view.width(), view.height(), style.scale_value,
+                action_pos.x(), action.width(), parameter.width(), parameter.property("horizontalInset"))
+            read_action = named("read_" + key)
+            if read_action.isVisible():
+                read_pos = read_action.mapToItem(parameter, QPointF())
+                assert read_pos.x() >= -1 and read_pos.x() + read_action.width() <= parameter.width() + 1, (
+                    "The status-row Read action stays inside its parameter", key, read_pos.x(), read_action.width())
+                assert read_pos.y() >= max(field_pos.y() + fields[-1].height(), action_pos.y() + action.height()) - 1, (
+                    "Read belongs below the input/action row", key, read_pos.y(), field_pos.y(), action_pos.y())
+            if abs(field_pos.y() - action_pos.y()) < min(fields[-1].height(), action.height()):
+                assert field_pos.x() + fields[-1].width() <= action_pos.x() + 1, "Editor and Apply must not overlap"
+                assert abs(action_pos.x() - field_pos.x() - fields[-1].width() - parameter.property("columnGap")) <= 1, (
+                    "Apply stays adjacent to its value field", key, field_pos.x(), fields[-1].width(), action_pos.x())
         if tab_name == "rangeTab":
             value = named("tofDistanceSurface")
             label = named("tofDistanceLabel")
             fields.append(value)
-            assert value.mapToItem(flick, QPointF()).y() >= label.mapToItem(flick, QPointF()).y() + label.height(), (
-                "TOF value belongs below its title", view.width(), style.scale_value)
+            assert value.width() > 0 and label.width() > 0
         elif tab_name == "timeTab":
             actions.extend(named("syncTime_" + target) for target in ("osdk", "psdk"))
         elif tab_name == "controlTab":
-            fields.extend(named("editor_speed_" + axis) for axis in ("yaw", "pitch"))
-            actions.extend(named("apply_speed_" + axis) for axis in ("yaw", "pitch"))
+            fields.extend(named("editor_speed_" + axis) for axis in ("yaw", "pitch", "roll"))
+            actions.extend(named("apply_speed_" + axis) for axis in ("yaw", "pitch", "roll"))
             actions.append(named("exitPayloadProgramButton"))
         for action in actions:
             assert_action_label_fits(action)
+        if tab_name in ("cameraTab", "rangeTab"):
+            reference = fields[0]
+            reference_x = reference.mapToScene(QPointF()).x()
+            for field in fields[1:]:
+                assert abs(field.mapToScene(QPointF()).x() - reference_x) <= 1, (
+                    "Parameter value fields share one left edge", tab_name,
+                    view.width(), view.height(), style.scale_value,
+                    reference.objectName(), reference_x, field.objectName(), field.mapToScene(QPointF()).x())
+                assert abs(field.width() - reference.width()) <= 1 and abs(field.height() - reference.height()) <= 1, (
+                    "Parameter value fields share one size", tab_name,
+                    view.width(), view.height(), style.scale_value,
+                    reference.objectName(), reference.width(), reference.height(),
+                    field.objectName(), field.width(), field.height())
 
         def measurements(items, right_edge):
             return [(item.objectName(), item.width(), item.height(),
@@ -480,20 +514,10 @@ Rectangle {
     def assert_shared_settings_geometry(page_geometry):
         fields = [entry for page_fields, _ in page_geometry for entry in page_fields]
         actions = [entry for _, page_actions in page_geometry for entry in page_actions]
-        for kind, entries in (("Value fields", fields), ("Action buttons", actions)):
-            reference = entries[0]
-            for entry in entries[1:]:
-                assert all(abs(actual - expected) <= 1 for actual, expected in zip(entry[1:3], reference[1:3])), (
-                    kind + " share dimensions across all four pages",
-                    view.width(), view.height(), style.scale_value, reference, entry)
-                if entry[0] == "exitPayloadProgramButton":
-                    assert abs(entry[3] - entry[1] - fields[0][3]) <= 1, (
-                        "Exit program shares the value fields' left edge", view.width(),
-                        view.height(), style.scale_value, fields[0], entry)
-                else:
-                    assert abs(entry[3] - reference[3]) <= 1, (
-                        kind + " share column alignment across all four pages",
-                        view.width(), view.height(), style.scale_value, reference, entry)
+        # Camera/ranging values share one compact column; other pages can
+        # size their local controls to the displayed data.
+        for entry in fields + actions:
+            assert entry[1] > 0 and entry[2] >= 32 * style.scale_value - 1, entry
         assert abs(fields[0][2] - actions[0][2]) <= 1, "Fields and actions share one row height"
 
     def assert_popup_layout(popup):
@@ -501,13 +525,15 @@ Rectangle {
         width, height = popup.property("width"), popup.property("height")
         assert x >= 0 and y >= 0
         assert x + width <= view.width() + 1 and y + height <= view.height() + 1
-        assert width <= 480 * style.scale_value + 1, "Settings should retain the compact width"
-        assert height <= 600 * style.scale_value + 1, "Long forms scroll inside the compact panel"
+        assert width <= 416 * style.scale_value + 1, "Settings should retain the compact width"
+        assert height <= 480 * style.scale_value + 1, "Long forms scroll inside the compact panel"
         anchor = root.property("settingsAnchorItem")
         anchor_top = anchor.mapToScene(QPointF()).y()
         margin = popup.property("edgeMargin")
-        if anchor_top >= margin and view.height() - anchor_top - margin >= popup.property("minimumUsableHeight"):
-            assert abs(y - anchor_top) <= 1, ("Settings must align with the primary control top", y, anchor_top)
+        bounds = popup.property("availableBounds")
+        assert y >= bounds.top() - 1 and y + height <= bounds.bottom() + 1
+        if anchor_top >= bounds.top() and bounds.bottom() - anchor_top - margin >= popup.property("minimumUsableHeight"):
+            assert -1 <= y - anchor_top <= margin + 1, ("Settings align inside the safe top margin", y, anchor_top)
         else:
             assert y <= max(margin, anchor_top) + 1, "Constrained pages may shift upward to stay usable"
 
@@ -618,8 +644,7 @@ Rectangle {
     tof_value = named("tofDistanceValue")
     assert tof_value.property("text") == "", "Unreceived TOF telemetry is blank, including the unit"
     assert not named("tofDistanceUnit").isVisible()
-    for editor in ("choice_triggerPhoto", "editor_distanceThreshold"):
-        assert abs(named(editor).width() - named("choice_photoMode").width()) < 1, "Range editors must align"
+    assert named("editor_distanceThreshold").width() <= named("parameter_distanceThreshold").width()
     assert not named("parameter_photoMode").property("known")
     assert not named("parameter_photoMode").property("valid"), "No unconfirmed default photo mode"
     assert named("choice_photoMode").property("currentIndex") == -1
@@ -629,7 +654,9 @@ Rectangle {
     QTest.keyClick(view, Qt.Key_Home)
     QTest.keyClick(view, Qt.Key_Return)
     QTest.qWait(60)
-    assert named("parameter_photoMode").property("draftValue") == 0
+    assert named("parameter_photoMode").property("draftValue") == 0, (
+        named("parameter_photoMode").property("draftValue"), named("choice_photoMode").property("currentIndex"),
+        named("choice_photoMode").property("highlightedIndex"), named("options_photoMode").property("visible"), warnings)
     assert named("choice_photoMode").property("displayText") == "Manual capture"
     click_disabled(named("apply_photoMode"))
     assert not named("parameter_triggerPhoto").property("valid")
@@ -655,7 +682,7 @@ Rectangle {
     click_item(named("rangeTab"))
     manager.update_tof(0)
     assert_tof_value_layout(0)
-    assert abs(named("tofDistanceSurface").width() - named("editor_distanceThreshold").width()) <= 1, "Live value uses the shared field width"
+    assert named("tofDistanceSurface").width() >= named("tofDistanceValue").width(), "Live value stays within its measured field"
     manager.update(pending=True, pendingParameter="iso", lastError="Existing command error")
     before_tof = dict(manager.values["cameraParameters"])
     for distance in (1, 37, 120):
@@ -771,14 +798,14 @@ Rectangle {
     assert iso_editor.width() < camera_scroll.width() * 0.65, "Desktop inputs should not fill the entire row"
     input_edge = iso_editor.mapToScene(QPointF(iso_editor.width(), 0)).x()
     read_button, apply_button = named("read_iso"), named("apply_iso")
-    read_start = read_button.mapToScene(QPointF()).x()
-    read_end = read_start + read_button.width()
     apply_start = apply_button.mapToScene(QPointF()).x()
-    assert read_start >= input_edge - 1, "Right-aligned actions must not overlap the field"
-    assert abs(apply_start - read_end - popup.property("settingsColumnGap")) <= 1, "Read stays directly left of Apply"
-    badge = named("confirmed_iso").parentItem()
-    assert abs(apply_start + apply_button.width() - badge.mapToScene(QPointF(badge.width(), 0)).x()) <= 1, (
-        "The action group and confirmation badge share the right edge")
+    assert abs(apply_start - input_edge - popup.property("settingsColumnGap")) <= 1, "Apply stays next to the value field"
+    assert read_button.mapToScene(QPointF()).y() >= max(
+        iso_editor.mapToScene(QPointF()).y() + iso_editor.height(),
+        apply_button.mapToScene(QPointF()).y() + apply_button.height()) - 1, "Read is in the status row below the input"
+    iso_action_geometry = (iso_editor.mapToScene(QPointF()).x(), iso_editor.width(), apply_start, apply_button.width())
+    badge = named("confirmed_iso")
+    assert badge.property("paintedWidth") <= badge.width() + 1, "The compact confirmation line remains readable"
 
     # An ISO SET reads back the physical ISO without comparing it with the
     # submitted setting code or silently settling the editor's draft.
@@ -800,9 +827,13 @@ Rectangle {
     assert named("parameter_iso").property("dirty")
     assert named("parameter_iso").property("statusText") == "Read back"
     assert not named("parameter_iso").property("verificationFailed")
-    assert named("confirmed_iso").property("text") == "Read back\nConfirmed: 1600"
+    assert named("confirmed_iso").property("text") == "Read back · Confirmed: 1600"
     assert not named("read_iso").isVisible(), "Confirmed online reports hide their refresh button"
     assert abs(named("apply_iso").mapToScene(QPointF()).x() - apply_position) <= 1, "Hiding refresh must not shift Apply"
+    assert all(abs(actual - expected) <= 1 for actual, expected in zip(
+        (iso_editor.mapToScene(QPointF()).x(), iso_editor.width(),
+         apply_button.mapToScene(QPointF()).x(), apply_button.width()), iso_action_geometry)), (
+        "Hiding Read must not shift or resize the value field or Apply")
     manager.update(sdkResponding=False)
     assert_apply_indicator("iso", False)
     assert named("read_iso").isVisible(), "A stale offline report must permit an explicit read probe"
@@ -818,7 +849,7 @@ Rectangle {
     click_item(named("read_iso"))
     manager.acknowledge("iso", 1600, "reported")
     manager.update(sdkResponding=False)
-    assert named("confirmed_iso").property("text") == "Read back\nLast confirmed: 1600"
+    assert named("confirmed_iso").property("text") == "Read back · Last confirmed: 1600"
     manager.update(sdkResponding=True)
 
     # SET acceptance is distinct from GET verification. A differing or failed
@@ -1349,10 +1380,27 @@ Rectangle {
                 assert_input_fits(named("editor_focusValue"))
             elif tab_name == "rangeTab":
                 assert_input_fits(named("editor_distanceThreshold"))
+                if range_scroll.property("contentHeight") > range_scroll.height():
+                    scroll_to(range_scroll, named("choice_photoMode"))
+                    saved_draft = named("parameter_photoMode").property("draftValue")
+                    click_item(named("choice_photoMode"))
+                    options = named("options_photoMode")
+                    assert options.property("visible")
+                    menu_content = options.property("contentItem")
+                    menu_point = menu_content.mapToScene(QPointF())
+                    assert menu_point.y() >= popup.property("y") - 1
+                    assert menu_point.y() + menu_content.height() <= popup.property("y") + popup.property("height") + 1
+                    original_scroll = range_scroll.property("contentY")
+                    range_scroll.setProperty("contentY", original_scroll + 8)
+                    QTest.qWait(60)
+                    assert not options.property("visible"), "Moving the outer form must close its child menu"
+                    assert named("parameter_photoMode").property("draftValue") == saved_draft
+                    range_scroll.setProperty("contentY", original_scroll)
                 scroll_to(range_scroll, tof_value)
                 for distance in (0, 2147483647):
                     manager.update_tof(distance)
                     assert_tof_value_layout(distance)
+                    settings_geometry(tab_name, flick)
                     for name in ("tofDistanceLabel", "tofDistanceSurface"):
                         item = named(name)
                         position = item.mapToItem(range_scroll, QPointF())
@@ -1368,19 +1416,19 @@ Rectangle {
                         position = item.mapToItem(control_scroll, QPointF())
                         assert position.x() >= -1 and position.x() + item.width() <= control_scroll.width() + 1, (
                             "Speed controls must fit the page width", axis, width, scale)
-                        assert item.width() >= 36 * scale and item.height() >= 36 * scale
+                        assert item.width() >= 32 * scale and item.height() >= 32 * scale
                     label = named("level_speed_" + axis)
                     assert label.property("paintedWidth") <= label.width() + 1
                     assert label.property("paintedHeight") <= label.height() + 1
                 exit_size = (exit_button.width(), exit_button.height())
                 manager.update(programExitStatus="pending")
                 assert_action_label_fits(exit_button)
-                assert (exit_button.width(), exit_button.height()) == exit_size, "Busy text keeps the shared action size"
+                assert exit_button.height() == exit_size[1], "Busy labels preserve the compact row height"
                 manager.update(programExitStatus="uncertain")
                 scroll_to(control_scroll, exit_button)
                 position = exit_button.mapToItem(control_scroll, QPointF())
                 assert position.y() >= -1 and position.y() + exit_button.height() <= control_scroll.height() + 1
-                assert exit_button.width() >= 36 * scale and exit_button.height() >= 36 * scale
+                assert exit_button.width() >= 32 * scale and exit_button.height() >= 32 * scale
                 assert exit_status.property("paintedWidth") <= exit_status.width() + 1
                 assert exit_status.property("paintedHeight") <= exit_status.height() + 1
                 view.grabWindow().save(str(output / f"rouke-control-results-{width}x{height}-{scale}.png"))
@@ -1397,7 +1445,7 @@ Rectangle {
                 for target in ("osdk", "psdk"):
                     action = named("syncTime_" + target)
                     assert_action_label_fits(action)
-                    assert (action.width(), action.height()) == sync_sizes[target], "Busy text keeps the shared action size"
+                    assert action.height() == sync_sizes[target][1], "Busy labels preserve the compact row height"
                 manager.update(timeSyncStates=saved_states)
                 scroll_to(time_scroll, named("syncTime_psdk"))
                 for target in ("osdk", "psdk"):
@@ -1405,7 +1453,7 @@ Rectangle {
                     action = named("syncTime_" + target)
                     position = action.mapToItem(time_scroll, QPointF())
                     assert position.y() >= -1 and position.y() + action.height() <= time_scroll.height() + 1
-                    assert action.width() >= 36 * scale and action.height() >= 36 * scale
+                    assert action.width() >= 32 * scale and action.height() >= 32 * scale
                     for status_name in ("timeSyncStatus_", "timeSyncSent_"):
                         status = named(status_name + target)
                         assert status.property("paintedWidth") <= status.width() + 1
@@ -1425,7 +1473,7 @@ Rectangle {
             assert abs(flick.property("contentWidth") - flick.width()) < 1
             for child in ui.descendants(flick):
                 if child.isVisible() and child.objectName().startswith(("editor_", "choice_", "apply_")):
-                    assert child.width() > 30 and child.height() >= 36 * scale, child.objectName()
+                    assert child.width() > 30 and child.height() >= 32 * scale, child.objectName()
                 if child.isVisible() and child.objectName().startswith(("hint_", "confirmed_")):
                     assert child.property("paintedWidth") <= child.width() + 1, (
                         "Parameter hint/status must wrap within its row", child.objectName(), width, scale)
@@ -1449,7 +1497,7 @@ Rectangle {
     QTest.qWait(30)
     assert_no_qml_warnings(warnings)
     print("PASS: camera actions, cache-only page lifecycle, offline GET-only probe, SET/readback states, separate ISO report/setting domains, retained drafts, explicit parameter dispatch, independent photo mode/trigger with manual capture available, blank unconfirmed editors, compact range page with mode/trigger/threshold and push-only TOF display with left values/right units and blank unknown state, "
-          "range validation, index-only camera hints and name-only options with encoded dispatch, indexed confirmation badges and confirmed-value editor synchronization, confirmed refresh hiding and recovery, apply status dots after successful confirmation/local save with pending/failure/edit resets, independent time-sync actions/status, shared yaw/pitch/roll speed Facts with bounded apply/Enter and offline editing, payload exit action/results with pending-request gating and no restart control, four-page navigation with shared field/action sizes and aligned columns, TOF value below its title, scrolling, compact top-aligned popup/low-anchor fallback, popup lifecycle, resize/font layouts, bundled semibold glyphs; no QML warnings")
+          "range validation, index-only camera hints and name-only options with encoded dispatch, indexed confirmation badges and confirmed-value editor synchronization, confirmed refresh hiding and recovery, apply status dots after successful confirmation/local save with pending/failure/edit resets, independent time-sync actions/status, shared yaw/pitch/roll speed Facts with bounded apply/Enter and offline editing, payload exit action/results with pending-request gating and no restart control, four-page navigation with content-sized fields and readable controls, scrolling, compact top-aligned popup/low-anchor fallback, popup lifecycle, resize/font layouts, bundled control glyphs; no QML warnings")
     view.close()
 
 

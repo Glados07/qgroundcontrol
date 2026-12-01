@@ -14,6 +14,7 @@ Rectangle {
     property var manager: QGroundControl.corePlugin ? QGroundControl.corePlugin.roukeControlManager : null
     // The flight-view host supplies the visible primary rail, including its selector.
     property Item settingsAnchorItem: root
+    property Item settingsBoundsItem
     readonly property bool available: Boolean(manager && manager.enabled)
     readonly property bool canControl: Boolean(online && manager.controlAvailable && !manager.pending)
     readonly property bool canSaveLocally: Boolean(online && manager.localMediaStorageEnabled)
@@ -64,7 +65,7 @@ Rectangle {
     width: implicitWidth
     height: implicitHeight
     radius: ScreenTools.defaultFontPixelHeight * 0.55
-    color: "#f5f7fa"
+    color: "#ccf5f7fa"
     border.color: "#cbd5df"
     visible: available
     function closeTransientUi() {
@@ -94,7 +95,12 @@ Rectangle {
         preventStealing: false
         onWheel: function(wheel) { wheel.accepted = false }
     }
-    RoukeCameraSettings { id: settingsPopup; manager: root.manager; anchorItem: root.settingsAnchorItem }
+    RoukeCameraSettings {
+        id: settingsPopup
+        manager: root.manager
+        anchorItem: root.settingsAnchorItem
+        boundsItem: root.settingsBoundsItem
+    }
     Connections {
         target: settingsPopup
         function onClosed() { root.settingsClosedAt = Date.now() }
@@ -121,7 +127,7 @@ Rectangle {
             function onWidthChanged() { if (viewMenu.visible) viewMenu.reposition() }
             function onHeightChanged() { if (viewMenu.visible) viewMenu.reposition() }
         }
-        background: Rectangle { color: "#f5f7fa"; radius: 16; border.color: "#cbd5df" }
+        background: Rectangle { color: "#ccf5f7fa"; radius: 8; border.color: "#aab9c5" }
         contentItem: RowLayout {
             id: viewOptions
             spacing: root.panelPadding
