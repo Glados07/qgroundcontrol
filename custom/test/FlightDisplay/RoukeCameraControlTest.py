@@ -1369,6 +1369,7 @@ Rectangle {
         view.resize(width, height)
         QTest.qWait(160)
         assert_popup_layout(popup)
+        fixed_page_geometry = tuple(popup.property(key) for key in ("x", "y", "width", "height"))
         page_geometry = []
         assert abs(named("cameraTab").height() - named("rangeTab").height()) < 1, "Page tabs must align"
         for name in ("cameraTab", "rangeTab", "timeTab", "controlTab"):
@@ -1384,6 +1385,8 @@ Rectangle {
         for tab_name, flick in (("cameraTab", camera_scroll), ("rangeTab", range_scroll),
                                ("timeTab", time_scroll), ("controlTab", control_scroll)):
             click_item(named(tab_name))
+            assert all(abs(popup.property(key) - expected) <= 1 for key, expected in zip(
+                ("x", "y", "width", "height"), fixed_page_geometry)), "Settings pages share one fixed outer frame"
             page_geometry.append(settings_geometry(tab_name, flick))
             if tab_name == "cameraTab":
                 named("editor_focusValue").setProperty("text", "2147483647")

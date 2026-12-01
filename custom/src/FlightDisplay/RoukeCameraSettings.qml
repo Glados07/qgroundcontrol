@@ -24,13 +24,7 @@ QtControls.Popup {
                                                         Math.max(0, availableBounds.height - edgeMargin * 2))
     readonly property real popupTop: Math.max(availableBounds.y + edgeMargin,
         Math.min(anchorPosition.y, availableBounds.y + availableBounds.height - minimumUsableHeight - edgeMargin))
-    readonly property real pageContentHeight: selectedPage === 0 ? cameraColumn.implicitHeight
-        : selectedPage === 1 ? rangeColumn.implicitHeight
-        : selectedPage === 2 ? timeColumn.implicitHeight : controlColumn.implicitHeight
-    readonly property real preferredHeight: Math.max(pageContentHeight + pageTitle.implicitHeight,
-                                                     navigationColumn.implicitHeight)
-        + settingsHeader.implicitHeight + settingsFooter.implicitHeight + inset * 2
-        + ScreenTools.defaultFontPixelHeight * 1.1
+    readonly property real preferredHeight: ScreenTools.defaultFontPixelHeight * 24
     readonly property bool connected: Boolean(manager && manager.sdkResponding)
     readonly property var parameterRows: [isoParameter, whiteBalanceParameter, shutterSpeedParameter,
         apertureParameter, focusModeParameter, focusValueParameter, imageQualityParameter,
@@ -76,7 +70,7 @@ QtControls.Popup {
     parent: QtControls.Overlay.overlay
     width: Math.min(ScreenTools.defaultFontPixelWidth * 52, parent ? Math.max(0, parent.width - edgeMargin * 2) : 416)
     y: popupTop
-    height: Math.min(preferredHeight, ScreenTools.defaultFontPixelHeight * 24,
+    height: Math.min(preferredHeight,
                      Math.max(0, availableBounds.y + availableBounds.height - popupTop - edgeMargin))
     x: Math.max(edgeMargin, Math.min(parent ? parent.width - width - edgeMargin : edgeMargin,
                                     anchorPosition.x - width - edgeMargin))
