@@ -46,8 +46,22 @@ QtControls.Popup {
         ScreenTools.isMobile ? ScreenTools.minTouchPixels * 0.75 : 0)
     readonly property real settingsActionWidth: ScreenTools.defaultFontPixelWidth * 8
     readonly property real settingsColumnGap: ScreenTools.defaultFontPixelWidth * 0.5
+    readonly property real navigationWidth: {
+        const labels = [qsTr("Camera"), qsTr("Range"), qsTr("Time"), qsTr("Control")]
+        let widest = 0
+        for (let i = 0; i < labels.length; ++i)
+            widest = Math.max(widest, navigationTextMetrics.advanceWidth(labels[i]))
+        return Math.max(ScreenTools.defaultFontPixelWidth * 5.5,
+                        Math.ceil(widest + ScreenTools.defaultFontPixelHeight * 0.4 + 6))
+    }
     property date localClock: new Date()
     CameraControlFont { id: settingsFont }
+    FontMetrics {
+        id: navigationTextMetrics
+        font.family: ScreenTools.normalFontFamily
+        font.pointSize: ScreenTools.smallFontPointSize
+        font.weight: Font.Bold
+    }
     TextMetrics {
         id: settingsNumberMetrics
         text: "2147483647"
@@ -68,7 +82,7 @@ QtControls.Popup {
     }
     objectName: "settingsPopup"
     parent: QtControls.Overlay.overlay
-    width: Math.min(ScreenTools.defaultFontPixelWidth * 52, parent ? Math.max(0, parent.width - edgeMargin * 2) : 416)
+    width: Math.min(ScreenTools.defaultFontPixelWidth * 48, parent ? Math.max(0, parent.width - edgeMargin * 2) : 384)
     y: popupTop
     height: Math.min(preferredHeight,
                      Math.max(0, availableBounds.y + availableBounds.height - popupTop - edgeMargin))
@@ -615,7 +629,7 @@ QtControls.Popup {
             Rectangle {
                 Layout.preferredWidth: root.iconOnlyNavigation
                                        ? Math.max(ScreenTools.defaultFontPixelHeight * 1.8, ScreenTools.isMobile ? ScreenTools.minTouchPixels : 0)
-                                       : ScreenTools.defaultFontPixelWidth * 5.5
+                                       : root.navigationWidth
                 Layout.minimumWidth: Layout.preferredWidth
                 Layout.maximumWidth: Layout.preferredWidth
                 Layout.fillHeight: true
@@ -1054,16 +1068,27 @@ QtControls.Popup {
             id: settingsFooter
             Layout.fillWidth: true
             spacing: ScreenTools.defaultFontPixelWidth
+            readonly property string centerStatus: root.manager ? root.manager.gimbalCenterStatus : "idle"
+            readonly property bool waiting: Boolean(root.manager && root.manager.pending) || centerStatus === "pending"
+            readonly property bool unconfirmed: Boolean(root.manager && root.manager.lastError)
+                || (root.connected && (centerStatus === "timeout" || centerStatus === "failed"))
             Rectangle {
                 implicitWidth: 7; implicitHeight: 7; radius: 4
-                color: root.manager && root.manager.pending ? "#96621d" : root.connected ? "#23835f" : "#8795a3"
+                color: settingsFooter.waiting || settingsFooter.unconfirmed ? "#96621d"
+                      : root.connected ? "#23835f" : "#8795a3"
             }
             Text {
+                objectName: "settingsStatusText"
                 Layout.fillWidth: true
-                text: root.manager && root.manager.lastError ? root.manager.lastError
-                      : root.manager && root.manager.pending ? qsTr("Waiting for payload…")
+                text: settingsFooter.waiting ? qsTr("Waiting for acknowledgement…")
+                      : root.manager && root.manager.lastError ? qsTr("Command not confirmed")
+                      : root.connected && settingsFooter.centerStatus === "success" ? qsTr("Center command acknowledged")
+                      : root.connected && settingsFooter.centerStatus === "timeout" ? qsTr("No center acknowledgement")
+                      : root.connected && settingsFooter.centerStatus === "failed" ? qsTr("Center command not confirmed")
                       : root.connected ? qsTr("Payload connected") : qsTr("Awaiting payload response")
-                color: root.manager && root.manager.lastError ? "#855313" : "#3d5262"
+                color: settingsFooter.unconfirmed && !settingsFooter.waiting ? "#855313"
+                       : root.connected && settingsFooter.centerStatus === "success" && !settingsFooter.waiting
+                         ? "#23835f" : "#3d5262"
                 font.family: ScreenTools.normalFontFamily
                 font.pointSize: ScreenTools.smallFontPointSize
                 font.weight: Font.Medium

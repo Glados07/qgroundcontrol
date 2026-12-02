@@ -21,7 +21,7 @@ sys.path.insert(0, str(STUBS))
 import run as ui
 import PySide6
 from PySide6.QtCore import QObject, Property, Signal, Slot, QResource, QUrl, QPoint, QPointF, Qt, QTranslator, QMetaObject
-from PySide6.QtGui import QGuiApplication, QFontDatabase, QFontMetricsF, QRawFont
+from PySide6.QtGui import QColor, QGuiApplication, QFontDatabase, QFontMetricsF, QRawFont
 from PySide6.QtQml import QQmlExpression, qmlRegisterSingletonInstance
 from PySide6.QtQuick import QQuickItem, QQuickView
 from PySide6.QtTest import QTest
@@ -41,6 +41,7 @@ class Manager(QObject):
     pending = Property(bool, lambda self: self.values["pending"], notify=changed)
     photoCaptureModePending = Property(bool, lambda self: self.values["photoCaptureModePending"], notify=changed)
     gimbalCenterPending = Property(bool, lambda self: self.values["gimbalCenterPending"], notify=changed)
+    gimbalCenterStatus = Property(str, lambda self: self.values["gimbalCenterStatus"], notify=changed)
     localMediaStorageEnabled = Property(bool, lambda self: self.values["localMediaStorageEnabled"], notify=changed)
     recordingSessionActive = Property(bool, lambda self: self.values["recordingSessionActive"], notify=changed)
     recordingSessionCapturing = Property(bool, lambda self: self.values["recordingSessionCapturing"], notify=changed)
@@ -72,7 +73,8 @@ class Manager(QObject):
         super().__init__()
         self.values = dict(enabled=True, controlAvailable=False, sdkResponding=False,
                            tofDistanceKnown=False, tofDistanceMeters=0,
-                           pending=False, photoCaptureModePending=False, gimbalCenterPending=False, localMediaStorageEnabled=True,
+                           pending=False, photoCaptureModePending=False, gimbalCenterPending=False,
+                           gimbalCenterStatus="idle", localMediaStorageEnabled=True,
                            recordingSessionActive=False, recordingSessionCapturing=False,
                            cameraRecordingPending=False, recordingStopRequired=False,
                            sdCardStatusKnown=False, sdCardInserted=False, recording=False,
@@ -535,7 +537,7 @@ Rectangle {
         width, height = popup.property("width"), popup.property("height")
         assert x >= 0 and y >= 0
         assert x + width <= view.width() + 1 and y + height <= view.height() + 1
-        assert width <= 416 * style.scale_value + 1, "Settings should retain the compact width"
+        assert width <= 384 * style.scale_value + 1, "Settings should retain the compact width"
         assert height <= 480 * style.scale_value + 1, "Long forms scroll inside the compact panel"
         anchor = root.property("settingsAnchorItem")
         anchor_top = anchor.mapToScene(QPointF()).y()
@@ -816,6 +818,26 @@ Rectangle {
     iso_action_geometry = (iso_editor.mapToScene(QPointF()).x(), iso_editor.width(), apply_start, apply_button.width())
     badge = named("confirmed_iso")
     assert badge.property("paintedWidth") <= badge.width() + 1, "The compact confirmation line remains readable"
+
+    # Device acknowledgements have a short status; protocol diagnostics remain
+    # available to logs instead of filling the settings footer.
+    footer = named("settingsStatusText")
+    for status, message in (("pending", "Waiting for acknowledgement…"),
+                            ("timeout", "No center acknowledgement"),
+                            ("failed", "Center command not confirmed"),
+                            ("success", "Center command acknowledged")):
+        manager.update(gimbalCenterStatus=status)
+        assert footer.property("text") == message, (status, footer.property("text"))
+    assert footer.property("color") == QColor("#23835f")
+    manager.update(lastError="Rouke command gimbal_center has an earlier timeout or partial send.")
+    assert footer.property("text") == "Command not confirmed"
+    assert "gimbal_center" not in footer.property("text")
+    manager.update(lastError="", pending=True)
+    assert footer.property("text") == "Waiting for acknowledgement…", "An earlier ACK must not mask a current request"
+    manager.update(pending=False, sdkResponding=False)
+    assert footer.property("text") == "Awaiting payload response", "An old center ACK must not imply an online payload"
+    manager.update(gimbalCenterStatus="idle", sdkResponding=True)
+    assert footer.property("text") == "Payload connected"
 
     # An ISO SET reads back the physical ISO without comparing it with the
     # submitted setting code or silently settling the editor's draft.
@@ -1371,7 +1393,9 @@ Rectangle {
         assert_popup_layout(popup)
         fixed_page_geometry = tuple(popup.property(key) for key in ("x", "y", "width", "height"))
         page_geometry = []
-        assert abs(named("cameraTab").height() - named("rangeTab").height()) < 1, "Page tabs must align"
+        assert abs(named("cameraTab").height() - named("rangeTab").height()) < 1, (
+            "Page tabs must align", width, height, scale,
+            named("cameraTab").height(), named("rangeTab").height())
         for name in ("cameraTab", "rangeTab", "timeTab", "controlTab"):
             content = named(name).property("contentItem")
             labels = [item for item in [content, *ui.descendants(content)]

@@ -46,6 +46,8 @@ public:
     QString lastError() const { return _lastError.isEmpty() ? _gimbalError : _lastError; }
     quint16 boundPort() const { return _socket.localPort(); }
     bool gimbalCenterPending() const { return _gimbalCenterPending; }
+    // Command acknowledgement only; this does not report the gimbal's position.
+    QString gimbalCenterStatus() const { return _gimbalCenterStatus; }
     // Values acknowledged by writes or explicitly reported by reads in this
     // endpoint session. Reads cannot prove which transaction produced a report.
     // Missing keys represent unknown values.
@@ -204,6 +206,7 @@ private:
     QString _lastError;
     QString _gimbalError;
     bool _gimbalCenterPending = false;
+    QString _gimbalCenterStatus = QStringLiteral("idle");
     bool _speedMayBeActive = false;
     bool _speedErrorNotified = false;
     QString _pendingCommand;

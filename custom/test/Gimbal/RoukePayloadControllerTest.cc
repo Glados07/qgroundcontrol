@@ -4036,22 +4036,26 @@ private slots:
         QVERIFY(!box.hasPendingDatagrams());
     }
 
-    void centerTimeoutDoesNotInvalidateCameraStateAndLateAckIsAmbiguous()
+    void centerAckAfterTimeoutConfirmsReceiptAndPreservesCameraState()
     {
         QUdpSocket box;
         QVERIFY(box.bind(QHostAddress(QHostAddress::LocalHost), quint16(0)));
         RoukePayloadController controller;
         controller.setConfiguration(true, "127.0.0.1", box.localPort(), 0, 7);
         QSignalSpy completed(&controller, &RoukePayloadController::gimbalCenterFinished);
+        QCOMPARE(controller.gimbalCenterStatus(), QString("idle"));
         QVERIFY(controller.setRecording(true));
         receiveRequest(box);
         send(box, controller, ack("lr1_record"));
         QTRY_VERIFY(controller.recordingKnown());
         QVERIFY(controller.centerGimbal());
+        QCOMPARE(controller.gimbalCenterStatus(), QString("pending"));
         receiveRequest(box);
         QTRY_VERIFY_WITH_TIMEOUT(!controller.gimbalCenterPending(), 4500);
         QCOMPARE(completed.count(), 1);
         QVERIFY(!completed.at(0).at(0).toBool());
+        QCOMPARE(controller.gimbalCenterStatus(), QString("timeout"));
+        QVERIFY(controller.lastError().isEmpty());
         QVERIFY(controller.recordingKnown());
         QVERIFY(controller.recording());
         QVERIFY(!box.hasPendingDatagrams());
@@ -4059,9 +4063,69 @@ private slots:
         receiveRequest(box);
         send(box, controller, ack("gimbal_center"));
         QTRY_COMPARE(completed.count(), 2);
-        QVERIFY(!completed.at(1).at(0).toBool());
-        QVERIFY(!controller.lastError().isEmpty());
+        QVERIFY(completed.at(1).at(0).toBool());
+        QCOMPARE(controller.gimbalCenterStatus(), QString("success"));
+        QVERIFY(controller.lastError().isEmpty());
         QVERIFY(controller.recordingKnown());
+        QVERIFY(controller.recording());
+        // The confirmation belongs to this endpoint's communication state.
+        QTRY_VERIFY_WITH_TIMEOUT(!controller.responding(), 11500);
+        QCOMPARE(controller.gimbalCenterStatus(), QString("idle"));
+    }
+
+    void lateCenterAckUpdatesReceiptWithoutCompletingActionTwice()
+    {
+        QUdpSocket box;
+        QVERIFY(box.bind(QHostAddress(QHostAddress::LocalHost), quint16(0)));
+        RoukePayloadController controller;
+        controller.setConfiguration(true, "127.0.0.1", box.localPort(), 0, 7);
+        QSignalSpy completed(&controller, &RoukePayloadController::gimbalCenterFinished);
+        QVERIFY(controller.centerGimbal());
+        receiveRequest(box);
+        QTRY_VERIFY_WITH_TIMEOUT(!controller.gimbalCenterPending(), 4500);
+        QCOMPARE(controller.gimbalCenterStatus(), QString("timeout"));
+        QCOMPARE(completed.size(), 1);
+        QVERIFY(!completed.first().first().toBool());
+        send(box, controller, ack("gimbal_center"));
+        QTRY_COMPARE(controller.gimbalCenterStatus(), QString("success"));
+        QCOMPARE(completed.size(), 1);
+        QVERIFY(controller.lastError().isEmpty());
+        QVERIFY(!box.hasPendingDatagrams()); // No new command was needed.
+        controller.setConfiguration(false, "127.0.0.1", box.localPort(), 0, 7);
+        controller.setConfiguration(true, "127.0.0.1", box.localPort(), 0, 7);
+        send(box, controller, ack("gimbal_center"));
+        QTRY_VERIFY(controller.responding());
+        QCOMPARE(controller.gimbalCenterStatus(), QString("idle"));
+        QCOMPARE(completed.size(), 1);
+    }
+
+    void centerStatusReportsAckRejectionAndResetsOnEndpointChange()
+    {
+        QUdpSocket box;
+        QVERIFY(box.bind(QHostAddress(QHostAddress::LocalHost), quint16(0)));
+        RoukePayloadController controller;
+        controller.setConfiguration(true, "127.0.0.1", box.localPort(), 0, 7);
+        QSignalSpy completed(&controller, &RoukePayloadController::gimbalCenterFinished);
+        QVERIFY(controller.centerGimbal());
+        receiveRequest(box);
+        auto rejection = ack("gimbal_center", 1);
+        rejection["msg"] = "device rejected center";
+        send(box, controller, rejection);
+        QTRY_COMPARE(completed.size(), 1);
+        QVERIFY(!completed.first().first().toBool());
+        QCOMPARE(controller.gimbalCenterStatus(), QString("failed"));
+        QVERIFY(controller.lastError().isEmpty());
+        QVERIFY(controller.centerGimbal());
+        receiveRequest(box);
+        send(box, controller, ack("gimbal_center"));
+        QTRY_COMPARE(completed.size(), 2);
+        QVERIFY(completed.last().first().toBool());
+        QCOMPARE(controller.gimbalCenterStatus(), QString("success"));
+        controller.setConfiguration(false, "127.0.0.1", box.localPort(), 0, 7);
+        QCOMPARE(controller.gimbalCenterStatus(), QString("idle"));
+        QVERIFY(!controller.centerGimbal());
+        QCOMPARE(controller.gimbalCenterStatus(), QString("failed"));
+        QCOMPARE(completed.size(), 2); // A failed write is never an ACK.
     }
 
     void duplicateCenterAckCannotCompleteReentrantNewRequest()
@@ -4080,6 +4144,7 @@ private slots:
         box.writeDatagram(bytes + bytes, QHostAddress::LocalHost, controller.boundPort());
         QTRY_COMPARE(completed.count(), 1);
         QVERIFY(controller.gimbalCenterPending());
+        QCOMPARE(controller.gimbalCenterStatus(), QString("pending"));
         receiveRequest(box);
         QVERIFY(!box.hasPendingDatagrams());
     }
@@ -4108,6 +4173,7 @@ private slots:
         QVERIFY(requested);
         QVERIFY(submitted);
         QVERIFY(controller.gimbalCenterPending());
+        QCOMPARE(controller.gimbalCenterStatus(), QString("pending"));
         QCOMPARE(finished.size(), 0);
         QCOMPARE(receiveStreamRequest(box).value("cmd").toString(), QString("gimbal_center"));
         send(box, controller, ack("gimbal_center"));
@@ -4160,6 +4226,7 @@ private slots:
         QCOMPARE(completed.count(), 1);
         QVERIFY(!completed.at(0).at(0).toBool());
         QVERIFY(!controller.gimbalCenterPending());
+        QCOMPARE(controller.gimbalCenterStatus(), QString("idle"));
         QVERIFY(!controller.sendGimbalSpeed(35, 35));
     }
 

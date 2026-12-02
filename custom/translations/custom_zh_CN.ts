@@ -2252,6 +2252,26 @@
         <source>Exit result unconfirmed. Check the device backend.</source>
         <translation>退出结果尚未确认，请核对设备后台。</translation>
     </message>
+    <message>
+        <source>Waiting for acknowledgement…</source>
+        <translation>等待指令回执…</translation>
+    </message>
+    <message>
+        <source>Command not confirmed</source>
+        <translation>指令未确认</translation>
+    </message>
+    <message>
+        <source>Center command acknowledged</source>
+        <translation>回中指令已确认</translation>
+    </message>
+    <message>
+        <source>No center acknowledgement</source>
+        <translation>回中未收到回执</translation>
+    </message>
+    <message>
+        <source>Center command not confirmed</source>
+        <translation>回中指令未确认</translation>
+    </message>
 </context>
 <context>
     <name>CameraPayloadSelector</name>

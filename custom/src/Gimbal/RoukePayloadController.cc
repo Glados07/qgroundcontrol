@@ -233,6 +233,7 @@ RoukePayloadController::RoukePayloadController(QObject *parent)
             return;
         }
         _responding = false;
+        _gimbalCenterStatus = QStringLiteral("idle");
         if (photoCaptureModePending()) _timeout();
         _setTofDistance(false);
         _onboardTimeSyncPort = kOnboardTimeSyncPort;
@@ -385,6 +386,7 @@ void RoukePayloadController::_reset(bool preserveTimeSyncResults)
     _sdCardInserted = false;
     _sdCardError.clear();
     _gimbalCenterPending = false;
+    _gimbalCenterStatus = QStringLiteral("idle");
     _speedMayBeActive = false;
     _speedErrorNotified = false;
     _gimbalError.clear();
@@ -1326,16 +1328,22 @@ bool RoukePayloadController::sendGimbalSpeed(int yaw, int pitch, int roll)
 bool RoukePayloadController::centerGimbal()
 {
     if (_gimbalCenterPending) return false;
-    if (_speedMayBeActive && !sendGimbalSpeed(0, 0, 0)) return false;
+    if (_speedMayBeActive && !sendGimbalSpeed(0, 0, 0)) {
+        _gimbalCenterStatus = QStringLiteral("failed");
+        emit stateChanged();
+        return false;
+    }
     QString error;
     if (!_writeCommand(QStringLiteral("gimbal_center"), {}, &error)) {
-        _gimbalError = error;
+        _gimbalCenterStatus = QStringLiteral("failed");
+        qCWarning(RoukePayloadLog) << "Rouke centering send failed:" << error;
         emit stateChanged();
         return false;
     }
     ++_centerSerial;
     qCDebug(RoukePayloadTraceLog) << "ROUKE_TX_PENDING cmd gimbal_center lane center serial" << _centerSerial;
     _gimbalCenterPending = true;
+    _gimbalCenterStatus = QStringLiteral("pending");
     _gimbalError.clear();
     _gimbalCenterTimer.start();
     emit stateChanged();
@@ -1680,7 +1688,9 @@ void RoukePayloadController::_handleFrame(const QJsonObject &object, uint16_t pa
         return;
     }
     if (isAck && command == QStringLiteral("gimbal_center")) {
-        if (!_gimbalCenterPending || centerSerial != _centerSerial) {
+        const bool wasPending = _gimbalCenterPending;
+        const bool lateAckExpected = _gimbalCenterStatus == QStringLiteral("timeout");
+        if ((!wasPending && !lateAckExpected) || centerSerial != _centerSerial) {
             // The validated frame refreshed liveness even though it cannot
             // complete this request. Return immediately after publishing: a
             // state observer may synchronously start a new center request.
@@ -1689,19 +1699,22 @@ void RoukePayloadController::_handleFrame(const QJsonObject &object, uint16_t pa
         }
         _gimbalCenterPending = false;
         _gimbalCenterTimer.stop();
-        const bool success = accepted && !_uncertainCommands.contains(command);
-        if (accepted && !success) {
-            _gimbalError = tr("Rouke acknowledged %1 after an earlier timeout or partial send. Without a transaction ID, device state remains unknown until a new endpoint session.").arg(command);
-        } else if (!accepted) {
-            const QString detail = object.value(QStringLiteral("msg")).toString();
-            _gimbalError = detail.isEmpty() ? tr("Rouke rejected command %1.").arg(command) : detail;
-        } else {
-            _gimbalError.clear();
-        }
+        const bool earlierOutcomeUncertain = _uncertainCommands.contains(command);
+        // Every center request has the same empty data and target. A valid ACK
+        // confirms receipt of that command even after an earlier timeout. It
+        // does not identify which request was acknowledged or prove arrival.
+        // The serial check above still rejects pre-request partial frames.
+        _gimbalCenterStatus = accepted ? QStringLiteral("success") : QStringLiteral("failed");
+        _gimbalError.clear();
+        if (accepted) _uncertainCommands.remove(command);
+        else qCWarning(RoukePayloadLog) << "Rouke centering rejected:"
+            << object.value(QStringLiteral("code")) << object.value(QStringLiteral("msg"));
         qCDebug(RoukePayloadTraceLog) << "ROUKE_RX_RESULT cmd" << traceCommand(command)
-            << "success" << success << "writeOutcomeUncertain" << _uncertainCommands.contains(command);
+            << "success" << accepted << "earlierOutcomeUncertain" << earlierOutcomeUncertain;
         emit stateChanged();
-        emit gimbalCenterFinished(success);
+        // A late ACK updates the receipt shown to the user. The timeout has
+        // already completed the controller action, so do not finish it twice.
+        if (wasPending) emit gimbalCenterFinished(accepted);
         return;
     }
     if (!isAck
@@ -1829,7 +1842,7 @@ void RoukePayloadController::_gimbalCenterTimeout()
     _gimbalCenterPending = false;
     const QString command = QStringLiteral("gimbal_center");
     _uncertainCommands.insert(command);
-    _gimbalError = tr("No acknowledgement for Rouke command %1; device state is unknown.").arg(command);
+    _gimbalCenterStatus = QStringLiteral("timeout");
     emit stateChanged();
     emit gimbalCenterFinished(false);
 }
