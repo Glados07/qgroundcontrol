@@ -42,7 +42,7 @@ Item {
         }
     }
     CameraControlToolTip {
-        visible: helpMouse.containsMouse || helpMouse.pressed
+        visible: root.visible && (helpMouse.containsMouse || helpMouse.pressed)
         text: statusText
     }
     MouseArea {

@@ -215,7 +215,7 @@ Item {
             Accessible.role: Accessible.Button
             Accessible.name: qsTr("Zoom out")
             CameraControlToolTip {
-                visible: zoomOutMouseArea.containsMouse && !zoomOutMouseArea.pressed
+                visible: zoomOutMouseArea.visible && zoomOutMouseArea.containsMouse && !zoomOutMouseArea.pressed
                 text: qsTr("Zoom out · hold for continuous zoom")
             }
 
@@ -462,7 +462,7 @@ Item {
             Accessible.role: Accessible.Button
             Accessible.name: qsTr("Zoom in")
             CameraControlToolTip {
-                visible: zoomInMouseArea.containsMouse && !zoomInMouseArea.pressed
+                visible: zoomInMouseArea.visible && zoomInMouseArea.containsMouse && !zoomInMouseArea.pressed
                 text: qsTr("Zoom in · hold for continuous zoom")
             }
 

@@ -450,6 +450,14 @@
 <context>
     <name>FlyViewTopRightColumnLayout</name>
     <message>
+        <source>Expand camera controls</source>
+        <translation>展开相机控制栏</translation>
+    </message>
+    <message>
+        <source>Collapse camera controls</source>
+        <translation>收起相机控制栏</translation>
+    </message>
+    <message>
         <location filename="../src/FlightDisplay/FlyViewTopRightColumnLayout.qml" line="173"/>
         <source>A8 Mini</source>
         <translation>A8 Mini</translation>

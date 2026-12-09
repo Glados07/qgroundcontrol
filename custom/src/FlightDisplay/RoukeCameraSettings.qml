@@ -268,9 +268,10 @@ QtControls.Popup {
         checked: root.selectedPage === pageIndex
         hoverEnabled: true
         onClicked: root.selectedPage = pageIndex
-        QtControls.ToolTip.visible: hovered && root.iconOnlyNavigation
+        QtControls.ToolTip.visible: visible && hovered && root.iconOnlyNavigation
         QtControls.ToolTip.text: Accessible.name
         QtControls.ToolTip.delay: 550
+        QtControls.ToolTip.timeout: 2000
         background: Rectangle {
             radius: ScreenTools.defaultFontPixelHeight * 0.45
             color: navButton.down ? "#80c9dfe8" : navButton.checked ? "#75ffffff"

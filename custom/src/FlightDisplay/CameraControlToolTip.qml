@@ -8,6 +8,7 @@ import QGroundControl.ScreenTools
 QtControls.ToolTip {
     id: root
     delay: 450
+    timeout: 2000
     width: Math.min(implicitWidth, ScreenTools.defaultFontPixelWidth * 36)
     padding: ScreenTools.defaultFontPixelHeight * 0.5
     font.family: ScreenTools.normalFontFamily

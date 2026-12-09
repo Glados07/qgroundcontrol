@@ -26,7 +26,7 @@ QtControls.Button {
     hoverEnabled: true
     Accessible.name: text
     CameraControlToolTip {
-        visible: root.hovered && !root.down
+        visible: root.visible && root.hovered && !root.down
         delay: 450
         text: root.text
         width: Math.min(implicitWidth, ScreenTools.defaultFontPixelWidth * 36,

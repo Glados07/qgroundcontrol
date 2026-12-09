@@ -394,7 +394,7 @@ Rectangle {
                     }
 
                     CameraControlToolTip {
-                        visible: modeOptionMouse.containsMouse
+                        visible: modeOptionMouse.visible && modeOptionMouse.containsMouse
                         delay: 350
                         text: root.videoModeName(modeOption.modeValue)
                     }
@@ -591,7 +591,7 @@ Rectangle {
             Accessible.role: Accessible.Button
             Accessible.name: qsTr("Take photo")
             CameraControlToolTip {
-                visible: photoMouseArea.containsMouse && !photoMouseArea.pressed
+                visible: photoMouseArea.visible && photoMouseArea.containsMouse && !photoMouseArea.pressed
                 text: qsTr("Take photo")
             }
 
@@ -680,7 +680,7 @@ Rectangle {
             Accessible.role: Accessible.Button
             Accessible.name: root.recordingSessionVisualActive ? qsTr("Stop recording") : qsTr("Start recording")
             CameraControlToolTip {
-                visible: videoMouseArea.containsMouse && !videoMouseArea.pressed
+                visible: videoMouseArea.visible && videoMouseArea.containsMouse && !videoMouseArea.pressed
                 text: root.recordingSessionVisualActive ? qsTr("Stop recording") : qsTr("Start recording")
             }
 

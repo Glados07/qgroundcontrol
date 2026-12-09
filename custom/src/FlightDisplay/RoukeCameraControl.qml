@@ -201,7 +201,7 @@ Rectangle {
                 color: !root.online ? "#8795a3" : root.manager.pending ? "#96621d" : "#176b83"
             }
             CameraControlToolTip {
-                visible: stateMouse.containsMouse
+                visible: stateMouse.visible && stateMouse.containsMouse
                 text: root.online && root.manager.pending ? qsTr("Waiting for payload")
                                      : root.online ? qsTr("Rouke connected") : qsTr("Awaiting payload response")
             }
@@ -350,7 +350,7 @@ Rectangle {
             Accessible.role: Accessible.Button
             Accessible.name: text
             CameraControlToolTip {
-                visible: videoMouseArea.containsMouse && !videoMouseArea.pressed
+                visible: videoMouseArea.visible && videoMouseArea.containsMouse && !videoMouseArea.pressed
                 text: recordButton.text
             }
             MouseArea {

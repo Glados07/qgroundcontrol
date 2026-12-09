@@ -104,6 +104,14 @@ class PreviewStyle(ui.Style):
     viewportHeight = Property(float, lambda self: self.viewport_height, notify=mobileChanged)
 
 
+class TerrainProgressStub(QQuickItem):
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        # The production TerrainProgress starts hidden and appears only during
+        # terrain downloads. A visible zero-size placeholder distorts layout.
+        self.setVisible(False)
+
+
 def production_module_resources(output, rcc):
     """Build real QML exports from CMake, not a hand-maintained type list.
 
@@ -208,7 +216,7 @@ def main():
     ui.register_qml("QGroundControl.Palette", "QGCPalette", palette)
     for name in ("QGCLabel", "QGCColoredImage", "DeadMouseArea", "PipState"):
         ui.register_qml("QGroundControl.Controls", name, ROOT / f"src/QmlControls/{name}.qml")
-    qmlRegisterType(QQuickItem, "QGroundControl.Controls", 1, 0, "TerrainProgress")
+    qmlRegisterType(TerrainProgressStub, "QGroundControl.Controls", 1, 0, "TerrainProgress")
     qmlRegisterType(QQuickItem, "QGroundControl.FlightDisplay", 1, 0, "PhotoVideoControl")
     qmlRegisterType(QQuickItem, "QGroundControl.FlightMap", 1, 0, "PreviewPlaceholder")
     warnings = []
@@ -352,6 +360,32 @@ Rectangle {
         QTest.qWait(650)
         assert view.grabWindow().save(str(output / (name + ".png")))
 
+    def tooltip_for(button):
+        matches = [obj for obj in button.findChildren(QObject)
+                   if "ToolTip" in obj.metaObject().className() and obj.property("timeout") is not None]
+        assert len(matches) == 1, (button.objectName(), len(matches))
+        return matches[0]
+
+    def assert_tooltip_expires(button):
+        tip = tooltip_for(button)
+        assert tip.property("timeout") == 2000
+        QTest.mouseMove(view, QPoint(8, view.height() - 8))
+        QTest.qWait(50)
+        point = button.mapToScene(QPointF(button.width() / 2, button.height() / 2)).toPoint()
+        QTest.mouseMove(view, point)
+        QTest.qWait(750)
+        assert tip.property("visible"), button.objectName()
+        QTest.qWait(2200)
+        assert not tip.property("visible") and button.property("hovered"), "Tooltip expires while the pointer stays put"
+        QTest.mouseMove(view, QPoint(8, view.height() - 8))
+        QTest.qWait(100)
+        QTest.mouseMove(view, point)
+        QTest.qWait(750)
+        assert tip.property("visible"), "A new hover can show the tooltip again"
+        QTest.mouseMove(view, QPoint(8, view.height() - 8))
+        QTest.qWait(150)
+        assert not tip.property("visible")
+
     def icon_of(item):
         icons = [child for child in ui.descendants(item)
                  if child.metaObject().indexOfProperty("kind") >= 0 and child.isVisible()]
@@ -391,7 +425,7 @@ Rectangle {
         top = viewport.mapToScene(QPointF()).y()
         margin = popup.property("edgeMargin")
         popup_top = popup.property("y")
-        assert popup.property("width") <= 416 * style.scale_value + 1
+        assert popup.property("width") <= 384 * style.scale_value + 1
         assert popup.property("height") <= 480 * style.scale_value + 1
         assert popup.property("x") >= 0 and popup_top >= 0
         assert popup.property("x") + popup.property("width") <= view.width() + 1
@@ -477,6 +511,28 @@ Rectangle {
         assert surface.property("color").alpha() == 0, "Release restores the transparent resting state"
         assert view.grabWindow().save(str(output / (prefix + "-photo-released.png")))
 
+    # The camera entry is available before either panel is shown. Opening and
+    # closing it is presentation state, not a device command or saved setting.
+    assert not column.property("_cameraControlsExpanded")
+    assert named("cameraPanelToggle").isVisible()
+    assert not named("cameraColumnScroll").isVisible()
+    assert not named("selectA8").isVisible()
+    collapsed_width = column.width()
+    collapsed_top = named("cameraPanelToggle").mapToScene(QPointF()).y()
+    assert abs(named("cameraControlDock").height() - named("cameraPanelToggle").height()) <= 1
+    assert_tooltip_expires(named("cameraPanelToggle"))
+    before_open = (list(a8.actions), list(payload.actions))
+    click("cameraPanelToggle")
+    assert column.property("_cameraControlsExpanded")
+    assert named("cameraColumnScroll").isVisible()
+    assert column.width() > collapsed_width
+    entry = named("cameraPanelToggle")
+    rail = named("cameraColumnScroll")
+    assert rail.mapToScene(QPointF(rail.width(), 0)).x() < entry.mapToScene(QPointF()).x()
+    assert abs(entry.mapToScene(QPointF()).y() - rail.mapToScene(QPointF()).y()) <= 1
+    assert abs(entry.mapToScene(QPointF()).y() - collapsed_top) <= 1
+    assert (a8.actions, payload.actions) == before_open
+
     if not (args.mobile_only or args.recording_layout_only):
         # Exercise production PIP/PipState and the native column together. The
         # bridge above is taken from FlyView, so a missing/renamed binding does
@@ -498,10 +554,26 @@ Rectangle {
             assert column.property("_mainViewKey") == key
 
         assert pip.property("mainViewKey") == "map"
+        click("cameraPanelToggle")
+        select_main("video2")
+        assert column.property("_selectedCamera") == 1
+        assert not column.property("_cameraControlsExpanded")
+        assert not named("cameraColumnScroll").isVisible()
+        select_main("video1")
+        assert column.property("_selectedCamera") == 0
+        select_main("map")
+        assert column.property("_selectedCamera") == 0
+        click("cameraPanelToggle")
+        assert column.property("_cameraControlsExpanded")
         click("selectRouke")
         assert column.property("_selectedCamera") == 1
         select_main("video1")
         assert column.property("_selectedCamera") == 0
+        click("selectRouke")
+        click("cameraPanelToggle")
+        assert not column.property("_cameraControlsExpanded")
+        click("cameraPanelToggle")
+        assert column.property("_selectedCamera") == 0, "Reopening follows the current main video after a manual override"
         click("selectRouke")
         a8.update(sdCardStatusKnown=True, sdCardInserted=True)
         assert column.property("_selectedCamera") == 1, "Ordinary telemetry must preserve a manual selection"
@@ -509,6 +581,21 @@ Rectangle {
         assert column.property("_selectedCamera") == 1, "Mission main view must retain the selected panel"
         select_main("video1")
         assert column.property("_selectedCamera") == 0
+
+        # Collapsing while a zoom press still owns the mouse grab cancels the
+        # continuous input, but leaves camera acquisition/recording alone.
+        zoom = named("zoomInButton")
+        point = zoom.mapToScene(QPointF(zoom.width() / 2, zoom.height() / 2)).toPoint()
+        cancelled = a8.actions.count("cancelZoom")
+        QTest.mousePress(view, Qt.LeftButton, Qt.NoModifier, point)
+        QTest.qWait(500)
+        named("cameraPanelToggle").forceActiveFocus()
+        QTest.keyClick(view, Qt.Key_Space)
+        QTest.qWait(100)
+        assert not column.property("_cameraControlsExpanded")
+        assert a8.actions.count("cancelZoom") > cancelled
+        QTest.mouseRelease(view, Qt.LeftButton, Qt.NoModifier, point)
+        click("cameraPanelToggle")
 
         # A8 continuous zoom is cancelled through the old manager even if a
         # different view becomes main while its mouse grab is still active.
@@ -533,9 +620,43 @@ Rectangle {
         QTest.qWait(150)
         column = named("productionColumn").property("item")
         assert column.property("_selectedCamera") == 1
+        assert not column.property("_cameraControlsExpanded"), "A recreated column starts collapsed"
+        click("cameraPanelToggle")
         click("settingsButton")
         popup = named("settingsPopup")
         assert popup.property("visible")
+        assert_tooltip_expires(named("read_iso"))
+        # Collapse closes overlay popups while preserving the loaded editor,
+        # parameter drafts and independently running media sessions.
+        editor = named("editor_whiteBalance")
+        editor.setProperty("text", "7")
+        payload.update(recordingSessionActive=True, recordingSessionCapturing=True,
+                       localRecording=True, recordingStopRequired=True)
+        before_collapse = list(payload.actions)
+        click("cameraPanelToggle")
+        QTest.qWait(100)
+        assert not popup.property("visible")
+        assert not column.property("_cameraControlsExpanded"), "Entry closes both the rail and its settings"
+        assert isValid(editor) and editor.property("text") == "7"
+        assert payload.actions == before_collapse
+        assert payload.values["recordingSessionActive"] and payload.values["localRecording"]
+        click("cameraPanelToggle")
+        assert column.property("_cameraControlsExpanded")
+        QTest.qWait(180)
+        click("settingsButton")
+        assert named("editor_whiteBalance") == editor and editor.property("text") == "7"
+        assert popup.property("visible")
+        payload.finish_recording_stop()
+        QMetaObject.invokeMethod(popup, "close", Qt.DirectConnection)
+        QTest.qWait(180)
+        click("viewButton")
+        assert named("viewMenu").property("visible")
+        click("cameraPanelToggle")
+        assert not named("viewMenu").property("visible")
+        assert not column.property("_cameraControlsExpanded")
+        click("cameraPanelToggle")
+        QTest.qWait(180)
+        click("settingsButton")
         select_main("video1")
         assert column.property("_selectedCamera") == 0
         assert not isValid(popup) or not popup.property("visible"), "Automatic panel switch must close the settings popup"
@@ -597,6 +718,8 @@ Rectangle {
         pip = named("productionPip")
         assert pip.property("mainViewKey") == "video2"
         assert column.property("_selectedCamera") == 1, "Restored Video 2 must initialize the Rouke panel"
+        assert not column.property("_cameraControlsExpanded")
+        click("cameraPanelToggle")
         host.setProperty("pipTestStage", True)
         select_main("map")
         assert column.property("_selectedCamera") == 1
@@ -612,7 +735,7 @@ Rectangle {
             view.setSource(QUrl())
             QTest.qWait(60)
             rouke.assert_no_qml_warnings(warnings)
-            print("PASS: production PIP/native camera column integration, video switches/map preservation, manual override, restored main view, disabled modules, loss/reappearance, detach/hide, zoom and popup cleanup; no unexpected QML warnings")
+            print("PASS: default-collapsed camera entry, reopen/main-video synchronization, hidden PIP selection, preserved drafts/media, timed tooltips, production PIP/native camera column integration, map preservation, manual override, restored main view, disabled modules, loss/reappearance, detach/hide, zoom and popup cleanup; no unexpected QML warnings")
             view.close()
             return
 
@@ -1053,6 +1176,15 @@ Rectangle {
         style.mobileChanged.emit()
         view.resize(width, height)
         QTest.qWait(180)
+        entry_before = named("cameraPanelToggle").mapToScene(QPointF(named("cameraPanelToggle").width(), 0))
+        click("cameraPanelToggle")
+        assert not column.property("_cameraControlsExpanded")
+        entry_after = named("cameraPanelToggle").mapToScene(QPointF(named("cameraPanelToggle").width(), 0))
+        # Qt Quick rounds separate layout widths at fractional font scales.
+        assert (entry_before - entry_after).manhattanLength() <= 2, ("The persistent entry must not jump when collapsed", width, height, scale, entry_before, entry_after)
+        assert abs(named("cameraControlDock").height() - named("cameraPanelToggle").height()) <= 1
+        click("cameraPanelToggle")
+        assert (entry_before - named("cameraPanelToggle").mapToScene(QPointF(named("cameraPanelToggle").width(), 0))).manhattanLength() <= 2
         for manager, selector, prefix, action_names, record_name in (
                 (a8, "selectA8", "a8", ("zoomInButton", "zoomOutButton", "photoButton", "videoButton"), "videoButton"),
                 (payload, "selectRouke", "rouke", ("viewButton", "centerButton", "focusButton", "photoButton", "recordButton", "settingsButton", "tofPhotoModeButton", "manualPhotoModeButton"), "recordButton")):
@@ -1139,7 +1271,7 @@ Rectangle {
     QTest.qWait(60)
     rouke.assert_no_qml_warnings(warnings)
     scope = "mobile cases only" if args.mobile_only else "desktop actions/settings and mobile cases"
-    print(f"PASS: native QRC module entry, PIP/main-view camera selection, {scope}, dual columns at 731x411/800x480 and 100/150%, compass bounds, wheel/touch scrolling, offline grey disabled actions/no dispatch, disconnected recording STOP, bundled semibold glyphs; no unexpected QML warnings")
+    print(f"PASS: default-collapsed camera entry with stable positioning, reopen/main-video synchronization, preserved drafts/media and transient-UI cleanup, timed tooltips, native QRC module entry, PIP/main-view camera selection, {scope}, dual columns at 731x411/800x480 and 100/150%, compass bounds, wheel/touch scrolling, offline grey disabled actions/no dispatch, disconnected recording STOP, bundled semibold glyphs; no unexpected QML warnings")
     view.close()
 
 

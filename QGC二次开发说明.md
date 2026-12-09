@@ -468,7 +468,7 @@ H.265 的输入格式与候选恢复由 `AndroidH265DecoderFallback` 保存逐�
 
 **主画面与相机栏联动**：`DualPipView.mainViewKey` → `FlyView._cameraMainViewKey` → `FlyViewTopRightColumnLayout._mainViewKey`，通过原生 widget layer 的 QML 上下文传递。`syncCameraToMainView()` 在主画面变化、模块启用状态变化和组件初始化时执行：Video 1 选择 A8 Mini 栏，Video 2 选择 Rouke 栏，地图/任务主画面保留当前选择。对应模块未启用时沿用可用模块回退，不自动启用模块；SDK 在线状态仍只决定控件是否可操作。
 
-用户可以继续通过相机选择器手动切栏，下一次主画面或模块启用状态变化时再按上述规则同步。自动与手动选择都调用 `selectCamera()`：实际切换前关闭原面板临时菜单和设置弹层，再更换 Loader；旧面板保持其 Manager 绑定完成连续变倍等操作的清理。相机栏选择不修改视频源或录像会话，辅窗收起、缩放及独立窗口操作也不改变主画面身份。
+用户可以继续通过相机选择器手动切栏，下一次主画面或模块启用状态变化时再按上述规则同步。控制栏收起期间仍监听主视图变化，仅更新相机选择；每次点击相机入口展开时，再调用 `syncCameraToMainView()` 按当前主视频核对选择：Video 1 对应 A8 Mini，Video 2 对应 Rouke，地图/任务主视图保留现有选择。自动与手动选择都调用 `selectCamera()`：实际切换前关闭原面板临时菜单和设置弹层，再更换 Loader；旧面板保持其 Manager 绑定完成连续变倍等操作的清理。相机栏选择不修改视频源或录像会话，辅窗收起、缩放及独立窗口操作也不改变主画面身份。
 
 点击辅窗后，`_activateSlot()` 把该内容置为 fullState，再把原主画面放回同一辅槽；`_applyLayout()` 统一更新各项 pipState。adapter 负责内容在上下辅槽及独立窗口之间的绑定，`_showWindow()` 和窗口关闭回调完成弹出/回收。`_setPipIsExpanded()` 将展开状态保存到 `IsPIPVisible`。
 
@@ -510,6 +510,10 @@ A8 对应 Video 1。右侧相机栏提供目标倍率显示、短按步进、长
 | 传输协议 | `SiyiSdk`、`SiyiProtocol` | 管理 UDP 端点和查询，编码命令、校验帧并将有效回复转换为业务信号 |
 
 `CustomPlugin` 创建 Manager 并连接主路视频对象。飞行页的 `FlyViewTopRightColumnLayout.qml` 根据主画面联动或手动选择加载 A8 或 Rouke 面板，联动路径见 3.2.5；每个 Loader 实例固定绑定其对应 Manager。两路一级栏共用双列宽度、矢量图标、录制反馈和 SD 状态组件；可用高度不足时由外层滚动区域容纳，按钮保持最小触控尺寸。
+
+右侧相机区域由 `cameraControlDock` 横向排列展开面板和常驻相机图标。`_cameraControlsExpanded` 初始为 false，不写入持久设置；点击 `cameraPanelToggle` 向左展开负载选择器及一级控制栏，再次点击收起。入口位于最右侧，与展开面板顶部对齐。外层 Item 接收宿主可用高度，内部 `contentLayout` 取内容高度与可用高度的较小值并置顶，保持入口收放位置及原生边缘 inset 一致。收起时关闭图像源菜单及 Rouke 设置弹层，连续变倍随控件隐藏结束；当前 Loader 保持加载，保留未提交草稿与本地计时。录像、相机通信、遥控通道和设备校时继续由各 Manager 管理。模块均关闭时隐藏入口并沿用原生 `PhotoVideoControl`。
+
+相机栏、SD 状态、设置页图标及导航的悬停提示统一显示 2 秒后关闭，指针离开或所属控件隐藏时立即关闭，再次进入可重新显示。提示使用 Qt Quick Controls `ToolTip.timeout` 管理展示时长。
 
 两路相机栏及负载选择器采用 80% 不透明的浅灰白背景（`#ccf5f7fa`），主要图标与文字使用深蓝灰 `#152733` 并保持不透明；面板边框和分隔线使用浅灰色。`CameraPayloadSelector`、`CameraControlButton`、`CameraControlIcon` 和 `CameraStorageStatus` 统一选择器、动作图标及状态反馈；`CameraControlToolTip` 提供深色文字提示，同时注册到自定义资源及 `Custom.FlightDisplay` 模块。A8 的变倍、拍照、录像控件使用同一配色。默认动作保留纯图标，选中和焦点使用深青色，按下显示浅青底色；录制中显示红色，SD 状态点以绿/红表示已确认可用/其余状态。离线动作灰显，控件是否可操作仍由各 Manager 的连接与能力状态决定。
 

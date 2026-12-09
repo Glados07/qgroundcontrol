@@ -42,6 +42,7 @@ QtControls.Button {
         visible: root.hovered && root.iconOnly && root.visible && root.enabled
         text: root.text
         delay: 550
+        timeout: 2000
         font.family: ScreenTools.normalFontFamily
         font.pointSize: ScreenTools.smallFontPointSize
         font.weight: Font.Medium
