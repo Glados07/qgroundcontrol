@@ -23,7 +23,7 @@ from RoukeCameraControlTest import ROOT, STUBS, ui, PySide6
 from PySide6.QtCore import (QObject, Property, Signal, Slot, QResource, QUrl, QMetaObject,
                            QPoint, QPointF, Qt, QTranslator, QDateTime)
 from PySide6.QtGui import QGuiApplication, QFontDatabase
-from PySide6.QtQml import qmlRegisterSingletonInstance, qmlRegisterType
+from PySide6.QtQml import QQmlExpression, qmlRegisterSingletonInstance, qmlRegisterType
 from PySide6.QtQuick import QQuickItem, QQuickView
 from PySide6.QtTest import QTest
 
@@ -74,13 +74,52 @@ class A8Manager(rouke.Manager):
         return True
 
 
+class LinkProfileManager(QObject):
+    stateChanged = Signal()
+
+    def __init__(self, primary_video_fact=None):
+        super().__init__()
+        self.primary_video_fact = primary_video_fact or ui.Fact("rtsp://192.168.144.25:8554/main.264")
+        self.profile = "local"
+        self.busy = False
+        self.online = False
+        self.actions = []
+
+    selectedProfile = Property(str, lambda self: self.profile, notify=stateChanged)
+    switching = Property(bool, lambda self: self.busy, notify=stateChanged)
+    connected = Property(bool, lambda self: self.online, notify=stateChanged)
+    statusText = Property(str, lambda self: "Switching…" if self.busy else "Connected" if self.online else "Not connected", notify=stateChanged)
+    videoUrl = Property(str, lambda self: self.primary_video_fact.rawValue, notify=stateChanged)
+
+    @Slot(str)
+    def selectProfile(self, profile):
+        self.actions.append(profile)
+        self.busy = True
+        self.online = False
+        self.stateChanged.emit()
+
+    def finish(self, profile, online=True):
+        self.profile, self.busy, self.online = profile, False, online
+        self.primary_video_fact.rawValue = ("rtsp://119.45.168.211:52154/main.264" if profile == "cellular"
+                                           else "rtsp://192.168.144.25:8554/main.264")
+        self.stateChanged.emit()
+
+
 class Core(QObject):
     def __init__(self, a8, payload):
         super().__init__()
         self.managers = {"gimbalControlManager": a8, "roukeControlManager": payload}
+        # Both entry points consume these same observable Facts, as in QGC.
+        self.primaryVideoFact = ui.Fact("rtsp://192.168.144.25:8554/main.264")
+        self.secondaryVideoFact = ui.Fact("rtsp://192.168.144.100:8554/live")
+        self.links = LinkProfileManager(self.primaryVideoFact)
+        self.managers["flyViewLinkController"] = self.links
+        self.managers["videoCustomSettings"] = {"secondaryRtspUrl": self.secondaryVideoFact}
         self.settings = {}
 
     corePlugin = Property("QVariantMap", lambda self: self.managers, constant=True)
+    settingsManager = Property("QVariantMap", lambda self: {
+        "videoSettings": {"rtspUrl": self.primaryVideoFact}}, constant=True)
 
     @Slot(str, str, result=str)
     def loadGlobalSetting(self, key, default): return self.settings.get(key, default)
@@ -519,7 +558,161 @@ Rectangle {
     assert not named("selectA8").isVisible()
     collapsed_width = column.width()
     collapsed_top = named("cameraPanelToggle").mapToScene(QPointF()).y()
-    assert abs(named("cameraControlDock").height() - named("cameraPanelToggle").height()) <= 1
+    assert abs(named("cameraControlDock").height() - named("cameraSettingsEntries").height()) <= 1
+    assert named("linkPanelToggle").mapToScene(QPointF()).y() >= named("cameraPanelToggle").mapToScene(QPointF(0, named("cameraPanelToggle").height())).y()
+    # The gear opens the popup directly; no intermediate two-button panel.
+    host.setProperty("settingsStage", True)
+    view.resize(1000, 700)
+    QTest.qWait(100)
+    click("linkPanelToggle")
+    assert column.property("_linkSettingsExpanded") and not column.property("_cameraControlsExpanded")
+    link_popup = named("linkSettingsPopup")
+    assert link_popup.property("visible") and link_popup.property("selectedPage") == 0
+    assert host.findChild(QObject, "linkControlPanel") is None
+    assert abs(column.width() - collapsed_width) <= 1, "Only the popup expands, not an intermediate rail"
+    assert link_popup.property("primaryVideoFact") == core.primaryVideoFact
+    assert link_popup.property("secondaryVideoFact") == core.secondaryVideoFact
+
+    # Outside-press closing must not swallow/reopen the gear's own release.
+    click("linkPanelToggle")
+    QTest.qWait(180)
+    assert not link_popup.property("visible") and not column.property("_linkSettingsExpanded")
+    click("linkPanelToggle")
+    gear = named("linkPanelToggle")
+    gear_point = gear.mapToScene(QPointF(gear.width() / 2, gear.height() / 2)).toPoint()
+    QTest.mousePress(view, Qt.LeftButton, Qt.NoModifier, gear_point)
+    QTest.qWait(700)
+    QTest.mouseRelease(view, Qt.LeftButton, Qt.NoModifier, gear_point)
+    QTest.qWait(250)
+    assert not link_popup.property("visible"), "A long press must close once without reopening"
+    click("linkPanelToggle")
+    QTest.mouseClick(view, Qt.LeftButton, Qt.NoModifier, QPoint(12, 250))
+    QTest.qWait(200)
+    assert not link_popup.property("visible")
+    click("linkPanelToggle")
+    QTest.keyClick(view, Qt.Key_Escape)
+    QTest.qWait(200)
+    assert not link_popup.property("visible")
+    click("linkPanelToggle")
+
+    assert named("linkSettingsScroll").height() > 0, "The reopened popup must retain its body layout"
+    click("cellularLinkProfile")
+    assert core.links.actions == ["cellular"], (core.links.actions, link_popup.property("visible"),
+        named("cellularLinkProfile").mapToScene(QPointF()), named("cellularLinkProfile").size())
+    assert not named("localLinkProfile").isEnabled() and not named("cellularLinkProfile").isEnabled()
+    original_secondary = core.secondaryVideoFact.rawValue
+    core.links.finish("cellular")
+    QTest.qWait(80)
+    assert named("cellularLinkProfile").property("selected")
+    click("videoLinkButton")
+    assert link_popup.property("visible") and link_popup.property("selectedPage") == 1
+    primary_editor = named("primaryVideoUrlEditor")
+    secondary_editor = named("secondaryVideoUrlEditor")
+    assert primary_editor.property("text") == "rtsp://119.45.168.211:52154/main.264"
+    assert secondary_editor.property("text") == original_secondary
+
+    def enter_video_url(editor_name, value, press_enter=True):
+        click(editor_name)
+        QTest.keyClick(view, Qt.Key_A, Qt.ControlModifier)
+        if value:
+            QGuiApplication.clipboard().setText(value)
+            QTest.keyClick(view, Qt.Key_V, Qt.ControlModifier)
+        else:
+            QTest.keyClick(view, Qt.Key_Backspace)
+        assert named(editor_name).property("text") == value
+        if press_enter:
+            QTest.keyClick(view, Qt.Key_Return)
+        elif press_enter is False:
+            click("communicationLinkButton")  # Editing finishes when leaving the page.
+        QTest.qWait(100)
+
+    enter_video_url("primaryVideoUrlEditor", "rtsp://127.0.0.1:8554/camera1")
+    assert core.primaryVideoFact.rawValue == "rtsp://127.0.0.1:8554/camera1"
+    enter_video_url("secondaryVideoUrlEditor", "rtsp://127.0.0.1:8555/camera2", False)
+    assert core.secondaryVideoFact.rawValue == "rtsp://127.0.0.1:8555/camera2"
+    click("videoLinkButton")
+    # Simulate edits through Application Settings, which owns these same Facts.
+    core.primaryVideoFact.rawValue = "rtsp://127.0.0.1:8556/app-settings-primary"
+    core.secondaryVideoFact.rawValue = "rtsp://127.0.0.1:8557/app-settings-secondary"
+    QTest.qWait(100)
+    assert primary_editor.property("text") == core.primaryVideoFact.rawValue
+    assert secondary_editor.property("text") == core.secondaryVideoFact.rawValue
+    assert abs(primary_editor.width() - secondary_editor.width()) <= 1
+    for editor in (primary_editor, secondary_editor):
+        result = QQmlExpression(view.engine().rootContext(), editor, "wrapMode === 0").evaluate()
+        assert result[0] if isinstance(result, tuple) else result
+    click("primaryVideoUrlEditor")
+    assert primary_editor.property("activeFocus") and not primary_editor.property("dirty")
+    core.primaryVideoFact.rawValue = "rtsp://127.0.0.1:8556/focused-external-update"
+    QTest.qWait(80)
+    assert primary_editor.property("text") == core.primaryVideoFact.rawValue
+    enter_video_url("primaryVideoUrlEditor", "rtsp://127.0.0.1:8558/close-commit", None)
+    core.primaryVideoFact.rawValue = "rtsp://127.0.0.1:8556/external-during-draft"
+    QTest.qWait(80)
+    assert primary_editor.property("text") == "rtsp://127.0.0.1:8558/close-commit"
+    click("linkPanelToggle")
+    assert core.primaryVideoFact.rawValue == "rtsp://127.0.0.1:8558/close-commit"
+    click("linkPanelToggle")
+    click("videoLinkButton")
+    assert primary_editor.property("text") == core.primaryVideoFact.rawValue
+    enter_video_url("secondaryVideoUrlEditor", "")
+    assert core.secondaryVideoFact.rawValue == "", "Clearing URL 2 disables the second stream through the shared Fact"
+    core.secondaryVideoFact.rawValue = "rtsp://127.0.0.1:8557/app-settings-secondary"
+    QTest.qWait(80)
+    assert secondary_editor.property("text") == core.secondaryVideoFact.rawValue
+    secondary_before_switch = core.secondaryVideoFact.rawValue
+    click("communicationLinkButton")
+    click("localLinkProfile")
+    assert core.links.actions == ["cellular", "local"]
+    core.links.finish("local")
+    QTest.qWait(80)
+    assert core.primaryVideoFact.rawValue == "rtsp://192.168.144.25:8554/main.264"
+    assert core.secondaryVideoFact.rawValue == secondary_before_switch
+    click("videoLinkButton")
+    assert primary_editor.property("text") == core.primaryVideoFact.rawValue
+    assert secondary_editor.property("text") == secondary_before_switch
+    click("linkPanelToggle")
+    click("linkPanelToggle")
+    assert link_popup.property("selectedPage") == 0, "Opening the gear always starts on communication settings"
+    # At Android landscape size and enlarged fonts, the link page stays above
+    # the compass and scrolls without sending another profile command.
+    host.setProperty("mobileStage", True)
+    style.mobile_value, style.scale_value, style.viewport_height = True, 1.5, 411
+    style.changed.emit()
+    style.mobileChanged.emit()
+    view.resize(731, 411)
+    QTest.qWait(180)
+    link_scroll = named("linkSettingsScroll")
+    bounds = named("productionCameraSettingsBounds")
+    for navigation in ("communicationLinkButton", "videoLinkButton"):
+        click(navigation)
+        content = link_popup.property("contentItem")
+        popup_origin = content.mapToScene(QPointF(-float(link_popup.property("leftPadding")),
+                                                 -float(link_popup.property("topPadding"))))
+        popup_bottom = popup_origin.y() + float(link_popup.property("height"))
+        assert popup_bottom <= bounds.mapToScene(QPointF(0, bounds.height())).y() + 1
+        assert popup_origin.x() >= 0
+        assert popup_origin.x() + float(link_popup.property("width")) <= view.width() + 1
+        assert link_scroll.property("contentHeight") > link_scroll.height()
+        link_scroll.setProperty("contentY", link_scroll.property("contentHeight") - link_scroll.height())
+        QTest.qWait(100)
+        assert link_scroll.property("contentY") > 0, "Both pages remain scrollable at 150% scale"
+        capture("link-" + navigation + "-731x411-150")
+    assert core.links.actions == ["cellular", "local"]
+    host.setProperty("mobileStage", False)
+    style.mobile_value, style.scale_value, style.viewport_height = False, 1.0, 660
+    style.changed.emit()
+    style.mobileChanged.emit()
+    view.resize(1000, 700)
+    QTest.qWait(120)
+    click("cameraPanelToggle")
+    QTest.qWait(150)
+    assert not column.property("_linkSettingsExpanded") and not link_popup.property("visible")
+    assert column.property("_cameraControlsExpanded")
+    click("cameraPanelToggle")
+    host.setProperty("settingsStage", False)
+    view.resize(380, 660)
+    QTest.qWait(100)
     assert_tooltip_expires(named("cameraPanelToggle"))
     before_open = (list(a8.actions), list(payload.actions))
     click("cameraPanelToggle")
@@ -735,7 +928,7 @@ Rectangle {
             view.setSource(QUrl())
             QTest.qWait(60)
             rouke.assert_no_qml_warnings(warnings)
-            print("PASS: default-collapsed camera entry, reopen/main-video synchronization, hidden PIP selection, preserved drafts/media, timed tooltips, production PIP/native camera column integration, map preservation, manual override, restored main view, disabled modules, loss/reappearance, detach/hide, zoom and popup cleanup; no unexpected QML warnings")
+            print("PASS: direct gear popup and short/long press/outside/ESC close; vertical navigation, shared dual RTSP Facts, editing/clearing/draft protection/external updates; local/4G changes only URL 1; 150% mobile scroll and bounds; default-collapsed camera entry, PIP/main-video synchronization, preserved drafts/media, timed tooltips, restored main view, module changes, detach/hide, zoom and popup cleanup; no unexpected QML warnings")
             view.close()
             return
 
@@ -1182,7 +1375,7 @@ Rectangle {
         entry_after = named("cameraPanelToggle").mapToScene(QPointF(named("cameraPanelToggle").width(), 0))
         # Qt Quick rounds separate layout widths at fractional font scales.
         assert (entry_before - entry_after).manhattanLength() <= 2, ("The persistent entry must not jump when collapsed", width, height, scale, entry_before, entry_after)
-        assert abs(named("cameraControlDock").height() - named("cameraPanelToggle").height()) <= 1
+        assert abs(named("cameraControlDock").height() - named("cameraSettingsEntries").height()) <= 1
         click("cameraPanelToggle")
         assert (entry_before - named("cameraPanelToggle").mapToScene(QPointF(named("cameraPanelToggle").width(), 0))).manhattanLength() <= 2
         for manager, selector, prefix, action_names, record_name in (

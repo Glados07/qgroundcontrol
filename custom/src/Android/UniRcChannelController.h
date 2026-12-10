@@ -74,6 +74,9 @@ signals:
     void sdkRouteActiveChanged();
     void channelInputActiveChanged();
     void channelsChanged();
+    // Emitted for every decoded SDK sample, including unchanged stick values.
+    void rawChannelsReceived(const QVariantList &channels);
+    void rawChannelsInvalidated();
     void lastErrorChanged();
     void diagnosticsChanged();
 

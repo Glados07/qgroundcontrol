@@ -1,0 +1,99 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1260" height="960" viewBox="0 0 1260 960" role="img" aria-label="本地录像生命周期与成品发布">
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#111"/></marker></defs>
+<rect width="1260" height="960" fill="white"/>
+<desc>白底黑线工程框图。虚线框表示功能分组，直角实线框表示模块，箭头表示有向关系。全部连线与文字采用独立坐标。</desc>
+<text x="630.0" y="38" font-family="Microsoft YaHei, sans-serif" font-size="20" font-weight="700" text-anchor="middle" textLength="260.000" lengthAdjust="spacingAndGlyphs" fill="#111">本地录像生命周期与成品发布</text>
+<g class="cluster" id="cluster_entry"><title>entry</title>
+<rect x="60" y="90" width="300" height="420" fill="none" stroke="#111" stroke-width="1.2" stroke-dasharray="7 5"/>
+<text x="80" y="119" font-family="Microsoft YaHei, sans-serif" font-size="16" font-weight="700" text-anchor="start" textLength="112.000" lengthAdjust="spacingAndGlyphs" fill="#111">录像入口与待机</text>
+</g>
+<g class="cluster" id="cluster_capture"><title>capture</title>
+<rect x="480" y="90" width="300" height="420" fill="none" stroke="#111" stroke-width="1.2" stroke-dasharray="7 5"/>
+<text x="500" y="119" font-family="Microsoft YaHei, sans-serif" font-size="16" font-weight="700" text-anchor="start" textLength="112.000" lengthAdjust="spacingAndGlyphs" fill="#111">启动与码流录制</text>
+</g>
+<g class="cluster" id="cluster_finish"><title>finish</title>
+<rect x="900" y="90" width="300" height="420" fill="none" stroke="#111" stroke-width="1.2" stroke-dasharray="7 5"/>
+<text x="920" y="119" font-family="Microsoft YaHei, sans-serif" font-size="16" font-weight="700" text-anchor="start" textLength="144.000" lengthAdjust="spacingAndGlyphs" fill="#111">停止收尾与成品发布</text>
+</g>
+<g class="node" id="node_Start"><title>Start</title>
+<rect x="90" y="170" width="240" height="80" fill="white" stroke="#111" stroke-width="1.3"/>
+<text x="210.0" y="201" font-family="Microsoft YaHei, sans-serif" font-size="16" font-weight="700" text-anchor="middle" textLength="96.000" lengthAdjust="spacingAndGlyphs" fill="#111">进入录像管理</text>
+<text x="210.0" y="227" font-family="Microsoft YaHei, sans-serif" font-size="14" font-weight="400" text-anchor="middle" textLength="115.500" lengthAdjust="spacingAndGlyphs" fill="#111">初始状态（Start）</text>
+</g>
+<g class="node" id="node_Idle"><title>Idle</title>
+<rect x="90" y="400" width="240" height="80" fill="white" stroke="#111" stroke-width="1.3"/>
+<text x="210.0" y="431" font-family="Microsoft YaHei, sans-serif" font-size="16" font-weight="700" text-anchor="middle" textLength="96.000" lengthAdjust="spacingAndGlyphs" fill="#111">等待录像操作</text>
+<text x="210.0" y="457" font-family="Microsoft YaHei, sans-serif" font-size="14" font-weight="400" text-anchor="middle" textLength="24.750" lengthAdjust="spacingAndGlyphs" fill="#111">Idle</text>
+</g>
+<g class="node" id="node_Starting"><title>Starting</title>
+<rect x="510" y="170" width="240" height="80" fill="white" stroke="#111" stroke-width="1.3"/>
+<text x="630.0" y="201" font-family="Microsoft YaHei, sans-serif" font-size="16" font-weight="700" text-anchor="middle" textLength="144.000" lengthAdjust="spacingAndGlyphs" fill="#111">建立文件并启动录制</text>
+<text x="630.0" y="227" font-family="Microsoft YaHei, sans-serif" font-size="14" font-weight="400" text-anchor="middle" textLength="53.000" lengthAdjust="spacingAndGlyphs" fill="#111">Starting</text>
+</g>
+<g class="node" id="node_Recording"><title>Recording</title>
+<rect x="510" y="400" width="240" height="80" fill="white" stroke="#111" stroke-width="1.3"/>
+<text x="630.0" y="431" font-family="Microsoft YaHei, sans-serif" font-size="16" font-weight="700" text-anchor="middle" textLength="128.000" lengthAdjust="spacingAndGlyphs" fill="#111">持续录制视频码流</text>
+<text x="630.0" y="457" font-family="Microsoft YaHei, sans-serif" font-size="14" font-weight="400" text-anchor="middle" textLength="68.988" lengthAdjust="spacingAndGlyphs" fill="#111">Recording</text>
+</g>
+<g class="node" id="node_Stopping"><title>Stopping</title>
+<rect x="930" y="170" width="240" height="80" fill="white" stroke="#111" stroke-width="1.3"/>
+<text x="1050.0" y="201" font-family="Microsoft YaHei, sans-serif" font-size="16" font-weight="700" text-anchor="middle" textLength="144.000" lengthAdjust="spacingAndGlyphs" fill="#111">停止录制并关闭文件</text>
+<text x="1050.0" y="227" font-family="Microsoft YaHei, sans-serif" font-size="14" font-weight="400" text-anchor="middle" textLength="61.742" lengthAdjust="spacingAndGlyphs" fill="#111">Stopping</text>
+</g>
+<g class="node" id="node_Completed"><title>Completed</title>
+<rect x="930" y="400" width="240" height="80" fill="white" stroke="#111" stroke-width="1.3"/>
+<text x="1050.0" y="431" font-family="Microsoft YaHei, sans-serif" font-size="16" font-weight="700" text-anchor="middle" textLength="96.000" lengthAdjust="spacingAndGlyphs" fill="#111">发布录像成品</text>
+<text x="1050.0" y="457" font-family="Microsoft YaHei, sans-serif" font-size="14" font-weight="400" text-anchor="middle" textLength="74.250" lengthAdjust="spacingAndGlyphs" fill="#111">Completed</text>
+</g>
+<g class="edge" id="edge_01" data-from="Start" data-to="Idle"><title>Start -&gt; Idle</title>
+<path d="M210 250 L210 400" fill="none" stroke="#111" stroke-width="1.4" marker-end="url(#arrow)"/>
+</g>
+<g class="edge" id="edge_02" data-from="Idle" data-to="Starting"><title>Idle -&gt; Starting</title>
+<path d="M330 420 L410 420 L410 190 L510 190" fill="none" stroke="#111" stroke-width="1.4" marker-end="url(#arrow)"/>
+</g>
+<g class="edge" id="edge_03" data-from="Starting" data-to="Recording"><title>Starting -&gt; Recording</title>
+<path d="M630 250 L630 400" fill="none" stroke="#111" stroke-width="1.4" marker-end="url(#arrow)"/>
+</g>
+<g class="edge" id="edge_04" data-from="Starting" data-to="Stopping"><title>Starting -&gt; Stopping</title>
+<path d="M750 190 L930 190" fill="none" stroke="#111" stroke-width="1.4" marker-end="url(#arrow)"/>
+</g>
+<g class="edge" id="edge_05" data-from="Starting" data-to="Idle"><title>Starting -&gt; Idle</title>
+<path d="M510 230 L440 230 L440 460 L330 460" fill="none" stroke="#111" stroke-width="1.4" marker-end="url(#arrow)"/>
+</g>
+<g class="edge" id="edge_06" data-from="Recording" data-to="Stopping"><title>Recording -&gt; Stopping</title>
+<path d="M750 440 L830 440 L830 230 L930 230" fill="none" stroke="#111" stroke-width="1.4" marker-end="url(#arrow)"/>
+</g>
+<g class="edge" id="edge_07" data-from="Stopping" data-to="Completed"><title>Stopping -&gt; Completed</title>
+<path d="M1050 250 L1050 400" fill="none" stroke="#111" stroke-width="1.4" marker-end="url(#arrow)"/>
+</g>
+<g class="edge" id="edge_08" data-from="Completed" data-to="Idle"><title>Completed -&gt; Idle</title>
+<path d="M1050 480 L1050 560 L210 560 L210 480" fill="none" stroke="#111" stroke-width="1.4" marker-end="url(#arrow)"/>
+</g>
+<text x="224" y="331" font-family="Microsoft YaHei, sans-serif" font-size="14" font-weight="700" text-anchor="start" textLength="17.500" lengthAdjust="spacingAndGlyphs" fill="#111">01</text>
+<text x="445" y="176" font-family="Microsoft YaHei, sans-serif" font-size="14" font-weight="700" text-anchor="start" textLength="17.500" lengthAdjust="spacingAndGlyphs" fill="#111">02</text>
+<text x="644" y="331" font-family="Microsoft YaHei, sans-serif" font-size="14" font-weight="700" text-anchor="start" textLength="17.500" lengthAdjust="spacingAndGlyphs" fill="#111">03</text>
+<text x="834" y="176" font-family="Microsoft YaHei, sans-serif" font-size="14" font-weight="700" text-anchor="start" textLength="17.500" lengthAdjust="spacingAndGlyphs" fill="#111">04</text>
+<text x="390" y="485" font-family="Microsoft YaHei, sans-serif" font-size="14" font-weight="700" text-anchor="start" textLength="17.500" lengthAdjust="spacingAndGlyphs" fill="#111">05</text>
+<text x="844" y="351" font-family="Microsoft YaHei, sans-serif" font-size="14" font-weight="700" text-anchor="start" textLength="17.500" lengthAdjust="spacingAndGlyphs" fill="#111">06</text>
+<text x="1064" y="331" font-family="Microsoft YaHei, sans-serif" font-size="14" font-weight="700" text-anchor="start" textLength="17.500" lengthAdjust="spacingAndGlyphs" fill="#111">07</text>
+<text x="622" y="546" font-family="Microsoft YaHei, sans-serif" font-size="14" font-weight="700" text-anchor="start" textLength="17.500" lengthAdjust="spacingAndGlyphs" fill="#111">08</text>
+<rect x="60" y="610" width="1140" height="315" fill="none" stroke="#111" stroke-width="1.3"/>
+<text x="80" y="640" font-family="Microsoft YaHei, sans-serif" font-size="16" font-weight="700" text-anchor="start" textLength="256.000" lengthAdjust="spacingAndGlyphs" fill="#111">状态转换条件（编号对应图中箭头）</text>
+<path d="M60 654 L1200 654 M630 654 L630 925" fill="none" stroke="#111" stroke-width="1"/>
+<text x="80" y="681" font-family="Microsoft YaHei, sans-serif" font-size="14" font-weight="700" text-anchor="start" textLength="109.000" lengthAdjust="spacingAndGlyphs" fill="#111">01  Start → Idle</text>
+<text x="108" y="705" font-family="Microsoft YaHei, sans-serif" font-size="14" font-weight="400" text-anchor="start" textLength="98.000" lengthAdjust="spacingAndGlyphs" fill="#111">初始化录像状态</text>
+<text x="80" y="741" font-family="Microsoft YaHei, sans-serif" font-size="14" font-weight="700" text-anchor="start" textLength="131.500" lengthAdjust="spacingAndGlyphs" fill="#111">02  Idle → Starting</text>
+<text x="108" y="765" font-family="Microsoft YaHei, sans-serif" font-size="14" font-weight="400" text-anchor="start" textLength="192.000" lengthAdjust="spacingAndGlyphs" fill="#111">开始意图 + 流可用 + 创建文件</text>
+<text x="80" y="801" font-family="Microsoft YaHei, sans-serif" font-size="14" font-weight="700" text-anchor="start" textLength="177.242" lengthAdjust="spacingAndGlyphs" fill="#111">03  Starting → Recording</text>
+<text x="108" y="825" font-family="Microsoft YaHei, sans-serif" font-size="14" font-weight="400" text-anchor="start" textLength="126.000" lengthAdjust="spacingAndGlyphs" fill="#111">匹配文件的启动成功</text>
+<text x="80" y="861" font-family="Microsoft YaHei, sans-serif" font-size="14" font-weight="700" text-anchor="start" textLength="169.492" lengthAdjust="spacingAndGlyphs" fill="#111">04  Starting → Stopping</text>
+<text x="108" y="885" font-family="Microsoft YaHei, sans-serif" font-size="14" font-weight="400" text-anchor="start" textLength="182.000" lengthAdjust="spacingAndGlyphs" fill="#111">已取消后收到迟到的启动成功</text>
+<text x="650" y="681" font-family="Microsoft YaHei, sans-serif" font-size="14" font-weight="700" text-anchor="start" textLength="131.500" lengthAdjust="spacingAndGlyphs" fill="#111">05  Starting → Idle</text>
+<text x="678" y="705" font-family="Microsoft YaHei, sans-serif" font-size="14" font-weight="400" text-anchor="start" textLength="56.000" lengthAdjust="spacingAndGlyphs" fill="#111">启动失败</text>
+<text x="650" y="741" font-family="Microsoft YaHei, sans-serif" font-size="14" font-weight="700" text-anchor="start" textLength="185.234" lengthAdjust="spacingAndGlyphs" fill="#111">06  Recording → Stopping</text>
+<text x="678" y="765" font-family="Microsoft YaHei, sans-serif" font-size="14" font-weight="400" text-anchor="start" textLength="239.500" lengthAdjust="spacingAndGlyphs" fill="#111">用户停止 / 关闭本地开关 / 断流 / 退出</text>
+<text x="650" y="801" font-family="Microsoft YaHei, sans-serif" font-size="14" font-weight="700" text-anchor="start" textLength="190.492" lengthAdjust="spacingAndGlyphs" fill="#111">07  Stopping → Completed</text>
+<text x="678" y="825" font-family="Microsoft YaHei, sans-serif" font-size="14" font-weight="400" text-anchor="start" textLength="182.746" lengthAdjust="spacingAndGlyphs" fill="#111">receiver 确认结束并关闭文件</text>
+<text x="650" y="861" font-family="Microsoft YaHei, sans-serif" font-size="14" font-weight="700" text-anchor="start" textLength="152.500" lengthAdjust="spacingAndGlyphs" fill="#111">08  Completed → Idle</text>
+<text x="678" y="885" font-family="Microsoft YaHei, sans-serif" font-size="14" font-weight="400" text-anchor="start" textLength="154.000" lengthAdjust="spacingAndGlyphs" fill="#111">发布成品并清理本段状态</text>
+</svg>

@@ -1,0 +1,105 @@
+<svg width="686pt" height="504pt" viewBox="0.00 0.00 686.00 504.00" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" role="img" aria-label="A8 与 Rouke 的 Android 硬件解码路径">
+<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(12.96 490.96)">
+<title>Diagram</title>
+<polygon fill="white" stroke="none" points="-12.96,12.96 -12.96,-490.96 672.96,-490.96 672.96,12.96 -12.96,12.96"/>
+<g id="clust1" class="cluster">
+<title>cluster_system</title>
+<polygon fill="white" stroke="#111111" stroke-width="1.8" stroke-dasharray="5,2" points="8,-8 8,-470 652,-470 652,-8 8,-8"/>
+
+</g>
+<g id="clust2" class="cluster">
+<title>cluster_a8_decode</title>
+<polygon fill="white" stroke="#555555" stroke-dasharray="5,2" points="28,-28 28,-416.4 324,-416.4 324,-28 28,-28"/>
+
+</g>
+<g id="clust3" class="cluster">
+<title>cluster_rouke_decode</title>
+<polygon fill="white" stroke="#555555" stroke-dasharray="5,2" points="344,-28 344,-416.4 632,-416.4 632,-28 344,-28"/>
+
+</g>
+<!-- A1&#45;&gt;A2 -->
+<g id="edge1" class="edge">
+<title>A1-&gt;A2</title>
+<path fill="none" stroke="#171717" d="M176,-288.87C176,-288.87 176,-253.35 176,-253.35"/>
+<polygon fill="#171717" stroke="#171717" points="177.93,-253.35 176,-247.85 174.08,-253.35 177.93,-253.35"/>
+</g>
+<!-- A2&#45;&gt;A3 -->
+<g id="edge2" class="edge">
+<title>A2-&gt;A3</title>
+<path fill="none" stroke="#171717" d="M176,-151.13C176,-151.13 176,-115.66 176,-115.66"/>
+<polygon fill="#171717" stroke="#171717" points="177.93,-115.66 176,-110.16 174.08,-115.66 177.93,-115.66"/>
+</g>
+<!-- R1&#45;&gt;R2 -->
+<g id="edge3" class="edge">
+<title>R1-&gt;R2</title>
+<path fill="none" stroke="#171717" d="M488,-288.87C488,-288.87 488,-253.35 488,-253.35"/>
+<polygon fill="#171717" stroke="#171717" points="489.93,-253.35 488,-247.85 486.08,-253.35 489.93,-253.35"/>
+</g>
+<!-- R2&#45;&gt;R3 -->
+<g id="edge4" class="edge">
+<title>R2-&gt;R3</title>
+<path fill="none" stroke="#171717" d="M488,-151.13C488,-151.13 488,-115.66 488,-115.66"/>
+<polygon fill="#171717" stroke="#171717" points="489.93,-115.66 488,-110.16 486.08,-115.66 489.93,-115.66"/>
+</g>
+<!-- A1 -->
+<g id="node1" class="node">
+<title>A1</title>
+<polygon fill="white" stroke="none" points="100,-288.8 100,-369.2 252,-369.2 252,-288.8 100,-288.8"/>
+<polygon fill="#111111" stroke="#111111" points="100,-335 100,-335 252,-335 252,-335 100,-335"/>
+<polygon fill="none" stroke="#111111" points="100,-288.8 100,-369.2 252,-369.2 252,-288.8 100,-288.8"/>
+<text xml:space="preserve" text-anchor="middle" x="176" y="-347.8" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="128" lengthAdjust="spacingAndGlyphs">接收、解包与解析</text>
+<text xml:space="preserve" text-anchor="middle" x="176" y="-315" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="40.746" lengthAdjust="spacingAndGlyphs">RTSP /</text>
+<text xml:space="preserve" text-anchor="middle" x="176" y="-299.4" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="109.496" lengthAdjust="spacingAndGlyphs">RTP → 解包与解析</text>
+</g>
+<!-- A2 -->
+<g id="node2" class="node">
+<title>A2</title>
+<polygon fill="white" stroke="none" points="88.5,-150.8 88.5,-246.8 263.5,-246.8 263.5,-150.8 88.5,-150.8"/>
+<polygon fill="#111111" stroke="#111111" points="88.5,-212.6 88.5,-212.6 263.5,-212.6 263.5,-212.6 88.5,-212.6"/>
+<polygon fill="none" stroke="#111111" points="88.5,-150.8 88.5,-246.8 263.5,-246.8 263.5,-150.8 88.5,-150.8"/>
+<text xml:space="preserve" text-anchor="middle" x="176" y="-225.4" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="150.246" lengthAdjust="spacingAndGlyphs">转换 HEVC 码流格式</text>
+<text xml:space="preserve" text-anchor="middle" x="176" y="-192.6" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="38.25" lengthAdjust="spacingAndGlyphs">hvc1 /</text>
+<text xml:space="preserve" text-anchor="middle" x="176" y="-177" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="101.996" lengthAdjust="spacingAndGlyphs">AU → Annex-B /</text>
+<text xml:space="preserve" text-anchor="middle" x="176" y="-161.4" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="18.996" lengthAdjust="spacingAndGlyphs">AU</text>
+</g>
+<!-- A3 -->
+<g id="node3" class="node">
+<title>A3</title>
+<polygon fill="white" stroke="none" points="44.5,-44 44.5,-108.8 307.5,-108.8 307.5,-44 44.5,-44"/>
+<polygon fill="#111111" stroke="#111111" points="44.5,-74.6 44.5,-74.6 307.5,-74.6 307.5,-74.6 44.5,-74.6"/>
+<polygon fill="none" stroke="#111111" points="44.5,-44 44.5,-108.8 307.5,-108.8 307.5,-44 44.5,-44"/>
+<text xml:space="preserve" text-anchor="middle" x="176" y="-87.4" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="161.496" lengthAdjust="spacingAndGlyphs">HEVC 硬解与画面显示</text>
+<text xml:space="preserve" text-anchor="middle" x="176" y="-54.6" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="238.246" lengthAdjust="spacingAndGlyphs">厂商 HEVC MediaCodec → Qt 视频显示</text>
+</g>
+<!-- R1 -->
+<g id="node4" class="node">
+<title>R1</title>
+<polygon fill="white" stroke="none" points="412,-288.8 412,-369.2 564,-369.2 564,-288.8 412,-288.8"/>
+<polygon fill="#111111" stroke="#111111" points="412,-335 412,-335 564,-335 564,-335 412,-335"/>
+<polygon fill="none" stroke="#111111" points="412,-288.8 412,-369.2 564,-369.2 564,-288.8 412,-288.8"/>
+<text xml:space="preserve" text-anchor="middle" x="488" y="-347.8" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="128" lengthAdjust="spacingAndGlyphs">接收、解包与解析</text>
+<text xml:space="preserve" text-anchor="middle" x="488" y="-315" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="40.746" lengthAdjust="spacingAndGlyphs">RTSP /</text>
+<text xml:space="preserve" text-anchor="middle" x="488" y="-299.4" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="109.496" lengthAdjust="spacingAndGlyphs">RTP → 解包与解析</text>
+</g>
+<!-- R2 -->
+<g id="node5" class="node">
+<title>R2</title>
+<polygon fill="white" stroke="none" points="406,-150.8 406,-246.8 570,-246.8 570,-150.8 406,-150.8"/>
+<polygon fill="#111111" stroke="#111111" points="406,-212.6 406,-212.6 570,-212.6 570,-212.6 406,-212.6"/>
+<polygon fill="none" stroke="#111111" points="406,-150.8 406,-246.8 570,-246.8 570,-150.8 406,-150.8"/>
+<text xml:space="preserve" text-anchor="middle" x="488" y="-225.4" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="139.73" lengthAdjust="spacingAndGlyphs">转换 AVC 码流格式</text>
+<text xml:space="preserve" text-anchor="middle" x="488" y="-192.6" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="29.75" lengthAdjust="spacingAndGlyphs">avc /</text>
+<text xml:space="preserve" text-anchor="middle" x="488" y="-177" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="101.996" lengthAdjust="spacingAndGlyphs">AU → Annex-B /</text>
+<text xml:space="preserve" text-anchor="middle" x="488" y="-161.4" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="18.996" lengthAdjust="spacingAndGlyphs">AU</text>
+</g>
+<!-- R3 -->
+<g id="node6" class="node">
+<title>R3</title>
+<polygon fill="white" stroke="none" points="360.5,-44 360.5,-108.8 615.5,-108.8 615.5,-44 360.5,-44"/>
+<polygon fill="#111111" stroke="#111111" points="360.5,-74.6 360.5,-74.6 615.5,-74.6 615.5,-74.6 360.5,-74.6"/>
+<polygon fill="none" stroke="#111111" points="360.5,-44 360.5,-108.8 615.5,-108.8 615.5,-44 360.5,-44"/>
+<text xml:space="preserve" text-anchor="middle" x="488" y="-87.4" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="150.98" lengthAdjust="spacingAndGlyphs">AVC 硬解与画面显示</text>
+<text xml:space="preserve" text-anchor="middle" x="488" y="-54.6" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="230.234" lengthAdjust="spacingAndGlyphs">厂商 AVC MediaCodec → Qt 视频显示</text>
+</g>
+<g class="diagram-headings"><rect x="15" y="-466.8" width="331.988" height="23.5" fill="white"/><text xml:space="preserve" text-anchor="start" x="18" y="-448.8" font-family="Microsoft YaHei" font-weight="bold" font-size="18.00" textLength="325.988" lengthAdjust="spacingAndGlyphs">A8 与 Rouke 的 Android 硬件解码路径</text><rect x="35" y="-412.75" width="218" height="22.75" fill="white"/><text xml:space="preserve" text-anchor="start" x="38" y="-397" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" textLength="212" lengthAdjust="spacingAndGlyphs">A8 Mini：H.265 / 1080p25</text><rect x="351" y="-412.75" width="196.23800000000006" height="22.75" fill="white"/><text xml:space="preserve" text-anchor="start" x="354" y="-397" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" textLength="190.238" lengthAdjust="spacingAndGlyphs">Rouke：H.264 / 720p30</text></g><g class="wire-labels"/></g>
+</svg>

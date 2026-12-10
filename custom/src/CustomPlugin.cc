@@ -10,6 +10,8 @@
 #include "AutoConnectSettings.h"
 #include "Android/UniRcChannelController.h"
 #include "Comms/DefaultCommunicationLinkInstaller.h"
+#include "Comms/FlyViewLinkController.h"
+#include "Comms/UniRcOverrideController.h"
 #include "FactMetaData.h"
 #include "FuelCellController/FuelCellControllerManager.h"
 #include "FuelCellMonitor/FuelCellMonitorManager.h"
@@ -188,6 +190,12 @@ void CustomPlugin::init()
                         if (_gimbalCenterCoordinator) {
                             _gimbalCenterCoordinator->cancel();
                         }
+                        if (_uniRcOverrideController) {
+                            _uniRcOverrideController->shutdown();
+                        }
+                        if (_flyViewLinkController) {
+                            _flyViewLinkController->shutdown();
+                        }
                         if (_uniRcChannelController) {
                             _uniRcChannelController->shutdown();
                         }
@@ -201,6 +209,7 @@ void CustomPlugin::init()
     AndroidVideoDecoderPolicy::apply(
         _gimbalControlSettings->forceAndroidH265HardwareDecoder()->rawValue().toBool());
     GimbalVideoStreamSupport::installA8MiniDefaults();
+    _ensureFlyViewLinkController();
 }
 
 void CustomPlugin::cleanup()
@@ -218,6 +227,12 @@ void CustomPlugin::cleanup()
     }
     if (_gimbalCenterCoordinator) {
         _gimbalCenterCoordinator->cancel();
+    }
+    if (_uniRcOverrideController) {
+        _uniRcOverrideController->shutdown();
+    }
+    if (_flyViewLinkController) {
+        _flyViewLinkController->shutdown();
     }
     if (_uniRcChannelController) {
         _uniRcChannelController->shutdown();
@@ -349,6 +364,12 @@ UniRcChannelController *CustomPlugin::uniRcChannelControllerObject()
 {
     _ensureUniRcChannelController();
     return _uniRcChannelController;
+}
+
+QObject *CustomPlugin::flyViewLinkController()
+{
+    _ensureFlyViewLinkController();
+    return _flyViewLinkController;
 }
 
 QObject *CustomPlugin::roukeControlManager()
@@ -576,6 +597,33 @@ void CustomPlugin::_ensureUniRcChannelController()
                                        this);
     }
 #endif
+}
+
+void CustomPlugin::_ensureFlyViewLinkController()
+{
+    if (_flyViewLinkController) {
+        return;
+    }
+
+    _ensureUniRcChannelController();
+    _flyViewLinkController = new FlyViewLinkController(this);
+    _uniRcOverrideController = new UniRcOverrideController(this);
+    connect(_flyViewLinkController, &FlyViewLinkController::overrideRouteAboutToChange,
+            _uniRcOverrideController, &UniRcOverrideController::clearRoute);
+    connect(_uniRcOverrideController, &UniRcOverrideController::flightModeRequested,
+            _flyViewLinkController, &FlyViewLinkController::requestFlightMode);
+    connect(_flyViewLinkController, &FlyViewLinkController::stateChanged, this, [this]() {
+        _uniRcOverrideController->setRoute(_flyViewLinkController->currentLink(),
+                                         _flyViewLinkController->targetSystemId(),
+                                         _flyViewLinkController->targetComponentId(),
+                                         _flyViewLinkController->cellularControlReady());
+    });
+    if (_uniRcChannelController) {
+        connect(_uniRcChannelController, &UniRcChannelController::rawChannelsReceived,
+                _uniRcOverrideController, &UniRcOverrideController::updateChannels);
+        connect(_uniRcChannelController, &UniRcChannelController::rawChannelsInvalidated,
+                _uniRcOverrideController, &UniRcOverrideController::invalidateChannels);
+    }
 }
 
 void CustomPlugin::_ensureRoukeControlManager()

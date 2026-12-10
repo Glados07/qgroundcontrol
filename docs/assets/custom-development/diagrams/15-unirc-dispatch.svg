@@ -1,0 +1,188 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="905pt" height="747pt" viewBox="0.00 0.00 905.00 747.00" role="img" aria-label="UniRC 遥控通道与图传遥测分发">
+<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(12.96 733.76)">
+<title>Diagram</title>
+<polygon fill="white" stroke="none" points="-12.96,12.96 -12.96,-733.76 891.96,-733.76 891.96,12.96 -12.96,12.96" />
+<g id="clust1" class="cluster">
+<title>cluster_system</title>
+<polygon fill="white" stroke="#111111" stroke-width="1.8" stroke-dasharray="5,2" points="8,-8 8,-712.8 871,-712.8 871,-8 8,-8" />
+
+</g>
+<g id="clust2" class="cluster">
+<title>cluster_sdk</title>
+<polygon fill="white" stroke="#555555" stroke-dasharray="5,2" points="394,-286.4 394,-659.2 799,-659.2 799,-286.4 394,-286.4" />
+
+</g>
+<g id="clust3" class="cluster">
+<title>cluster_a8</title>
+<polygon fill="white" stroke="#555555" stroke-dasharray="5,2" points="28,-35.8 28,-278.4 375,-278.4 375,-35.8 28,-35.8" />
+
+</g>
+<g id="clust4" class="cluster">
+<title>cluster_rouke</title>
+<polygon fill="white" stroke="#555555" stroke-dasharray="5,2" points="395,-28 395,-278.4 599,-278.4 599,-28 395,-28" />
+
+</g>
+<g id="clust5" class="cluster">
+<title>cluster_cellular</title>
+<polygon fill="white" stroke="#555555" stroke-dasharray="5,2" points="619,-150.4 619,-278.4 851,-278.4 851,-150.4 619,-150.4" />
+
+</g>
+
+<g id="edge1" class="edge">
+<title>Transport-&gt;Parser</title>
+<path fill="none" stroke="#171717" d="M596,-531.72C596,-531.72 596,-496.52 596,-496.52" />
+<polygon fill="#171717" stroke="#171717" points="597.93,-496.52 596,-491.02 594.08,-496.52 597.93,-496.52" />
+</g>
+
+<g id="edge2" class="edge">
+<title>Parser-&gt;Controller</title>
+<path fill="none" stroke="#171717" d="M539.25,-424.97C539.25,-424.97 539.25,-382 539.25,-382" />
+<polygon fill="#171717" stroke="#171717" points="541.18,-382 539.25,-376.5 537.33,-382 541.18,-382" />
+
+
+</g>
+
+<g id="edge9" class="edge">
+<title>Parser-&gt;Link</title>
+<path fill="none" stroke="#171717" d="M654.25,-424.97C654.25,-424.97 654.25,-389.77 654.25,-389.77" />
+<polygon fill="#171717" stroke="#171717" points="656.18,-389.77 654.25,-384.27 652.33,-389.77 656.18,-389.77" />
+
+
+</g>
+
+<g id="edge3" class="edge">
+<title>Controller-&gt;A8</title>
+<path fill="none" stroke="#171717" d="M410.22,-343C347.95,-343 275,-343 275,-343 275,-343 275,-238.17 275,-238.17" />
+<polygon fill="#171717" stroke="#171717" points="276.93,-238.17 275,-232.67 273.08,-238.17 276.93,-238.17" />
+
+
+</g>
+
+<g id="edge6" class="edge">
+<title>Controller-&gt;Rouke</title>
+<path fill="none" stroke="#171717" d="M497.00,-310.33 L497.00,-304.33 L584.49,-304.33 L584.49,-243.98 L497.00,-243.98 L497.00,-237.98" />
+<polygon fill="#171717" stroke="#171717" points="498.93,-237.98 497,-232.48 495.08,-237.98 498.93,-237.98" />
+
+
+</g>
+
+<g id="edge8" class="edge">
+<title>Controller-&gt;Override</title>
+<path fill="none" stroke="#171717" d="M583.95,-343C592.16,-343 597.5,-343 597.5,-343 597.5,-343 597.5,-199 597.5,-199 597.5,-199 628.06,-199 628.06,-199" />
+<polygon fill="#171717" stroke="#171717" points="628.06,-200.93 633.56,-199 628.06,-197.08 628.06,-200.93" />
+
+
+</g>
+
+<g id="edge4" class="edge">
+<title>A8-&gt;Zoom</title>
+<path fill="none" stroke="#171717" d="M191,-199C147.76,-199 104,-199 104,-199 104,-199 104,-123.5 104,-123.5" />
+<polygon fill="#171717" stroke="#171717" points="105.93,-123.5 104,-118 102.08,-123.5 105.93,-123.5" />
+</g>
+
+<g id="edge5" class="edge">
+<title>A8-&gt;Center</title>
+<path fill="none" stroke="#171717" d="M275,-166.57C275,-166.57 275,-123.6 275,-123.6" />
+<polygon fill="#171717" stroke="#171717" points="276.93,-123.6 275,-118.1 273.08,-123.6 276.93,-123.6" />
+</g>
+
+<g id="edge7" class="edge">
+<title>Rouke-&gt;Relay</title>
+<path fill="none" stroke="#171717" d="M497,-166.57C497,-166.57 497,-131.37 497,-131.37" />
+<polygon fill="#171717" stroke="#171717" points="498.93,-131.37 497,-125.87 495.08,-131.37 498.93,-131.37" />
+</g>
+
+<g id="node1" class="node">
+<title>Transport</title>
+<polygon fill="white" stroke="none" points="506.5,-531.6 506.5,-612 685.5,-612 685.5,-531.6 506.5,-531.6" />
+<polygon fill="#111111" stroke="#111111" points="506.5,-577.8 506.5,-577.8 685.5,-577.8 685.5,-577.8 506.5,-577.8" />
+<polygon fill="none" stroke="#111111" points="506.5,-531.6 506.5,-612 685.5,-612 685.5,-531.6 506.5,-531.6" />
+<text xml:space="preserve" text-anchor="middle" x="596" y="-590.6" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="155" lengthAdjust="spacingAndGlyphs">接收遥控器 SDK 数据</text>
+<text xml:space="preserve" text-anchor="middle" x="596" y="-557.8" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="51.992" lengthAdjust="spacingAndGlyphs">UART2 /</text>
+<text xml:space="preserve" text-anchor="middle" x="596" y="-542.2" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="61.25" lengthAdjust="spacingAndGlyphs">Bluetooth</text>
+</g>
+
+<g id="node2" class="node">
+<title>Parser</title>
+<polygon fill="white" stroke="none" points="494.5,-424.8 494.5,-489.6 697.5,-489.6 697.5,-424.8 494.5,-424.8" />
+<polygon fill="#111111" stroke="#111111" points="494.5,-455.4 494.5,-455.4 697.5,-455.4 697.5,-455.4 494.5,-455.4" />
+<polygon fill="none" stroke="#111111" points="494.5,-424.8 494.5,-489.6 697.5,-489.6 697.5,-424.8 494.5,-424.8" />
+<text xml:space="preserve" text-anchor="middle" x="596" y="-468.2" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="123" lengthAdjust="spacingAndGlyphs">解析 SDK 数据帧</text>
+<text xml:space="preserve" text-anchor="middle" x="596" y="-435.4" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="178.223" lengthAdjust="spacingAndGlyphs">UniRcProtocol::StreamParser</text>
+</g>
+
+<g id="node3" class="node">
+<title>Controller</title>
+<polygon fill="white" stroke="none" points="410,-310.2 410,-375 584,-375 584,-310.2 410,-310.2" />
+<polygon fill="#111111" stroke="#111111" points="410,-340.8 410,-340.8 584,-340.8 584,-340.8 410,-340.8" />
+<polygon fill="none" stroke="#111111" points="410,-310.2 410,-375 584,-375 584,-310.2 410,-310.2" />
+<text xml:space="preserve" text-anchor="middle" x="497" y="-353.6" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="112" lengthAdjust="spacingAndGlyphs">分发原始通道值</text>
+<text xml:space="preserve" text-anchor="middle" x="497" y="-320.8" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="149.742" lengthAdjust="spacingAndGlyphs">UniRcChannelController</text>
+</g>
+
+<g id="node4" class="node">
+<title>Link</title>
+<polygon fill="white" stroke="none" points="611,-302.4 611,-382.8 783,-382.8 783,-302.4 611,-302.4" />
+<polygon fill="#111111" stroke="#111111" points="611,-348.6 611,-348.6 783,-348.6 783,-348.6 611,-348.6" />
+<polygon fill="none" stroke="#111111" points="611,-302.4 611,-382.8 783,-382.8 783,-302.4 611,-302.4" />
+<text xml:space="preserve" text-anchor="middle" x="697" y="-361.4" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="144" lengthAdjust="spacingAndGlyphs">更新图传强度与质量</text>
+<text xml:space="preserve" text-anchor="middle" x="697" y="-328.6" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="147.988" lengthAdjust="spacingAndGlyphs">UniRcLinkStatus：强度 /</text>
+<text xml:space="preserve" text-anchor="middle" x="697" y="-313" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="26" lengthAdjust="spacingAndGlyphs">质量</text>
+</g>
+
+<g id="node5" class="node">
+<title>A8</title>
+<polygon fill="white" stroke="none" points="191,-166.4 191,-231.2 359,-231.2 359,-166.4 191,-166.4" />
+<polygon fill="#111111" stroke="#111111" points="191,-197 191,-197 359,-197 359,-197 191,-197" />
+<polygon fill="none" stroke="#111111" points="191,-166.4 191,-231.2 359,-231.2 359,-166.4 191,-166.4" />
+<text xml:space="preserve" text-anchor="middle" x="275" y="-209.8" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="144" lengthAdjust="spacingAndGlyphs">识别变倍与姿态操作</text>
+<text xml:space="preserve" text-anchor="middle" x="275" y="-177" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="123.988" lengthAdjust="spacingAndGlyphs">UniRcChannelPolicy</text>
+</g>
+
+<g id="node6" class="node">
+<title>Zoom</title>
+<polygon fill="white" stroke="none" points="44,-51.8 44,-116.6 164,-116.6 164,-51.8 44,-51.8" />
+<polygon fill="#111111" stroke="#111111" points="44,-82.4 44,-82.4 164,-82.4 164,-82.4 44,-82.4" />
+<polygon fill="none" stroke="#111111" points="44,-51.8 44,-116.6 164,-116.6 164,-51.8 44,-51.8" />
+<text xml:space="preserve" text-anchor="middle" x="104" y="-95.2" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="96" lengthAdjust="spacingAndGlyphs">执行连续变倍</text>
+<text xml:space="preserve" text-anchor="middle" x="104" y="-62.4" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="72.75" lengthAdjust="spacingAndGlyphs">A8 连续变倍</text>
+</g>
+
+<g id="node7" class="node">
+<title>Center</title>
+<polygon fill="white" stroke="none" points="191,-51.8 191,-116.6 359,-116.6 359,-51.8 191,-51.8" />
+<polygon fill="#111111" stroke="#111111" points="191,-82.4 191,-82.4 359,-82.4 359,-82.4 191,-82.4" />
+<polygon fill="none" stroke="#111111" points="191,-51.8 191,-116.6 359,-116.6 359,-51.8 191,-51.8" />
+<text xml:space="preserve" text-anchor="middle" x="275" y="-95.2" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="144" lengthAdjust="spacingAndGlyphs">协调回中与俯视动作</text>
+<text xml:space="preserve" text-anchor="middle" x="275" y="-62.4" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="91" lengthAdjust="spacingAndGlyphs">共享姿态协调器</text>
+</g>
+
+<g id="node8" class="node">
+<title>Rouke</title>
+<polygon fill="white" stroke="none" points="411.5,-166.4 411.5,-231.2 582.5,-231.2 582.5,-166.4 411.5,-166.4" />
+<polygon fill="#111111" stroke="#111111" points="411.5,-197 411.5,-197 582.5,-197 582.5,-197 411.5,-197" />
+<polygon fill="none" stroke="#111111" points="411.5,-166.4 411.5,-231.2 582.5,-231.2 582.5,-166.4 411.5,-166.4" />
+<text xml:space="preserve" text-anchor="middle" x="497" y="-209.8" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="144" lengthAdjust="spacingAndGlyphs">计算三轴速度与回中</text>
+<text xml:space="preserve" text-anchor="middle" x="497" y="-177" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="146.23" lengthAdjust="spacingAndGlyphs">RoukeGimbalController</text>
+</g>
+
+<g id="node9" class="node">
+<title>Relay</title>
+<polygon fill="white" stroke="none" points="411.5,-44 411.5,-124.4 582.5,-124.4 582.5,-44 411.5,-44" />
+<polygon fill="#111111" stroke="#111111" points="411.5,-90.2 411.5,-90.2 582.5,-90.2 582.5,-90.2 411.5,-90.2" />
+<polygon fill="none" stroke="#111111" points="411.5,-44 411.5,-124.4 582.5,-124.4 582.5,-44 411.5,-44" />
+<text xml:space="preserve" text-anchor="middle" x="497" y="-103" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="128" lengthAdjust="spacingAndGlyphs">发送载荷控制报文</text>
+<text xml:space="preserve" text-anchor="middle" x="497" y="-70.2" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="146.738" lengthAdjust="spacingAndGlyphs">MAVLink 53022：速度 /</text>
+<text xml:space="preserve" text-anchor="middle" x="497" y="-54.6" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="26" lengthAdjust="spacingAndGlyphs">回中</text>
+</g>
+
+<g id="node10" class="node">
+<title>Override</title>
+<polygon fill="white" stroke="none" points="635,-166.4 635,-231.2 835,-231.2 835,-166.4 635,-166.4" />
+<polygon fill="#111111" stroke="#111111" points="635,-197 635,-197 835,-197 835,-197 635,-197" />
+<polygon fill="none" stroke="#111111" points="635,-166.4 635,-231.2 835,-231.2 835,-166.4 635,-166.4" />
+<text xml:space="preserve" text-anchor="middle" x="735" y="-209.8" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="176" lengthAdjust="spacingAndGlyphs">转发通道并处理模式按钮</text>
+<text xml:space="preserve" text-anchor="middle" x="735" y="-177" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="166.5" lengthAdjust="spacingAndGlyphs">4G：ID70 转发；CH15 变挡</text>
+</g>
+<g class="diagram-headings"><rect x="15" y="-709.85" width="264.746" height="23.75" fill="white" /><text xml:space="preserve" text-anchor="start" x="18" y="-691.6" font-family="Microsoft YaHei" font-weight="bold" font-size="18.00" textLength="258.746" lengthAdjust="spacingAndGlyphs">UniRC 遥控通道与图传遥测分发</text><rect x="401" y="-656.3" width="204.25" height="21.75" fill="white" /><text xml:space="preserve" text-anchor="start" x="404" y="-639.8" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" textLength="198.25" lengthAdjust="spacingAndGlyphs">SDK 接收、解析与链路状态</text><rect x="35" y="-275.5" width="176.5" height="21.75" fill="white" /><text xml:space="preserve" text-anchor="start" x="38" y="-259" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" textLength="170.5" lengthAdjust="spacingAndGlyphs">A8 变倍与共享姿态控制</text><rect x="402" y="-275.5" width="173.48800000000006" height="21.75" fill="white" /><text xml:space="preserve" text-anchor="start" x="405" y="-259" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" textLength="167.488" lengthAdjust="spacingAndGlyphs">Rouke 三轴与回中控制</text><rect x="626" y="-275.25" width="128.75" height="21.5" fill="white" /><text xml:space="preserve" text-anchor="start" x="629" y="-259" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" textLength="122.75" lengthAdjust="spacingAndGlyphs">4G 飞控遥控输入</text></g><g class="wire-labels"><g data-edge="Parser-&gt;Controller" transform="translate(-4 12)"><polygon fill="white" stroke="none" points="428.25,-403.48 428.25,-423.88 539.25,-423.88 539.25,-403.48 428.25,-403.48" /><text xml:space="preserve" text-anchor="middle" x="483.75" y="-408.88" font-family="Microsoft YaHei" font-size="12.00" fill="#111111" textLength="98.25" lengthAdjust="spacingAndGlyphs">0x42：16 × int16</text></g><g data-edge="Parser-&gt;Link" transform="translate(-4 -4)"><polygon fill="white" stroke="none" points="568.25,-386.97 568.25,-407.37 654.25,-407.37 654.25,-386.97 568.25,-386.97" /><text xml:space="preserve" text-anchor="middle" x="611.25" y="-392.37" font-family="Microsoft YaHei" font-size="12.00" fill="#111111" textLength="73.5" lengthAdjust="spacingAndGlyphs">0x44：8 字节</text></g><g data-edge="Controller-&gt;A8"><polygon fill="white" stroke="none" points="210.2,-343 210.2,-363.4 290.2,-363.4 290.2,-343 210.2,-343" /><text xml:space="preserve" text-anchor="middle" x="250.2" y="-348.4" font-family="Microsoft YaHei" font-size="12.00" fill="#111111" textLength="67.5" lengthAdjust="spacingAndGlyphs">CH7～CH10</text></g><g data-edge="Controller-&gt;Rouke" transform="translate(-92 -12)"><polygon fill="white" stroke="none" points="410,-274.15 410,-294.55 497,-294.55 497,-274.15 410,-274.15" /><text xml:space="preserve" text-anchor="middle" x="453.5" y="-279.55" font-family="Microsoft YaHei" font-size="12.00" fill="#111111" textLength="74.5" lengthAdjust="spacingAndGlyphs">CH11～CH14</text></g><g data-edge="Controller-&gt;Override" transform="translate(-4 108)"><polygon fill="white" stroke="none" points="538,-242.1 538,-262.5 657,-262.5 657,-242.1 538,-242.1" /><text xml:space="preserve" text-anchor="middle" x="597.5" y="-247.5" font-family="Microsoft YaHei" font-size="12.00" fill="#111111" textLength="107" lengthAdjust="spacingAndGlyphs">CH1～CH16 原始值</text></g></g></g>
+</svg>

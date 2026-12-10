@@ -1,0 +1,189 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="984pt" height="791pt" viewBox="0.00 0.00 984.00 791.00" role="img" aria-label="相机文件生成与本地图库发布">
+<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(12.96 778.16)">
+<title>Diagram</title>
+<polygon fill="white" stroke="none" points="-12.96,12.96 -12.96,-778.16 970.96,-778.16 970.96,12.96 -12.96,12.96" />
+<g id="clust1" class="cluster">
+<title>cluster_system</title>
+<polygon fill="white" stroke="#111111" stroke-width="1.8" stroke-dasharray="5,2" points="8,-8 8,-757.2 950,-757.2 950,-8 8,-8" />
+
+</g>
+<g id="clust2" class="cluster">
+<title>cluster_capture</title>
+<polygon fill="white" stroke="#555555" stroke-dasharray="5,2" points="28,-440 28,-703.6 234,-703.6 234,-440 28,-440" />
+
+</g>
+<g id="clust3" class="cluster">
+<title>cluster_local</title>
+<polygon fill="white" stroke="#555555" stroke-dasharray="5,2" points="254,-195.2 254,-568 762,-568 762,-195.2 254,-195.2" />
+
+</g>
+<g id="clust4" class="cluster">
+<title>cluster_desktop</title>
+<polygon fill="white" stroke="#555555" stroke-dasharray="5,2" points="28,-35.8 28,-179.4 212,-179.4 212,-35.8 28,-35.8" />
+
+</g>
+<g id="clust5" class="cluster">
+<title>cluster_android</title>
+<polygon fill="white" stroke="#555555" stroke-dasharray="5,2" points="232,-28 232,-187.2 930,-187.2 930,-28 232,-28" />
+
+</g>
+
+<g id="edge1" class="edge">
+<title>Action-&gt;Remote</title>
+<path fill="none" stroke="#171717" d="M140,-576.11C140,-576.11 140,-527.67 140,-527.67" />
+<polygon fill="#171717" stroke="#171717" points="141.93,-527.67 140,-522.17 138.08,-527.67 141.93,-527.67" />
+</g>
+
+<g id="edge2" class="edge">
+<title>Action-&gt;Local</title>
+<path fill="none" stroke="#171717" d="M207.91,-616.00 L213.91,-616.00 L213.91,-533.61 L377.00,-533.61 L377.00,-527.61" />
+<polygon fill="#171717" stroke="#171717" points="378.93,-527.61 377,-522.11 375.08,-527.61 378.93,-527.61" />
+</g>
+
+<g id="edge3" class="edge">
+<title>Local-&gt;Photo</title>
+<path fill="none" stroke="#171717" d="M343.5,-456.24C343.5,-456.24 343.5,-412.83 343.5,-412.83" />
+<polygon fill="#171717" stroke="#171717" points="345.43,-412.83 343.5,-407.33 341.58,-412.83 345.43,-412.83" />
+</g>
+
+<g id="edge4" class="edge">
+<title>Local-&gt;Video</title>
+<path fill="none" stroke="#171717" d="M410.5,-456.06C410.5,-434.46 410.5,-410 410.5,-410 410.5,-410 503.64,-410 503.64,-410" />
+<polygon fill="#171717" stroke="#171717" points="503.64,-411.93 509.14,-410 503.64,-408.08 503.64,-411.93" />
+</g>
+
+<g id="edge5" class="edge">
+<title>Photo-&gt;Completed</title>
+<path fill="none" stroke="#171717" d="M337,-325.92C337,-325.92 337,-282.64 337,-282.64" />
+<polygon fill="#171717" stroke="#171717" points="338.93,-282.64 337,-277.14 335.08,-282.64 338.93,-282.64" />
+</g>
+
+<g id="edge6" class="edge">
+<title>Video-&gt;Completed</title>
+<path fill="none" stroke="#171717" d="M510.5,-322C451.75,-322 393,-322 393,-322 393,-322 393,-282.95 393,-282.95" />
+<polygon fill="#171717" stroke="#171717" points="394.93,-282.95 393,-277.45 391.08,-282.95 394.93,-282.95" />
+</g>
+
+<g id="edge7" class="edge">
+<title>Completed-&gt;Desktop</title>
+<path fill="none" stroke="#171717" d="M335.33,-211.40 L335.33,-205.40 L208.93,-205.40 L208.93,-128.00 L202.93,-128.00" />
+<polygon fill="#171717" stroke="#171717" points="202.93,-126.08 197.43,-128 202.93,-129.93 202.93,-126.08" />
+</g>
+
+<g id="edge8" class="edge">
+<title>Completed-&gt;Staging</title>
+<path fill="none" stroke="#171717" d="M389.67,-211.45 L389.67,-205.45 L420.50,-205.45 L420.50,-137.38 L389.67,-137.38 L389.67,-131.38" />
+<polygon fill="#171717" stroke="#171717" points="391.59,-131.38 389.67,-125.88 387.74,-131.38 391.59,-131.38" />
+</g>
+
+<g id="edge9" class="edge">
+<title>Staging-&gt;Publish</title>
+<path fill="none" stroke="#171717" d="M443.7,-92C443.7,-92 464.05,-92 464.05,-92" />
+<polygon fill="#171717" stroke="#171717" points="464.05,-93.93 469.55,-92 464.05,-90.08 464.05,-93.93" />
+</g>
+
+<g id="edge10" class="edge">
+<title>Publish-&gt;Gallery</title>
+<path fill="none" stroke="#171717" d="M718.69,-92C718.69,-92 739.16,-92 739.16,-92" />
+<polygon fill="#171717" stroke="#171717" points="739.16,-93.93 744.66,-92 739.16,-90.08 739.16,-93.93" />
+</g>
+
+<g id="node1" class="node">
+<title>Action</title>
+<polygon fill="white" stroke="none" points="72,-576 72,-656.4 208,-656.4 208,-576 72,-576" />
+<polygon fill="#111111" stroke="#111111" points="72,-622.2 72,-622.2 208,-622.2 208,-622.2 72,-622.2" />
+<polygon fill="none" stroke="#111111" points="72,-576 72,-656.4 208,-656.4 208,-576 72,-576" />
+<text xml:space="preserve" text-anchor="middle" x="140" y="-635" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="112" lengthAdjust="spacingAndGlyphs">发起拍照或录像</text>
+<text xml:space="preserve" text-anchor="middle" x="140" y="-602.2" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="61.25" lengthAdjust="spacingAndGlyphs">相机拍照 /</text>
+<text xml:space="preserve" text-anchor="middle" x="140" y="-586.6" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="52" lengthAdjust="spacingAndGlyphs">录像动作</text>
+</g>
+
+<g id="node2" class="node">
+<title>Remote</title>
+<polygon fill="white" stroke="none" points="44,-456 44,-520.8 218,-520.8 218,-456 44,-456" />
+<polygon fill="#111111" stroke="#111111" points="44,-486.6 44,-486.6 218,-486.6 218,-486.6 44,-486.6" />
+<polygon fill="none" stroke="#111111" points="44,-456 44,-520.8 218,-520.8 218,-456 44,-456" />
+<text xml:space="preserve" text-anchor="middle" x="131" y="-499.4" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="112" lengthAdjust="spacingAndGlyphs">保存相机原文件</text>
+<text xml:space="preserve" text-anchor="middle" x="131" y="-466.6" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="149.5" lengthAdjust="spacingAndGlyphs">设备协议 → 相机 SD 文件</text>
+</g>
+
+<g id="node3" class="node">
+<title>Local</title>
+<polygon fill="white" stroke="none" points="276.5,-456 276.5,-520.8 477.5,-520.8 477.5,-456 276.5,-456" />
+<polygon fill="#111111" stroke="#111111" points="276.5,-486.6 276.5,-486.6 477.5,-486.6 477.5,-486.6 276.5,-486.6" />
+<polygon fill="none" stroke="#111111" points="276.5,-456 276.5,-520.8 477.5,-520.8 477.5,-456 276.5,-456" />
+<text xml:space="preserve" text-anchor="middle" x="377" y="-499.4" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="128" lengthAdjust="spacingAndGlyphs">建立本地保存意图</text>
+<text xml:space="preserve" text-anchor="middle" x="377" y="-466.6" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="176.75" lengthAdjust="spacingAndGlyphs">本路 Manager：本地保存意图</text>
+</g>
+
+<g id="node4" class="node">
+<title>Photo</title>
+<polygon fill="white" stroke="none" points="270.5,-325.8 270.5,-406.2 483.5,-406.2 483.5,-325.8 270.5,-325.8" />
+<polygon fill="#111111" stroke="#111111" points="270.5,-372 270.5,-372 483.5,-372 483.5,-372 270.5,-372" />
+<polygon fill="none" stroke="#111111" points="270.5,-325.8 270.5,-406.2 483.5,-406.2 483.5,-325.8 270.5,-325.8" />
+<text xml:space="preserve" text-anchor="middle" x="377" y="-384.8" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="160" lengthAdjust="spacingAndGlyphs">抓取视频帧并保存照片</text>
+<text xml:space="preserve" text-anchor="middle" x="377" y="-352" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="188.25" lengthAdjust="spacingAndGlyphs">本路视频项 → 异步抓图 → JPEG</text>
+<text xml:space="preserve" text-anchor="middle" x="377" y="-336.4" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="124.496" lengthAdjust="spacingAndGlyphs">worker → QSaveFile</text>
+</g>
+
+<g id="node5" class="node">
+<title>Video</title>
+<polygon fill="white" stroke="none" points="510.5,-318 510.5,-414 745.5,-414 745.5,-318 510.5,-318" />
+<polygon fill="#111111" stroke="#111111" points="510.5,-379.8 510.5,-379.8 745.5,-379.8 745.5,-379.8 510.5,-379.8" />
+<polygon fill="none" stroke="#111111" points="510.5,-318 510.5,-414 745.5,-414 745.5,-318 510.5,-318" />
+<text xml:space="preserve" text-anchor="middle" x="628" y="-392.6" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="144" lengthAdjust="spacingAndGlyphs">封装码流并写入录像</text>
+<text xml:space="preserve" text-anchor="middle" x="628" y="-359.8" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="210.992" lengthAdjust="spacingAndGlyphs">本路 receiver → 压缩码流 → parser</text>
+<text xml:space="preserve" text-anchor="middle" x="628" y="-344.2" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="5.5" lengthAdjust="spacingAndGlyphs">/</text>
+<text xml:space="preserve" text-anchor="middle" x="628" y="-328.6" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="90.75" lengthAdjust="spacingAndGlyphs">mux → filesink</text>
+</g>
+
+<g id="node6" class="node">
+<title>Completed</title>
+<polygon fill="white" stroke="none" points="281,-211.2 281,-276 449,-276 449,-211.2 281,-211.2" />
+<polygon fill="#111111" stroke="#111111" points="281,-241.8 281,-241.8 449,-241.8 449,-241.8 281,-241.8" />
+<polygon fill="none" stroke="#111111" points="281,-211.2 281,-276 449,-276 449,-211.2 281,-211.2" />
+<text xml:space="preserve" text-anchor="middle" x="365" y="-254.6" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="144" lengthAdjust="spacingAndGlyphs">完成文件写入与关闭</text>
+<text xml:space="preserve" text-anchor="middle" x="365" y="-221.8" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="104" lengthAdjust="spacingAndGlyphs">成品已写入并关闭</text>
+</g>
+
+<g id="node7" class="node">
+<title>Desktop</title>
+<polygon fill="white" stroke="none" points="44,-51.8 44,-132.2 196,-132.2 196,-51.8 44,-51.8" />
+<polygon fill="#111111" stroke="#111111" points="44,-98 44,-98 196,-98 196,-98 44,-98" />
+<polygon fill="none" stroke="#111111" points="44,-51.8 44,-132.2 196,-132.2 196,-51.8 44,-51.8" />
+<text xml:space="preserve" text-anchor="middle" x="120" y="-110.8" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="128" lengthAdjust="spacingAndGlyphs">存入桌面媒体目录</text>
+<text xml:space="preserve" text-anchor="middle" x="120" y="-78" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="76.25" lengthAdjust="spacingAndGlyphs">桌面 Photo /</text>
+<text xml:space="preserve" text-anchor="middle" x="120" y="-62.4" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="66" lengthAdjust="spacingAndGlyphs">Video 目录</text>
+</g>
+
+<g id="node8" class="node">
+<title>Staging</title>
+<polygon fill="white" stroke="none" points="248,-59.6 248,-124.4 444,-124.4 444,-59.6 248,-59.6" />
+<polygon fill="#111111" stroke="#111111" points="248,-90.2 248,-90.2 444,-90.2 444,-90.2 248,-90.2" />
+<polygon fill="none" stroke="#111111" points="248,-59.6 248,-124.4 444,-124.4 444,-59.6 248,-59.6" />
+<text xml:space="preserve" text-anchor="middle" x="346" y="-103" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="171.25" lengthAdjust="spacingAndGlyphs">暂存 Android 成品文件</text>
+<text xml:space="preserve" text-anchor="middle" x="346" y="-70.2" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="101.738" lengthAdjust="spacingAndGlyphs">Android Staging</text>
+</g>
+
+<g id="node9" class="node">
+<title>Publish</title>
+<polygon fill="white" stroke="none" points="471,-44 471,-140 719,-140 719,-44 471,-44" />
+<polygon fill="#111111" stroke="#111111" points="471,-105.8 471,-105.8 719,-105.8 719,-105.8 471,-105.8" />
+<polygon fill="none" stroke="#111111" points="471,-44 471,-140 719,-140 719,-44 471,-44" />
+<text xml:space="preserve" text-anchor="middle" x="595" y="-118.6" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="144" lengthAdjust="spacingAndGlyphs">发布并登记公共媒体</text>
+<text xml:space="preserve" text-anchor="middle" x="595" y="-85.8" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="223.738" lengthAdjust="spacingAndGlyphs">JNI → 单线程发布队列 → MediaStore</text>
+<text xml:space="preserve" text-anchor="middle" x="595" y="-70.2" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="5.5" lengthAdjust="spacingAndGlyphs">/</text>
+<text xml:space="preserve" text-anchor="middle" x="595" y="-54.6" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="89" lengthAdjust="spacingAndGlyphs">MediaScanner</text>
+</g>
+
+<g id="node10" class="node">
+<title>Gallery</title>
+<polygon fill="white" stroke="none" points="746,-51.8 746,-132.2 914,-132.2 914,-51.8 746,-51.8" />
+<polygon fill="#111111" stroke="#111111" points="746,-98 746,-98 914,-98 914,-98 746,-98" />
+<polygon fill="none" stroke="#111111" points="746,-51.8 746,-132.2 914,-132.2 914,-51.8 746,-51.8" />
+<text xml:space="preserve" text-anchor="middle" x="830" y="-110.8" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="144" lengthAdjust="spacingAndGlyphs">展示本地照片与视频</text>
+<text xml:space="preserve" text-anchor="middle" x="830" y="-78" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="58.496" lengthAdjust="spacingAndGlyphs">Pictures /</text>
+<text xml:space="preserve" text-anchor="middle" x="830" y="-62.4" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="100.5" lengthAdjust="spacingAndGlyphs">Movies 公共图库</text>
+</g>
+<g class="diagram-headings"><rect x="15" y="-754" width="240" height="23.5" fill="white" /><text xml:space="preserve" text-anchor="start" x="18" y="-736" font-family="Microsoft YaHei" font-weight="bold" font-size="18.00" textLength="234" lengthAdjust="spacingAndGlyphs">相机文件生成与本地图库发布</text><rect x="35" y="-700.7" width="166" height="21.75" fill="white" /><text xml:space="preserve" text-anchor="start" x="38" y="-684.2" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" textLength="160" lengthAdjust="spacingAndGlyphs">相机操作与设备原文件</text><rect x="261" y="-564.85" width="142.75" height="21.5" fill="white" /><text xml:space="preserve" text-anchor="start" x="264" y="-548.6" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" textLength="136.75" lengthAdjust="spacingAndGlyphs">QGC 本地媒体生成</text><rect x="35" y="-176.5" width="102" height="21.75" fill="white" /><text xml:space="preserve" text-anchor="start" x="38" y="-160" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" textLength="96" lengthAdjust="spacingAndGlyphs">桌面文件存储</text><rect x="239" y="-184.3" width="172.5" height="21.75" fill="white" /><text xml:space="preserve" text-anchor="start" x="242" y="-167.8" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" textLength="166.5" lengthAdjust="spacingAndGlyphs">Android 公共图库发布</text></g><g class="wire-labels" /></g>
+</svg>

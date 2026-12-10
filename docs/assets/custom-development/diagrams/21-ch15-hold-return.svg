@@ -1,0 +1,189 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="573pt" height="758pt" viewBox="0.00 0.00 573.00 758.00" role="img" aria-label="CH15 挡位检测与飞行模式切换">
+<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(12.96 745.36)">
+<title>Diagram</title>
+<polygon fill="white" stroke="none" points="-12.96,12.96 -12.96,-745.36 559.96,-745.36 559.96,12.96 -12.96,12.96" />
+<g id="clust1" class="cluster">
+<title>cluster_system</title>
+<polygon fill="white" stroke="#111111" stroke-width="1.8" stroke-dasharray="5,2" points="8,-8 8,-724.4 539,-724.4 539,-8 8,-8" />
+
+</g>
+<g id="clust2" class="cluster">
+<title>cluster_channels</title>
+<polygon fill="white" stroke="#555555" stroke-dasharray="5,2" points="28,-542.8 28,-670.8 403,-670.8 403,-542.8 28,-542.8" />
+
+</g>
+<g id="clust4" class="cluster">
+<title>cluster_edge</title>
+<polygon fill="white" stroke="#555555" stroke-dasharray="5,2" points="28,-300 28,-534.8 396,-534.8 396,-300 28,-300" />
+
+</g>
+<g id="clust7" class="cluster">
+<title>cluster_mode</title>
+<polygon fill="white" stroke="#555555" stroke-dasharray="5,2" points="61,-164 61,-292 360,-292 360,-164 61,-164" />
+
+</g>
+<g id="clust8" class="cluster">
+<title>cluster_transaction</title>
+<polygon fill="white" stroke="#555555" stroke-dasharray="5,2" points="28,-28 28,-156 519,-156 519,-28 28,-28" />
+
+</g>
+
+<g id="edge1" class="edge">
+<title>A-&gt;B</title>
+<path fill="none" stroke="#171717" d="M186,-591C186,-591 206.69,-591 206.69,-591" />
+<polygon fill="#171717" stroke="#171717" points="206.69,-592.93 212.19,-591 206.69,-589.08 206.69,-592.93" />
+</g>
+
+<g id="edge2" class="edge">
+<title>B-&gt;C</title>
+<path fill="none" stroke="#171717" d="M228.67,-558.99 L228.67,-552.99 L236.50,-552.99 L236.50,-471.00 L224.48,-471.00" />
+<polygon fill="#171717" stroke="#171717" points="224.48,-469.08 218.98,-471 224.48,-472.93 224.48,-469.08" />
+</g>
+
+<g id="edge3" class="edge">
+<title>C-&gt;D</title>
+<path fill="none" stroke="#171717" d="M217.26,-455C217.26,-455 237.63,-455 237.63,-455" />
+<polygon fill="#171717" stroke="#171717" points="237.63,-456.93 243.13,-455 237.63,-453.08 237.63,-456.93" />
+</g>
+
+<g id="edge4" class="edge">
+<title>D-&gt;E</title>
+<path fill="none" stroke="#171717" d="M244.6,-439C237.8,-439 233.33,-439 233.33,-439 233.33,-439 233.33,-348 233.33,-348 233.33,-348 217.81,-348 217.81,-348" />
+<polygon fill="#171717" stroke="#171717" points="217.81,-346.08 212.31,-348 217.81,-349.93 217.81,-346.08" />
+
+
+</g>
+
+<g id="edge5" class="edge">
+<title>D-&gt;F</title>
+<path fill="none" stroke="#171717" d="M301.25,-422.87C301.25,-422.87 301.25,-387.64 301.25,-387.64" />
+<polygon fill="#171717" stroke="#171717" points="303.18,-387.64 301.25,-382.14 299.33,-387.64 303.18,-387.64" />
+
+
+</g>
+
+<g id="edge6" class="edge">
+<title>F-&gt;G</title>
+<path fill="none" stroke="#171717" d="M273.33,-316.20 L273.33,-310.20 L179.00,-310.20 L179.00,-257.63 L137.00,-257.63 L137.00,-251.63" />
+<polygon fill="#171717" stroke="#171717" points="138.93,-251.63 137,-246.13 135.08,-251.63 138.93,-251.63" />
+
+
+</g>
+
+<g id="edge7" class="edge">
+<title>F-&gt;H</title>
+<path fill="none" stroke="#171717" d="M308.67,-316.17C308.67,-316.17 308.67,-251.41 308.67,-251.41" />
+<polygon fill="#171717" stroke="#171717" points="310.59,-251.41 308.67,-245.91 306.74,-251.41 310.59,-251.41" />
+
+
+</g>
+
+<g id="edge8" class="edge">
+<title>G-&gt;I</title>
+<path fill="none" stroke="#171717" d="M137.00,-180.17 L137.00,-174.17 L191.70,-174.17 L191.70,-121.41 L137.00,-121.41 L137.00,-115.41" />
+<polygon fill="#171717" stroke="#171717" points="138.93,-115.41 137,-109.91 135.08,-115.41 138.93,-115.41" />
+</g>
+
+<g id="edge9" class="edge">
+<title>H-&gt;I</title>
+<path fill="none" stroke="#171717" d="M224.2,-212C210.82,-212 200.5,-212 200.5,-212 200.5,-212 200.5,-115.55 200.5,-115.55" />
+<polygon fill="#171717" stroke="#171717" points="202.43,-115.55 200.5,-110.05 198.58,-115.55 202.43,-115.55" />
+</g>
+
+<g id="edge10" class="edge">
+<title>I-&gt;J</title>
+<path fill="none" stroke="#171717" d="M203.9,-76C203.9,-76 224.67,-76 224.67,-76" />
+<polygon fill="#171717" stroke="#171717" points="224.67,-77.93 230.17,-76 224.67,-74.08 224.67,-77.93" />
+</g>
+
+<g id="node1" class="node">
+<title>A</title>
+<polygon fill="white" stroke="none" points="44,-558.8 44,-623.6 186,-623.6 186,-558.8 44,-558.8" />
+<polygon fill="#111111" stroke="#111111" points="44,-589.4 44,-589.4 186,-589.4 186,-589.4 44,-589.4" />
+<polygon fill="none" stroke="#111111" points="44,-558.8 44,-623.6 186,-623.6 186,-558.8 44,-558.8" />
+<text xml:space="preserve" text-anchor="middle" x="115" y="-602.2" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="96" lengthAdjust="spacingAndGlyphs">接收遥控通道</text>
+<text xml:space="preserve" text-anchor="middle" x="115" y="-569.4" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="117.5" lengthAdjust="spacingAndGlyphs">SDK 0x42：16 通道</text>
+</g>
+
+<g id="node2" class="node">
+<title>B</title>
+<polygon fill="white" stroke="none" points="213.5,-558.8 213.5,-623.6 386.5,-623.6 386.5,-558.8 213.5,-558.8" />
+<polygon fill="#111111" stroke="#111111" points="213.5,-589.4 213.5,-589.4 386.5,-589.4 386.5,-589.4 213.5,-589.4" />
+<polygon fill="none" stroke="#111111" points="213.5,-558.8 213.5,-623.6 386.5,-623.6 386.5,-558.8 213.5,-558.8" />
+<text xml:space="preserve" text-anchor="middle" x="300" y="-602.2" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="112" lengthAdjust="spacingAndGlyphs">校验并转发整帧</text>
+<text xml:space="preserve" text-anchor="middle" x="300" y="-569.4" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="149" lengthAdjust="spacingAndGlyphs">整帧校验及 4G ID70 转发</text>
+</g>
+
+<g id="node3" class="node">
+<title>C</title>
+<polygon fill="white" stroke="none" points="44.5,-422.8 44.5,-487.6 217.5,-487.6 217.5,-422.8 44.5,-422.8" />
+<polygon fill="#111111" stroke="#111111" points="44.5,-453.4 44.5,-453.4 217.5,-453.4 217.5,-453.4 44.5,-453.4" />
+<polygon fill="none" stroke="#111111" points="44.5,-422.8 44.5,-487.6 217.5,-487.6 217.5,-422.8 44.5,-422.8" />
+<text xml:space="preserve" text-anchor="middle" x="131" y="-466.2" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="96" lengthAdjust="spacingAndGlyphs">提取模式按钮</text>
+<text xml:space="preserve" text-anchor="middle" x="131" y="-433.4" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="148.25" lengthAdjust="spacingAndGlyphs">读取 CH15：数组下标 14</text>
+</g>
+
+<g id="node4" class="node">
+<title>D</title>
+<polygon fill="white" stroke="none" points="244.5,-422.8 244.5,-487.6 379.5,-487.6 379.5,-422.8 244.5,-422.8" />
+<polygon fill="#111111" stroke="#111111" points="244.5,-453.4 244.5,-453.4 379.5,-453.4 379.5,-453.4 244.5,-453.4" />
+<polygon fill="none" stroke="#111111" points="244.5,-422.8 244.5,-487.6 379.5,-487.6 379.5,-422.8 244.5,-422.8" />
+<text xml:space="preserve" text-anchor="middle" x="312" y="-466.2" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="96" lengthAdjust="spacingAndGlyphs">检查挡位基准</text>
+<text xml:space="preserve" text-anchor="middle" x="312" y="-433.4" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="110.25" lengthAdjust="spacingAndGlyphs">是否已有挡位基准?</text>
+</g>
+
+<g id="node5" class="node">
+<title>E</title>
+<polygon fill="white" stroke="none" points="57,-316 57,-380.8 211,-380.8 211,-316 57,-316" />
+<polygon fill="#111111" stroke="#111111" points="57,-346.6 57,-346.6 211,-346.6 211,-346.6 57,-346.6" />
+<polygon fill="none" stroke="#111111" points="57,-316 57,-380.8 211,-380.8 211,-316 57,-316" />
+<text xml:space="preserve" text-anchor="middle" x="134" y="-359.4" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="96" lengthAdjust="spacingAndGlyphs">建立初始挡位</text>
+<text xml:space="preserve" text-anchor="middle" x="134" y="-326.6" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="129.5" lengthAdjust="spacingAndGlyphs">记录首个非 1500 挡位</text>
+</g>
+
+<g id="node6" class="node">
+<title>F</title>
+<polygon fill="white" stroke="none" points="238,-316 238,-380.8 358,-380.8 358,-316 238,-316" />
+<polygon fill="#111111" stroke="#111111" points="238,-346.6 238,-346.6 358,-346.6 358,-346.6 238,-346.6" />
+<polygon fill="none" stroke="#111111" points="238,-316 238,-380.8 358,-380.8 358,-316 238,-316" />
+<text xml:space="preserve" text-anchor="middle" x="298" y="-359.4" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="96" lengthAdjust="spacingAndGlyphs">检测挡位变化</text>
+<text xml:space="preserve" text-anchor="middle" x="298" y="-326.6" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="93" lengthAdjust="spacingAndGlyphs">是否跨越 1500?</text>
+</g>
+
+<g id="node7" class="node">
+<title>G</title>
+<polygon fill="white" stroke="none" points="77,-180 77,-244.8 197,-244.8 197,-180 77,-180" />
+<polygon fill="#111111" stroke="#111111" points="77,-210.6 77,-210.6 197,-210.6 197,-210.6 77,-210.6" />
+<polygon fill="none" stroke="#111111" points="77,-180 77,-244.8 197,-244.8 197,-180 77,-180" />
+<text xml:space="preserve" text-anchor="middle" x="137" y="-223.4" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="96" lengthAdjust="spacingAndGlyphs">选择自动返航</text>
+<text xml:space="preserve" text-anchor="middle" x="137" y="-190.6" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="71.492" lengthAdjust="spacingAndGlyphs">请求 Return</text>
+</g>
+
+<g id="node8" class="node">
+<title>H</title>
+<polygon fill="white" stroke="none" points="224,-180 224,-244.8 344,-244.8 344,-180 224,-180" />
+<polygon fill="#111111" stroke="#111111" points="224,-210.6 224,-210.6 344,-210.6 344,-210.6 224,-210.6" />
+<polygon fill="none" stroke="#111111" points="224,-180 224,-244.8 344,-244.8 344,-180 224,-180" />
+<text xml:space="preserve" text-anchor="middle" x="284" y="-223.4" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="96" lengthAdjust="spacingAndGlyphs">选择悬停保持</text>
+<text xml:space="preserve" text-anchor="middle" x="284" y="-190.6" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="59.75" lengthAdjust="spacingAndGlyphs">请求 Hold</text>
+</g>
+
+<g id="node9" class="node">
+<title>I</title>
+<polygon fill="white" stroke="none" points="44,-44 44,-108.8 204,-108.8 204,-44 44,-44" />
+<polygon fill="#111111" stroke="#111111" points="44,-74.6 44,-74.6 204,-74.6 204,-74.6 44,-74.6" />
+<polygon fill="none" stroke="#111111" points="44,-44 44,-108.8 204,-108.8 204,-44 44,-44" />
+<text xml:space="preserve" text-anchor="middle" x="124" y="-87.4" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="96" lengthAdjust="spacingAndGlyphs">发送模式请求</text>
+<text xml:space="preserve" text-anchor="middle" x="124" y="-54.6" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="136" lengthAdjust="spacingAndGlyphs">所选 4G 链路发送 ID11</text>
+</g>
+
+<g id="node10" class="node">
+<title>J</title>
+<polygon fill="white" stroke="none" points="231.5,-44 231.5,-108.8 502.5,-108.8 502.5,-44 231.5,-44" />
+<polygon fill="#111111" stroke="#111111" points="231.5,-74.6 231.5,-74.6 502.5,-74.6 502.5,-74.6 231.5,-74.6" />
+<polygon fill="none" stroke="#111111" points="231.5,-44 231.5,-108.8 502.5,-108.8 502.5,-44 231.5,-44" />
+<text xml:space="preserve" text-anchor="middle" x="367" y="-87.4" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="128" lengthAdjust="spacingAndGlyphs">确认实际飞行模式</text>
+<text xml:space="preserve" text-anchor="middle" x="367" y="-54.6" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="246.73" lengthAdjust="spacingAndGlyphs">以飞控 HEARTBEAT（ID 0）确认实际模式</text>
+</g>
+<g class="diagram-headings"><rect x="15" y="-721.2" width="258" height="23.5" fill="white" /><text xml:space="preserve" text-anchor="start" x="18" y="-703.2" font-family="Microsoft YaHei" font-weight="bold" font-size="18.00" textLength="252" lengthAdjust="spacingAndGlyphs">CH15 挡位检测与飞行模式切换</text><rect x="35" y="-667.65" width="192.5" height="21.5" fill="white" /><text xml:space="preserve" text-anchor="start" x="38" y="-651.4" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" textLength="186.5" lengthAdjust="spacingAndGlyphs">遥控 SDK 输入与 4G 转发</text><rect x="35" y="-531.9" width="198.25" height="21.75" fill="white" /><text xml:space="preserve" text-anchor="start" x="38" y="-515.4" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" textLength="192.25" lengthAdjust="spacingAndGlyphs">CH15 挡位基准与阈值检测</text><rect x="68" y="-288.85" width="102" height="21.5" fill="white" /><text xml:space="preserve" text-anchor="start" x="71" y="-272.6" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" textLength="96" lengthAdjust="spacingAndGlyphs">目标飞行模式</text><rect x="35" y="-152.85" width="150" height="21.5" fill="white" /><text xml:space="preserve" text-anchor="start" x="38" y="-136.6" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" textLength="144" lengthAdjust="spacingAndGlyphs">模式发送与飞控回读</text></g><g class="wire-labels"><g data-edge="D-&gt;E"><polygon fill="white" stroke="none" points="209.33,-391.37 209.33,-411.77 233.33,-411.77 233.33,-391.37 209.33,-391.37" /><text xml:space="preserve" text-anchor="middle" x="221.33" y="-396.77" font-family="Microsoft YaHei" font-size="12.00" fill="#111111" textLength="12" lengthAdjust="spacingAndGlyphs">否</text></g><g data-edge="D-&gt;F" transform="translate(-4 -4)"><polygon fill="white" stroke="none" points="277.25,-384.85 277.25,-405.25 301.25,-405.25 301.25,-384.85 277.25,-384.85" /><text xml:space="preserve" text-anchor="middle" x="289.25" y="-390.25" font-family="Microsoft YaHei" font-size="12.00" fill="#111111" textLength="12" lengthAdjust="spacingAndGlyphs">是</text></g><g data-edge="F-&gt;G"><polygon fill="white" stroke="none" points="209.08,-280 209.08,-300.4 281.08,-300.4 281.08,-280 209.08,-280" /><text xml:space="preserve" text-anchor="middle" x="245.07999999999998" y="-285.4" font-family="Microsoft YaHei" font-size="12.00" fill="#111111" textLength="60" lengthAdjust="spacingAndGlyphs">高挡转低挡</text></g><g data-edge="F-&gt;H"><polygon fill="white" stroke="none" points="308.67,-283.79 308.67,-304.19 380.67,-304.19 380.67,-283.79 308.67,-283.79" /><text xml:space="preserve" text-anchor="middle" x="344.67" y="-289.19" font-family="Microsoft YaHei" font-size="12.00" fill="#111111" textLength="60" lengthAdjust="spacingAndGlyphs">低挡转高挡</text></g></g></g>
+</svg>

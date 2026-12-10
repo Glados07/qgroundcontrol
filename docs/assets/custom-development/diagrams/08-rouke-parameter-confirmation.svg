@@ -1,0 +1,219 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="983pt" height="636pt" viewBox="0.00 0.00 983.00 636.00" role="img" aria-label="载荷参数应用、写后回读与确认状态">
+<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(12.96 622.56)">
+<title>Diagram</title>
+<polygon fill="white" stroke="none" points="-12.96,12.96 -12.96,-622.56 969.96,-622.56 969.96,12.96 -12.96,12.96" />
+<g id="clust1" class="cluster">
+<title>cluster_system</title>
+<polygon fill="white" stroke="#111111" stroke-width="1.8" stroke-dasharray="5,2" points="8,-8 8,-601.6 949,-601.6 949,-8 8,-8" />
+
+</g>
+<g id="clust2" class="cluster">
+<title>cluster_parameter_submission</title>
+<polygon fill="white" stroke="#555555" stroke-dasharray="5,2" points="28,-420 28,-548 630,-548 630,-420 28,-420" />
+
+</g>
+<g id="clust4" class="cluster">
+<title>cluster_parameter_ack</title>
+<polygon fill="white" stroke="#555555" stroke-dasharray="5,2" points="28,-164 28,-412 528,-412 528,-164 28,-164" />
+
+</g>
+<g id="clust5" class="cluster">
+<title>cluster_parameter_readback</title>
+<polygon fill="white" stroke="#555555" stroke-dasharray="5,2" points="548,-164 548,-292 929,-292 929,-164 548,-164" />
+
+</g>
+<g id="clust7" class="cluster">
+<title>cluster_parameter_results</title>
+<polygon fill="white" stroke="#555555" stroke-dasharray="5,2" points="196,-28 196,-156 929,-156 929,-28 196,-28" />
+
+</g>
+
+<g id="edge1" class="edge">
+<title>Edit-&gt;Validate</title>
+<path fill="none" stroke="#171717" d="M179.86,-468C179.86,-468 200.16,-468 200.16,-468" />
+<polygon fill="#171717" stroke="#171717" points="200.16,-469.93 205.66,-468 200.16,-466.08 200.16,-469.93" />
+</g>
+
+<g id="edge2" class="edge">
+<title>Validate-&gt;Set</title>
+<path fill="none" stroke="#171717" d="M412.78,-468C412.78,-468 433.6,-468 433.6,-468" />
+<polygon fill="#171717" stroke="#171717" points="433.6,-469.93 439.1,-468 433.6,-466.08 433.6,-469.93" />
+</g>
+
+<g id="edge3" class="edge">
+<title>Set-&gt;Ack</title>
+<path fill="none" stroke="#171717" d="M462.75,-436.17C462.75,-436.17 462.75,-371.41 462.75,-371.41" />
+<polygon fill="#171717" stroke="#171717" points="464.68,-371.41 462.75,-365.91 460.83,-371.41 464.68,-371.41" />
+</g>
+
+<g id="edge5" class="edge">
+<title>Ack-&gt;Confirm</title>
+<path fill="none" stroke="#171717" d="M365.12,-332C308.86,-332 233.25,-332 233.25,-332 233.25,-332 233.25,-251.78 233.25,-251.78" />
+<polygon fill="#171717" stroke="#171717" points="235.18,-251.78 233.25,-246.28 231.33,-251.78 235.18,-251.78" />
+
+
+</g>
+
+<g id="edge11" class="edge">
+<title>Ack-&gt;Failure</title>
+<path fill="none" stroke="#171717" d="M425,-300.24C425,-300.24 425,-251.66 425,-251.66" />
+<polygon fill="#171717" stroke="#171717" points="426.93,-251.66 425,-246.16 423.08,-251.66 426.93,-251.66" />
+
+
+</g>
+
+<g id="edge4" class="edge">
+<title>Ack-&gt;Get</title>
+<path fill="none" stroke="#171717" d="M484.58,-332.00 L490.58,-332.00 L490.58,-257.78 L588.75,-257.78 L588.75,-251.78" />
+<polygon fill="#171717" stroke="#171717" points="590.68,-251.78 588.75,-246.28 586.83,-251.78 590.68,-251.78" />
+
+
+</g>
+
+<g id="edge6" class="edge">
+<title>Get-&gt;Report</title>
+<path fill="none" stroke="#171717" d="M765.88,-212C765.88,-212 786.43,-212 786.43,-212" />
+<polygon fill="#171717" stroke="#171717" points="786.43,-213.93 791.93,-212 786.43,-210.08 786.43,-213.93" />
+</g>
+
+<g id="edge7" class="edge">
+<title>Report-&gt;Verified</title>
+<path fill="none" stroke="#171717" d="M816.9,-180.2C816.9,-170.32 816.9,-162 816.9,-162 816.9,-162 309.25,-162 309.25,-162 309.25,-162 309.25,-115.78 309.25,-115.78" />
+<polygon fill="#171717" stroke="#171717" points="311.18,-115.78 309.25,-110.28 307.33,-115.78 311.18,-115.78" />
+
+
+</g>
+
+<g id="edge8" class="edge">
+<title>Report-&gt;Mismatch</title>
+<path fill="none" stroke="#171717" d="M840.8,-180.2C840.8,-162.46 840.8,-144 840.8,-144 840.8,-144 517,-144 517,-144 517,-144 517,-115.63 517,-115.63" />
+<polygon fill="#171717" stroke="#171717" points="518.93,-115.63 517,-110.13 515.08,-115.63 518.93,-115.63" />
+
+
+</g>
+
+<g id="edge9" class="edge">
+<title>Report-&gt;ISO</title>
+<path fill="none" stroke="#171717" d="M864.7,-180.11C864.7,-155.93 864.7,-127 864.7,-127 864.7,-127 642,-127 642,-127 642,-127 642,-115.75 642,-115.75" />
+<polygon fill="#171717" stroke="#171717" points="643.93,-115.75 642,-110.25 640.08,-115.75 643.93,-115.75" />
+
+
+</g>
+
+<g id="edge10" class="edge">
+<title>Report-&gt;Unverified</title>
+<path fill="none" stroke="#171717" d="M888.6,-180.17C888.6,-180.17 888.6,-115.41 888.6,-115.41" />
+<polygon fill="#171717" stroke="#171717" points="890.53,-115.41 888.6,-109.91 886.68,-115.41 890.53,-115.41" />
+
+
+</g>
+
+<g id="node1" class="node">
+<title>Edit</title>
+<polygon fill="white" stroke="none" points="44,-436 44,-500.8 180,-500.8 180,-436 44,-436" />
+<polygon fill="#111111" stroke="#111111" points="44,-466.6 44,-466.6 180,-466.6 180,-466.6 44,-466.6" />
+<polygon fill="none" stroke="#111111" points="44,-436 44,-500.8 180,-500.8 180,-436 44,-436" />
+<text xml:space="preserve" text-anchor="middle" x="112" y="-479.4" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="112" lengthAdjust="spacingAndGlyphs">编辑参数并应用</text>
+<text xml:space="preserve" text-anchor="middle" x="112" y="-446.6" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="91" lengthAdjust="spacingAndGlyphs">编辑草稿并应用</text>
+</g>
+
+<g id="node2" class="node">
+<title>Validate</title>
+<polygon fill="white" stroke="none" points="207,-436 207,-500.8 413,-500.8 413,-436 207,-436" />
+<polygon fill="#111111" stroke="#111111" points="207,-466.6 207,-466.6 413,-466.6 413,-466.6 207,-466.6" />
+<polygon fill="none" stroke="#111111" points="207,-436 207,-500.8 413,-500.8 413,-436 207,-436" />
+<text xml:space="preserve" text-anchor="middle" x="310" y="-479.4" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="96" lengthAdjust="spacingAndGlyphs">校验提交条件</text>
+<text xml:space="preserve" text-anchor="middle" x="310" y="-446.6" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="182" lengthAdjust="spacingAndGlyphs">检查整数类型、范围和在线条件</text>
+</g>
+
+<g id="node3" class="node">
+<title>Set</title>
+<polygon fill="white" stroke="none" points="440.5,-436 440.5,-500.8 613.5,-500.8 613.5,-436 440.5,-436" />
+<polygon fill="#111111" stroke="#111111" points="440.5,-466.6 440.5,-466.6 613.5,-466.6 613.5,-466.6 440.5,-466.6" />
+<polygon fill="none" stroke="#111111" points="440.5,-436 440.5,-500.8 613.5,-500.8 613.5,-436 440.5,-436" />
+<text xml:space="preserve" text-anchor="middle" x="527" y="-479.4" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="96" lengthAdjust="spacingAndGlyphs">提交参数修改</text>
+<text xml:space="preserve" text-anchor="middle" x="527" y="-446.6" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="148.75" lengthAdjust="spacingAndGlyphs">发送 SET；状态 applying</text>
+</g>
+
+<g id="node4" class="node">
+<title>Ack</title>
+<polygon fill="white" stroke="none" points="365,-300 365,-364.8 485,-364.8 485,-300 365,-300" />
+<polygon fill="#111111" stroke="#111111" points="365,-330.6 365,-330.6 485,-330.6 485,-330.6 365,-330.6" />
+<polygon fill="none" stroke="#111111" points="365,-300 365,-364.8 485,-364.8 485,-300 365,-300" />
+<text xml:space="preserve" text-anchor="middle" x="425" y="-343.4" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="96" lengthAdjust="spacingAndGlyphs">判定命令回执</text>
+<text xml:space="preserve" text-anchor="middle" x="425" y="-310.6" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="81.996" lengthAdjust="spacingAndGlyphs">收到成功 ACK</text>
+</g>
+
+<g id="node5" class="node">
+<title>Confirm</title>
+<polygon fill="white" stroke="none" points="44.5,-180 44.5,-244.8 259.5,-244.8 259.5,-180 44.5,-180" />
+<polygon fill="#111111" stroke="#111111" points="44.5,-210.6 44.5,-210.6 259.5,-210.6 259.5,-210.6 44.5,-210.6" />
+<polygon fill="none" stroke="#111111" points="44.5,-180 44.5,-244.8 259.5,-244.8 259.5,-180 44.5,-180" />
+<text xml:space="preserve" text-anchor="middle" x="152" y="-223.4" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="112" lengthAdjust="spacingAndGlyphs">确认设置提交值</text>
+<text xml:space="preserve" text-anchor="middle" x="152" y="-190.6" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="191" lengthAdjust="spacingAndGlyphs">回执值或空成功 data 确认提交值</text>
+</g>
+
+<g id="node6" class="node">
+<title>Failure</title>
+<polygon fill="white" stroke="none" points="286.5,-180 286.5,-244.8 511.5,-244.8 511.5,-180 286.5,-180" />
+<polygon fill="#111111" stroke="#111111" points="286.5,-210.6 286.5,-210.6 511.5,-210.6 511.5,-210.6 286.5,-210.6" />
+<polygon fill="none" stroke="#111111" points="286.5,-180 286.5,-244.8 511.5,-244.8 511.5,-180 286.5,-180" />
+<text xml:space="preserve" text-anchor="middle" x="399" y="-223.4" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="144" lengthAdjust="spacingAndGlyphs">结束请求并更新状态</text>
+<text xml:space="preserve" text-anchor="middle" x="399" y="-190.6" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="200.5" lengthAdjust="spacingAndGlyphs">结束本次请求，更新错误/确认状态</text>
+</g>
+
+<g id="node7" class="node">
+<title>Get</title>
+<polygon fill="white" stroke="none" points="564,-180 564,-244.8 766,-244.8 766,-180 564,-180" />
+<polygon fill="#111111" stroke="#111111" points="564,-210.6 564,-210.6 766,-210.6 766,-210.6 564,-210.6" />
+<polygon fill="none" stroke="#111111" points="564,-180 564,-244.8 766,-244.8 766,-180 564,-180" />
+<text xml:space="preserve" text-anchor="middle" x="665" y="-223.4" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="128" lengthAdjust="spacingAndGlyphs">发起一次参数读取</text>
+<text xml:space="preserve" text-anchor="middle" x="665" y="-190.6" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="177.004" lengthAdjust="spacingAndGlyphs">发送一次 GET；状态 verifying</text>
+</g>
+
+<g id="node8" class="node">
+<title>Report</title>
+<polygon fill="white" stroke="none" points="793,-180 793,-244.8 913,-244.8 913,-180 793,-180" />
+<polygon fill="#111111" stroke="#111111" points="793,-210.6 793,-210.6 913,-210.6 913,-210.6 793,-210.6" />
+<polygon fill="none" stroke="#111111" points="793,-180 793,-244.8 913,-244.8 913,-180 793,-180" />
+<text xml:space="preserve" text-anchor="middle" x="853" y="-223.4" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="96" lengthAdjust="spacingAndGlyphs">判定回读数据</text>
+<text xml:space="preserve" text-anchor="middle" x="853" y="-190.6" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="78" lengthAdjust="spacingAndGlyphs">返回合法数据</text>
+</g>
+
+<g id="node9" class="node">
+<title>Verified</title>
+<polygon fill="white" stroke="none" points="212,-44 212,-108.8 332,-108.8 332,-44 212,-44" />
+<polygon fill="#111111" stroke="#111111" points="212,-74.6 212,-74.6 332,-74.6 332,-74.6 212,-74.6" />
+<polygon fill="none" stroke="#111111" points="212,-44 212,-108.8 332,-108.8 332,-44 212,-44" />
+<text xml:space="preserve" text-anchor="middle" x="272" y="-87.4" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="96" lengthAdjust="spacingAndGlyphs">参数核对一致</text>
+<text xml:space="preserve" text-anchor="middle" x="272" y="-54.6" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="46.5" lengthAdjust="spacingAndGlyphs">verified</text>
+</g>
+
+<g id="node10" class="node">
+<title>Mismatch</title>
+<polygon fill="white" stroke="none" points="359.5,-44 359.5,-108.8 522.5,-108.8 522.5,-44 359.5,-44" />
+<polygon fill="#111111" stroke="#111111" points="359.5,-74.6 359.5,-74.6 522.5,-74.6 522.5,-74.6 359.5,-74.6" />
+<polygon fill="none" stroke="#111111" points="359.5,-44 359.5,-108.8 522.5,-108.8 522.5,-44 359.5,-44" />
+<text xml:space="preserve" text-anchor="middle" x="441" y="-87.4" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="112" lengthAdjust="spacingAndGlyphs">展示设备实际值</text>
+<text xml:space="preserve" text-anchor="middle" x="441" y="-54.6" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="138.496" lengthAdjust="spacingAndGlyphs">mismatch：显示实际值</text>
+</g>
+
+<g id="node11" class="node">
+<title>ISO</title>
+<polygon fill="white" stroke="none" points="550,-44 550,-108.8 720,-108.8 720,-44 550,-44" />
+<polygon fill="#111111" stroke="#111111" points="550,-74.6 550,-74.6 720,-74.6 720,-74.6 550,-74.6" />
+<polygon fill="none" stroke="#111111" points="550,-44 550,-108.8 720,-108.8 720,-44 550,-44" />
+<text xml:space="preserve" text-anchor="middle" x="635" y="-87.4" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="96.75" lengthAdjust="spacingAndGlyphs">展示实际 ISO</text>
+<text xml:space="preserve" text-anchor="middle" x="635" y="-54.6" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="145.004" lengthAdjust="spacingAndGlyphs">reported：展示实际 ISO</text>
+</g>
+
+<g id="node12" class="node">
+<title>Unverified</title>
+<polygon fill="white" stroke="none" points="747.5,-44 747.5,-108.8 912.5,-108.8 912.5,-44 747.5,-44" />
+<polygon fill="#111111" stroke="#111111" points="747.5,-74.6 747.5,-74.6 912.5,-74.6 912.5,-74.6 747.5,-74.6" />
+<polygon fill="none" stroke="#111111" points="747.5,-44 747.5,-108.8 912.5,-108.8 912.5,-44 747.5,-44" />
+<text xml:space="preserve" text-anchor="middle" x="830" y="-87.4" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="112" lengthAdjust="spacingAndGlyphs">标记核对未完成</text>
+<text xml:space="preserve" text-anchor="middle" x="830" y="-54.6" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="140.5" lengthAdjust="spacingAndGlyphs">unverified：核对未完成</text>
+</g>
+<g class="diagram-headings"><rect x="15" y="-598.4" width="294" height="23.5" fill="white" /><text xml:space="preserve" text-anchor="start" x="18" y="-580.4" font-family="Microsoft YaHei" font-weight="bold" font-size="18.00" textLength="288" lengthAdjust="spacingAndGlyphs">载荷参数应用、写后回读与确认状态</text><rect x="35" y="-545.1" width="118" height="21.75" fill="white" /><text xml:space="preserve" text-anchor="start" x="38" y="-528.6" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" textLength="112" lengthAdjust="spacingAndGlyphs">参数编辑与提交</text><rect x="35" y="-409.1" width="102" height="21.75" fill="white" /><text xml:space="preserve" text-anchor="start" x="38" y="-392.6" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" textLength="96" lengthAdjust="spacingAndGlyphs">命令回执处理</text><rect x="555" y="-289.1" width="150" height="21.75" fill="white" /><text xml:space="preserve" text-anchor="start" x="558" y="-272.6" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" textLength="144" lengthAdjust="spacingAndGlyphs">修改后读取设备参数</text><rect x="203" y="-153.1" width="102" height="21.75" fill="white" /><text xml:space="preserve" text-anchor="start" x="206" y="-136.6" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" textLength="96" lengthAdjust="spacingAndGlyphs">参数核对结果</text></g><g class="wire-labels"><g data-edge="Ack-&gt;Confirm"><polygon fill="white" stroke="none" points="187.07,-332 187.07,-352.4 259.07,-352.4 259.07,-332 187.07,-332" /><text xml:space="preserve" text-anchor="middle" x="223.07" y="-337.4" font-family="Microsoft YaHei" font-size="12.00" fill="#111111" textLength="60" lengthAdjust="spacingAndGlyphs">仅设置参数</text></g><g data-edge="Ack-&gt;Failure" transform="translate(-4 4)"><polygon fill="white" stroke="none" points="353,-275.95 353,-296.35 425,-296.35 425,-275.95 353,-275.95" /><text xml:space="preserve" text-anchor="middle" x="389" y="-281.35" font-family="Microsoft YaHei" font-size="12.00" fill="#111111" textLength="60" lengthAdjust="spacingAndGlyphs">拒绝或超时</text></g><g data-edge="Ack-&gt;Get"><polygon fill="white" stroke="none" points="516.78,-332 516.78,-352.4 576.78,-352.4 576.78,-332 516.78,-332" /><text xml:space="preserve" text-anchor="middle" x="546.78" y="-337.4" font-family="Microsoft YaHei" font-size="12.00" fill="#111111" textLength="48" lengthAdjust="spacingAndGlyphs">可读参数</text></g><g data-edge="Report-&gt;Verified"><polygon fill="white" stroke="none" points="465.06,-141.6 465.06,-162 549.06,-162 549.06,-141.6 465.06,-141.6" /><text xml:space="preserve" text-anchor="middle" x="507.05999999999995" y="-147" font-family="Microsoft YaHei" font-size="12.00" fill="#111111" textLength="72" lengthAdjust="spacingAndGlyphs">与提交值一致</text></g><g data-edge="Report-&gt;Mismatch"><polygon fill="white" stroke="none" points="598.82,-144 598.82,-164.4 682.82,-164.4 682.82,-144 598.82,-144" /><text xml:space="preserve" text-anchor="middle" x="640.82" y="-149.4" font-family="Microsoft YaHei" font-size="12.00" fill="#111111" textLength="72" lengthAdjust="spacingAndGlyphs">与提交值不同</text></g><g data-edge="Report-&gt;ISO"><polygon fill="white" stroke="none" points="702.28,-127 702.28,-147.4 774.28,-147.4 774.28,-127 702.28,-127" /><text xml:space="preserve" text-anchor="middle" x="738.28" y="-132.4" font-family="Microsoft YaHei" font-size="12.00" fill="#111111" textLength="59.75" lengthAdjust="spacingAndGlyphs">ISO 实际值</text></g><g data-edge="Report-&gt;Unverified" transform="translate(-4 -4)"><polygon fill="white" stroke="none" points="768.6,-147.79 768.6,-168.19 888.6,-168.19 888.6,-147.79 768.6,-147.79" /><text xml:space="preserve" text-anchor="middle" x="828.6" y="-153.19" font-family="Microsoft YaHei" font-size="12.00" fill="#111111" textLength="108" lengthAdjust="spacingAndGlyphs">拒绝、坏字段或超时</text></g></g></g>
+</svg>

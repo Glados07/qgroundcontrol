@@ -1,0 +1,131 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="494pt" height="744pt" viewBox="0.00 0.00 494.00 744.00" role="img" aria-label="设置持久化与运行状态绑定">
+<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(12.96 731.36)">
+<title>Diagram</title>
+<polygon fill="white" stroke="none" points="-12.96,12.96 -12.96,-731.36 480.96,-731.36 480.96,12.96 -12.96,12.96" />
+<g id="clust1" class="cluster">
+<title>cluster_system</title>
+<polygon fill="white" stroke="#111111" stroke-width="1.8" stroke-dasharray="5,2" points="8,-8 8,-710.4 460,-710.4 460,-8 8,-8" />
+
+</g>
+<g id="clust2" class="cluster">
+<title>cluster_settings</title>
+<polygon fill="white" stroke="#555555" stroke-dasharray="5,2" points="28,-278.6 28,-656.8 216,-656.8 216,-278.6 28,-278.6" />
+
+</g>
+<g id="clust3" class="cluster">
+<title>cluster_ui</title>
+<polygon fill="white" stroke="#555555" stroke-dasharray="5,2" points="124,-28 124,-156 423,-156 423,-28 124,-28" />
+
+</g>
+<g id="clust4" class="cluster">
+<title>cluster_runtime</title>
+<polygon fill="white" stroke="#555555" stroke-dasharray="5,2" points="236,-164 236,-414.4 440,-414.4 440,-164 236,-164" />
+
+</g>
+
+<g id="edge1" class="edge">
+<title>A-&gt;B</title>
+<path fill="none" stroke="#171717" d="M131,-544.97C131,-544.97 131,-509.77 131,-509.77" />
+<polygon fill="#171717" stroke="#171717" points="132.93,-509.77 131,-504.27 129.08,-509.77 132.93,-509.77" />
+</g>
+
+<g id="edge2" class="edge">
+<title>B-&gt;C</title>
+<path fill="none" stroke="#171717" d="M124.75,-415.64C124.75,-415.64 124.75,-366.4 124.75,-366.4" />
+<polygon fill="#171717" stroke="#171717" points="122.83,-415.64 124.75,-421.14 126.68,-415.64 122.83,-415.64" />
+<polygon fill="#171717" stroke="#171717" points="126.68,-366.4 124.75,-360.9 122.83,-366.4 126.68,-366.4" />
+</g>
+
+<g id="edge3" class="edge">
+<title>B-&gt;D</title>
+<path fill="none" stroke="#171717" d="M184.17,-415.71 L184.17,-409.71 L195.12,-409.71 L195.12,-281.10 L122.00,-281.10 L122.00,-121.60 L184.17,-121.60 L184.17,-115.60" />
+<polygon fill="#171717" stroke="#171717" points="182.24,-415.71 184.17,-421.21 186.09,-415.71 182.24,-415.71" />
+<polygon fill="#171717" stroke="#171717" points="186.09,-115.6 184.17,-110.1 182.24,-115.6 186.09,-115.6" />
+</g>
+
+<g id="edge4" class="edge">
+<title>B-&gt;E</title>
+<path fill="none" stroke="#171717" d="M188.33,-422.66C188.33,-394.95 188.33,-363 188.33,-363 188.33,-363 253.57,-363 253.57,-363" />
+<polygon fill="#171717" stroke="#171717" points="253.57,-364.93 259.07,-363 253.57,-361.08 253.57,-364.93" />
+
+
+</g>
+
+<g id="edge5" class="edge">
+<title>E-&gt;F</title>
+<path fill="none" stroke="#171717" d="M332,-286.92C332,-286.92 332,-251.72 332,-251.72" />
+<polygon fill="#171717" stroke="#171717" points="333.93,-251.72 332,-246.22 330.08,-251.72 333.93,-251.72" />
+</g>
+
+<g id="edge6" class="edge">
+<title>F-&gt;G</title>
+<path fill="none" stroke="#171717" d="M347,-180.17C347,-180.17 347,-115.41 347,-115.41" />
+<polygon fill="#171717" stroke="#171717" points="348.93,-115.41 347,-109.91 345.08,-115.41 348.93,-115.41" />
+</g>
+
+<g id="node1" class="node">
+<title>A</title>
+<polygon fill="white" stroke="none" points="48.5,-544.8 48.5,-609.6 199.5,-609.6 199.5,-544.8 48.5,-544.8" />
+<polygon fill="#111111" stroke="#111111" points="48.5,-575.4 48.5,-575.4 199.5,-575.4 199.5,-575.4 48.5,-575.4" />
+<polygon fill="none" stroke="#111111" points="48.5,-544.8 48.5,-609.6 199.5,-609.6 199.5,-544.8 48.5,-544.8" />
+<text xml:space="preserve" text-anchor="middle" x="124" y="-588.2" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="112" lengthAdjust="spacingAndGlyphs">定义配置元数据</text>
+<text xml:space="preserve" text-anchor="middle" x="124" y="-555.4" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="126.996" lengthAdjust="spacingAndGlyphs">SettingsGroup JSON</text>
+</g>
+
+<g id="node2" class="node">
+<title>B</title>
+<polygon fill="white" stroke="none" points="69.5,-422.4 69.5,-502.8 192.5,-502.8 192.5,-422.4 69.5,-422.4" />
+<polygon fill="#111111" stroke="#111111" points="69.5,-468.6 69.5,-468.6 192.5,-468.6 192.5,-468.6 69.5,-468.6" />
+<polygon fill="none" stroke="#111111" points="69.5,-422.4 69.5,-502.8 192.5,-502.8 192.5,-422.4 69.5,-422.4" />
+<text xml:space="preserve" text-anchor="middle" x="131" y="-481.4" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="96" lengthAdjust="spacingAndGlyphs">创建配置对象</text>
+<text xml:space="preserve" text-anchor="middle" x="131" y="-448.6" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="98.746" lengthAdjust="spacingAndGlyphs">SettingsGroup /</text>
+<text xml:space="preserve" text-anchor="middle" x="131" y="-433" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="75.742" lengthAdjust="spacingAndGlyphs">SettingsFact</text>
+</g>
+
+<g id="node3" class="node">
+<title>C</title>
+<polygon fill="white" stroke="none" points="44,-294.6 44,-359.4 180,-359.4 180,-294.6 44,-294.6" />
+<polygon fill="#111111" stroke="#111111" points="44,-325.2 44,-325.2 180,-325.2 180,-325.2 44,-325.2" />
+<polygon fill="none" stroke="#111111" points="44,-294.6 44,-359.4 180,-359.4 180,-294.6 44,-294.6" />
+<text xml:space="preserve" text-anchor="middle" x="112" y="-338" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="112" lengthAdjust="spacingAndGlyphs">保存与恢复设置</text>
+<text xml:space="preserve" text-anchor="middle" x="112" y="-305.2" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="103.5" lengthAdjust="spacingAndGlyphs">QSettings 持久值</text>
+</g>
+
+<g id="node4" class="node">
+<title>D</title>
+<polygon fill="white" stroke="none" points="140,-44 140,-108.8 260,-108.8 260,-44 140,-44" />
+<polygon fill="#111111" stroke="#111111" points="140,-74.6 140,-74.6 260,-74.6 260,-74.6 140,-74.6" />
+<polygon fill="none" stroke="#111111" points="140,-44 140,-108.8 260,-108.8 260,-44 140,-44" />
+<text xml:space="preserve" text-anchor="middle" x="200" y="-87.4" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="96" lengthAdjust="spacingAndGlyphs">编辑共享配置</text>
+<text xml:space="preserve" text-anchor="middle" x="200" y="-54.6" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="88.992" lengthAdjust="spacingAndGlyphs">QML Fact 控件</text>
+</g>
+
+<g id="node5" class="node">
+<title>G</title>
+<polygon fill="white" stroke="none" points="287,-44 287,-108.8 407,-108.8 407,-44 287,-44" />
+<polygon fill="#111111" stroke="#111111" points="287,-74.6 287,-74.6 407,-74.6 407,-74.6 287,-74.6" />
+<polygon fill="none" stroke="#111111" points="287,-44 287,-108.8 407,-108.8 407,-44 287,-44" />
+<text xml:space="preserve" text-anchor="middle" x="347" y="-87.4" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="96" lengthAdjust="spacingAndGlyphs">更新界面状态</text>
+<text xml:space="preserve" text-anchor="middle" x="347" y="-54.6" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="85.75" lengthAdjust="spacingAndGlyphs">QML 状态显示</text>
+</g>
+
+<g id="node6" class="node">
+<title>E</title>
+<polygon fill="white" stroke="none" points="260.5,-286.8 260.5,-367.2 403.5,-367.2 403.5,-286.8 260.5,-286.8" />
+<polygon fill="#111111" stroke="#111111" points="260.5,-333 260.5,-333 403.5,-333 403.5,-333 260.5,-333" />
+<polygon fill="none" stroke="#111111" points="260.5,-286.8 260.5,-367.2 403.5,-367.2 403.5,-286.8 260.5,-286.8" />
+<text xml:space="preserve" text-anchor="middle" x="332" y="-345.8" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="96" lengthAdjust="spacingAndGlyphs">应用配置变化</text>
+<text xml:space="preserve" text-anchor="middle" x="332" y="-313" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="65.25" lengthAdjust="spacingAndGlyphs">Manager /</text>
+<text xml:space="preserve" text-anchor="middle" x="332" y="-297.4" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="118.246" lengthAdjust="spacingAndGlyphs">Controller 更新配置</text>
+</g>
+
+<g id="node7" class="node">
+<title>F</title>
+<polygon fill="white" stroke="none" points="254,-180 254,-244.8 422,-244.8 422,-180 254,-180" />
+<polygon fill="#111111" stroke="#111111" points="254,-210.6 254,-210.6 422,-210.6 422,-210.6 254,-210.6" />
+<polygon fill="none" stroke="#111111" points="254,-180 254,-244.8 422,-244.8 422,-180 254,-180" />
+<text xml:space="preserve" text-anchor="middle" x="338" y="-223.4" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="144" lengthAdjust="spacingAndGlyphs">接收运行状态与回执</text>
+<text xml:space="preserve" text-anchor="middle" x="338" y="-190.6" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="117" lengthAdjust="spacingAndGlyphs">运行状态与设备回执</text>
+</g>
+<g class="diagram-headings"><rect x="15" y="-707.45" width="222" height="23.75" fill="white" /><text xml:space="preserve" text-anchor="start" x="18" y="-689.2" font-family="Microsoft YaHei" font-weight="bold" font-size="18.00" textLength="216" lengthAdjust="spacingAndGlyphs">设置持久化与运行状态绑定</text><rect x="35" y="-653.9" width="166" height="21.75" fill="white" /><text xml:space="preserve" text-anchor="start" x="38" y="-637.4" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" textLength="160" lengthAdjust="spacingAndGlyphs">配置定义与持久化存储</text><rect x="131" y="-152.85" width="150" height="21.5" fill="white" /><text xml:space="preserve" text-anchor="start" x="134" y="-136.6" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" textLength="144" lengthAdjust="spacingAndGlyphs">界面编辑与状态显示</text><rect x="243" y="-411.5" width="182" height="21.75" fill="white" /><text xml:space="preserve" text-anchor="start" x="246" y="-395" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" textLength="176" lengthAdjust="spacingAndGlyphs">配置应用与设备状态处理</text></g><g class="wire-labels"><g data-edge="B-&gt;E" transform="translate(-4 -4)"><polygon fill="white" stroke="none" points="74.12,-363 74.12,-383.4 191.12,-383.4 191.12,-363 74.12,-363" /><text xml:space="preserve" text-anchor="middle" x="132.62" y="-368.4" font-family="Microsoft YaHei" font-size="12.00" fill="#111111" textLength="104.984" lengthAdjust="spacingAndGlyphs">rawValueChanged</text></g></g></g>
+</svg>

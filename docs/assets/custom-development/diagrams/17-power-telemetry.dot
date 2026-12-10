@@ -1,0 +1,43 @@
+// Editable source for 17-power-telemetry.svg
+// Render with Graphviz: dot -Tsvg 17-power-telemetry.dot -o 17-power-telemetry.svg
+digraph Diagram {
+graph [rankdir=TB, bgcolor="white", splines=ortho, nodesep=0.38, ranksep=0.58, pad=0.18, compound=true, outputorder=edgesfirst, fontname="Microsoft YaHei", fontsize=18, forcelabels=true];
+node [shape=plain, fontname="Microsoft YaHei", fontcolor="#111111", color="#111111"];
+edge [color="#171717", penwidth=1, arrowsize=0.55, fontname="Microsoft YaHei", fontsize=12, fontcolor="#111111"];
+subgraph cluster_system {
+graph [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2" WIDTH="210"><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="18"><B>电源与燃料遥测功能框图</B></FONT></TD></TR></TABLE>>, labelloc=t, labeljust=l, style="dashed", color="#111111", penwidth=1.8, margin=20];
+subgraph cluster_battery {
+graph [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2" WIDTH="156"><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="16"><B>电池测量与低压显示</B></FONT></TD></TR></TABLE>>, labelloc=t, labeljust=l, style="dashed", color="#555555", penwidth=1, fontsize=16, margin=16];
+B [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="177" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="175" CELLPADDING="7"><FONT POINT-SIZE="16"><B>电池测量数据</B></FONT></TD></TR><HR/><TR><TD WIDTH="175" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">Vehicle 首块 Battery Fact</FONT></TD></TR></TABLE>>];
+FP [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="178" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="176" CELLPADDING="7"><FONT POINT-SIZE="16"><B>电池低压阈值</B></FONT></TD></TR><HR/><TR><TD WIDTH="176" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">飞控 UAVCAN_POW 参数</FONT></TD></TR></TABLE>>];
+P [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="256" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="254" CELLPADDING="7"><FONT POINT-SIZE="16"><B>供电状态显示</B></FONT></TD></TR><HR/><TR><TD WIDTH="254" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">PowerSystemIndicator 电压/功率/颜色</FONT></TD></TR></TABLE>>];
+}
+subgraph cluster_fuel_cell {
+graph [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2" WIDTH="188"><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="16"><B>燃料电池控制与综合详情</B></FONT></TD></TR></TABLE>>, labelloc=t, labeljust=l, style="dashed", color="#555555", penwidth=1, fontsize=16, margin=16];
+FC [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="192" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="190" CELLPADDING="7"><FONT POINT-SIZE="16"><B>燃料电池控制</B></FONT></TD></TR><HR/><TR><TD WIDTH="190" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">FuelCellControllerManager</FONT></TD></TR></TABLE>>];
+AI [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="218" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="216" CELLPADDING="7"><FONT POINT-SIZE="16"><B>机载扩展遥测</B></FONT></TD></TR><HR/><TR><TD WIDTH="216" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">FuelCellTelemetry 机载电脑直连</FONT></TD></TR></TABLE>>];
+PAGE [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="195" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="193" CELLPADDING="7"><FONT POINT-SIZE="16"><B>电源系统详情</B></FONT></TD></TR><HR/><TR><TD WIDTH="193" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">PowerSystemIndicatorPage</FONT></TD></TR></TABLE>>];
+}
+subgraph cluster_fuel {
+graph [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2" WIDTH="108"><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="16"><B>燃料余量显示</B></FONT></TD></TR></TABLE>>, labelloc=t, labeljust=l, style="dashed", color="#555555", penwidth=1, fontsize=16, margin=16];
+F [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="193" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="191" CELLPADDING="7"><FONT POINT-SIZE="16"><B>燃料余量遥测</B></FONT></TD></TR><HR/><TR><TD WIDTH="191" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">FUEL_STATUS（ID 371） →<BR/>Vehicle.fuelStatus</FONT></TD></TR></TABLE>>];
+FI [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="153" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="151" CELLPADDING="7"><FONT POINT-SIZE="16"><B>燃料状态显示</B></FONT></TD></TR><HR/><TR><TD WIDTH="151" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">FuelStatusIndicator /<BR/>详情</FONT></TD></TR></TABLE>>];
+}
+subgraph cluster_generator {
+graph [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2" WIDTH="124"><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="16"><B>发电机母线监测</B></FONT></TD></TR></TABLE>>, labelloc=t, labeljust=l, style="dashed", color="#555555", penwidth=1, fontsize=16, margin=16];
+G [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="242" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="240" CELLPADDING="7"><FONT POINT-SIZE="16"><B>母线电压遥测</B></FONT></TD></TR><HR/><TR><TD WIDTH="240" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">GENERATOR_STATUS（ID 373） →<BR/>busVoltage</FONT></TD></TR></TABLE>>];
+GP [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="150" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="148" CELLPADDING="7"><FONT POINT-SIZE="16"><B>母线告警参数</B></FONT></TD></TR><HR/><TR><TD WIDTH="148" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">COM_GEN_V_LOW /<BR/>COM_GEN_LOW_T</FONT></TD></TR></TABLE>>];
+A [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="188" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="186" CELLPADDING="7"><FONT POINT-SIZE="16"><B>母线低压告警</B></FONT></TD></TR><HR/><TR><TD WIDTH="186" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">GeneratorBusVoltageAlert</FONT></TD></TR></TABLE>>];
+}
+P -> F [style=invis, minlen=2];
+PAGE -> G [style=invis, minlen=2];
+}
+B -> P;
+FP -> P;
+P -> PAGE;
+FC -> PAGE;
+AI -> PAGE;
+F -> FI;
+G -> A;
+GP -> A;
+}

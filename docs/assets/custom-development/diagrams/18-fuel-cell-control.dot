@@ -1,0 +1,29 @@
+// Editable source for 18-fuel-cell-control.svg
+// Render with Graphviz: dot -Tsvg 18-fuel-cell-control.dot -o 18-fuel-cell-control.svg
+digraph Diagram {
+graph [rankdir=TB, bgcolor="white", splines=ortho, nodesep=0.38, ranksep=0.58, pad=0.18, compound=true, outputorder=edgesfirst, fontname="Microsoft YaHei", fontsize=18, forcelabels=true];
+node [shape=plain, fontname="Microsoft YaHei", fontcolor="#111111", color="#111111"];
+edge [color="#171717", penwidth=1, arrowsize=0.55, fontname="Microsoft YaHei", fontsize=12, fontcolor="#111111"];
+subgraph cluster_system {
+graph [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2" WIDTH="246"><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="18"><B>燃料电池控制请求与状态回传</B></FONT></TD></TR></TABLE>>, labelloc=t, labeljust=l, style="dashed", color="#111111", penwidth=1.8, margin=20];
+subgraph cluster_qgc {
+graph [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2" WIDTH="165"><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="16"><B>QGC 操作与请求管理</B></FONT></TD></TR></TABLE>>, labelloc=t, labeljust=l, style="dashed", color="#555555", penwidth=1, fontsize=16, margin=16];
+UI [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="146" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="144" CELLPADDING="7"><FONT POINT-SIZE="16"><B>设备控制入口</B></FONT></TD></TR><HR/><TR><TD WIDTH="144" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">电源详情页 FCS 操作</FONT></TD></TR></TABLE>>];
+M [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="192" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="190" CELLPADDING="7"><FONT POINT-SIZE="16"><B>控制请求管理</B></FONT></TD></TR><HR/><TR><TD WIDTH="190" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">FuelCellControllerManager</FONT></TD></TR></TABLE>>];
+}
+subgraph cluster_autopilot {
+graph [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2" WIDTH="170"><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="16"><B>飞控通信与 CAN 转发</B></FONT></TD></TR></TABLE>>, labelloc=t, labeljust=l, style="dashed", color="#555555", penwidth=1, fontsize=16, margin=16];
+FC [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="142" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="140" CELLPADDING="7"><FONT POINT-SIZE="16"><B>飞控通信桥接</B></FONT></TD></TR><HR/><TR><TD WIDTH="140" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">活动 Vehicle 的飞控</FONT></TD></TR></TABLE>>];
+}
+subgraph cluster_fcs {
+graph [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2" WIDTH="140"><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="16"><B>燃料电池设备执行</B></FONT></TD></TR></TABLE>>, labelloc=t, labeljust=l, style="dashed", color="#555555", penwidth=1, fontsize=16, margin=16];
+FCS [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="136" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="134" CELLPADDING="7"><FONT POINT-SIZE="16"><B>燃料电池控制器</B></FONT></TD></TR></TABLE>>];
+}
+}
+UI -> M;
+M -> FC [xlabel=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3" WIDTH="123" BGCOLOR="white"><TR><TD><FONT POINT-SIZE="12">ID61000 request_id</FONT></TD></TR></TABLE>>];
+FC -> FCS [xlabel=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3" WIDTH="66" BGCOLOR="white"><TR><TD><FONT POINT-SIZE="12">CAN 控制</FONT></TD></TR></TABLE>>];
+FCS -> FC [xlabel=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3" WIDTH="66" BGCOLOR="white"><TR><TD><FONT POINT-SIZE="12">CAN 状态</FONT></TD></TR></TABLE>>];
+FC -> M [xlabel=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3" WIDTH="148" BGCOLOR="white"><TR><TD><FONT POINT-SIZE="12">ID61001 状态和请求结果</FONT></TD></TR></TABLE>>];
+M -> UI [xlabel=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3" WIDTH="108" BGCOLOR="white"><TR><TD><FONT POINT-SIZE="12">statusChanged /<BR/>requestChanged</FONT></TD></TR></TABLE>>];
+}

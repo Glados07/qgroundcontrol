@@ -1,0 +1,39 @@
+// Editable source for 05-a8-camera-control.svg
+// Render with Graphviz: dot -Tsvg 05-a8-camera-control.dot -o 05-a8-camera-control.svg
+digraph Diagram {
+graph [rankdir=TB, bgcolor="white", splines=ortho, nodesep=0.38, ranksep=0.58, pad=0.18, compound=true, outputorder=edgesfirst, fontname="Microsoft YaHei", fontsize=18, forcelabels=true];
+node [shape=plain, fontname="Microsoft YaHei", fontcolor="#111111", color="#111111"];
+edge [color="#171717", penwidth=1, arrowsize=0.55, fontname="Microsoft YaHei", fontsize=12, fontcolor="#111111"];
+subgraph cluster_system {
+graph [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2" WIDTH="240"><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="18"><B>A8 相机控制与设备状态回读</B></FONT></TD></TR></TABLE>>, labelloc=t, labeljust=l, style="dashed", color="#111111", penwidth=1.8, margin=20];
+subgraph cluster_a8_inputs {
+graph [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2" WIDTH="156"><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="16"><B>操作输入与相机配置</B></FONT></TD></TR></TABLE>>, labelloc=t, labeljust=l, style="dashed", color="#555555", penwidth=1, fontsize=16, margin=16];
+Touch [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="115" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="113" CELLPADDING="7"><FONT POINT-SIZE="16"><B>触控操作</B></FONT></TD></TR><HR/><TR><TD WIDTH="113" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">一级相机栏触控</FONT></TD></TR></TABLE>>];
+RC [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="120" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="118" CELLPADDING="7"><FONT POINT-SIZE="16"><B>遥控变倍输入</B></FONT></TD></TR><HR/><TR><TD WIDTH="118" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">UniRC CH9</FONT></TD></TR></TABLE>>];
+Facts [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="166" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="164" CELLPADDING="7"><FONT POINT-SIZE="16"><B>相机配置</B></FONT></TD></TR><HR/><TR><TD WIDTH="164" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">GimbalControlSettings</FONT></TD></TR></TABLE>>];
+}
+subgraph cluster_a8_business {
+graph [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2" WIDTH="204"><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="16"><B>相机业务、倍率策略与状态</B></FONT></TD></TR></TABLE>>, labelloc=t, labeljust=l, style="dashed", color="#555555", penwidth=1, fontsize=16, margin=16];
+Manager [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="171" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="169" CELLPADDING="7"><FONT POINT-SIZE="16"><B>编排相机业务</B></FONT></TD></TR><HR/><TR><TD WIDTH="169" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">GimbalControlManager</FONT></TD></TR></TABLE>>];
+Policy [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="152" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="150" CELLPADDING="7"><FONT POINT-SIZE="16"><B>规划变倍目标</B></FONT></TD></TR><HR/><TR><TD WIDTH="150" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">A8MiniZoomPolicy /<BR/>ZoomStepPolicy</FONT></TD></TR></TABLE>>];
+Video [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="168" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="166" CELLPADDING="7"><FONT POINT-SIZE="16"><B>视频会话与图像输入</B></FONT></TD></TR><HR/><TR><TD WIDTH="166" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">Video 1 receiver /<BR/>视频项</FONT></TD></TR></TABLE>>];
+State [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="263" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="261" CELLPADDING="7"><FONT POINT-SIZE="16"><B>发布相机界面状态</B></FONT></TD></TR><HR/><TR><TD WIDTH="261" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">目标倍率、实测值、在线、SD、录制状态</FONT></TD></TR></TABLE>>];
+}
+subgraph cluster_a8_device_protocol {
+graph [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2" WIDTH="159"><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="16"><B>SIYI 协议与 A8 设备</B></FONT></TD></TR></TABLE>>, labelloc=t, labeljust=l, style="dashed", color="#555555", penwidth=1, fontsize=16, margin=16];
+SDK [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="152" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="150" CELLPADDING="7"><FONT POINT-SIZE="16"><B>编码、收发与解析</B></FONT></TD></TR><HR/><TR><TD WIDTH="150" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">SiyiSdk /<BR/>SiyiProtocol</FONT></TD></TR></TABLE>>];
+Device [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="214" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="212" CELLPADDING="7"><FONT POINT-SIZE="16"><B>A8 控制端点</B></FONT></TD></TR><HR/><TR><TD WIDTH="212" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">A8 UDP 192.168.144.25:37260</FONT></TD></TR></TABLE>>];
+}
+}
+Touch -> Manager;
+RC -> Manager;
+Facts -> Manager;
+Manager -> Policy;
+Policy -> Manager;
+Manager -> SDK;
+SDK -> Device;
+Device -> SDK;
+SDK -> Manager;
+Video -> Manager;
+Manager -> State;
+}

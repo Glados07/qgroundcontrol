@@ -1,0 +1,32 @@
+// Editable source for 24-settings-binding.svg
+// Render with Graphviz: dot -Tsvg 24-settings-binding.dot -o 24-settings-binding.svg
+digraph Diagram {
+graph [rankdir=TB, bgcolor="white", splines=ortho, nodesep=0.38, ranksep=0.58, pad=0.18, compound=true, outputorder=edgesfirst, fontname="Microsoft YaHei", fontsize=18, forcelabels=true];
+node [shape=plain, fontname="Microsoft YaHei", fontcolor="#111111", color="#111111"];
+edge [color="#171717", penwidth=1, arrowsize=0.55, fontname="Microsoft YaHei", fontsize=12, fontcolor="#111111"];
+subgraph cluster_system {
+graph [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2" WIDTH="228"><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="18"><B>设置持久化与运行状态绑定</B></FONT></TD></TR></TABLE>>, labelloc=t, labeljust=l, style="dashed", color="#111111", penwidth=1.8, margin=20];
+subgraph cluster_settings {
+graph [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2" WIDTH="172"><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="16"><B>配置定义与持久化存储</B></FONT></TD></TR></TABLE>>, labelloc=t, labeljust=l, style="dashed", color="#555555", penwidth=1, fontsize=16, margin=16];
+A [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="151" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="149" CELLPADDING="7"><FONT POINT-SIZE="16"><B>定义配置元数据</B></FONT></TD></TR><HR/><TR><TD WIDTH="149" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">SettingsGroup JSON</FONT></TD></TR></TABLE>>];
+B [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="123" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="121" CELLPADDING="7"><FONT POINT-SIZE="16"><B>创建配置对象</B></FONT></TD></TR><HR/><TR><TD WIDTH="121" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">SettingsGroup /<BR/>SettingsFact</FONT></TD></TR></TABLE>>];
+C [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="136" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="134" CELLPADDING="7"><FONT POINT-SIZE="16"><B>保存与恢复设置</B></FONT></TD></TR><HR/><TR><TD WIDTH="134" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">QSettings 持久值</FONT></TD></TR></TABLE>>];
+}
+subgraph cluster_ui {
+graph [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2" WIDTH="156"><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="16"><B>界面编辑与状态显示</B></FONT></TD></TR></TABLE>>, labelloc=t, labeljust=l, style="dashed", color="#555555", penwidth=1, fontsize=16, margin=16];
+D [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="120" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="118" CELLPADDING="7"><FONT POINT-SIZE="16"><B>编辑共享配置</B></FONT></TD></TR><HR/><TR><TD WIDTH="118" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">QML Fact 控件</FONT></TD></TR></TABLE>>];
+G [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="120" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="118" CELLPADDING="7"><FONT POINT-SIZE="16"><B>更新界面状态</B></FONT></TD></TR><HR/><TR><TD WIDTH="118" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">QML 状态显示</FONT></TD></TR></TABLE>>];
+}
+subgraph cluster_runtime {
+graph [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2" WIDTH="188"><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="16"><B>配置应用与设备状态处理</B></FONT></TD></TR></TABLE>>, labelloc=t, labeljust=l, style="dashed", color="#555555", penwidth=1, fontsize=16, margin=16];
+E [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="143" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="141" CELLPADDING="7"><FONT POINT-SIZE="16"><B>应用配置变化</B></FONT></TD></TR><HR/><TR><TD WIDTH="141" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">Manager /<BR/>Controller 更新配置</FONT></TD></TR></TABLE>>];
+F [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="168" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="166" CELLPADDING="7"><FONT POINT-SIZE="16"><B>接收运行状态与回执</B></FONT></TD></TR><HR/><TR><TD WIDTH="166" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">运行状态与设备回执</FONT></TD></TR></TABLE>>];
+}
+}
+A -> B;
+B -> C [dir=both];
+B -> D [dir=both];
+B -> E [xlabel=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3" WIDTH="117" BGCOLOR="white"><TR><TD><FONT POINT-SIZE="12">rawValueChanged</FONT></TD></TR></TABLE>>];
+E -> F;
+F -> G;
+}

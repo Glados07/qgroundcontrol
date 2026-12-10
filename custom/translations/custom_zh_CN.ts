@@ -471,6 +471,30 @@
         <source>Rouke</source>
         <translation>Rouke</translation>
     </message>
+    <message>
+        <source>Expand link settings</source>
+        <translation>展开链路设置</translation>
+    </message>
+    <message>
+        <source>Collapse link settings</source>
+        <translation>收起链路设置</translation>
+    </message>
+    <message>
+        <source>Comms</source>
+        <translation>通信</translation>
+    </message>
+    <message>
+        <source>Video</source>
+        <translation>视频</translation>
+    </message>
+    <message>
+        <source>Communication link</source>
+        <translation>通信链路</translation>
+    </message>
+    <message>
+        <source>Video link</source>
+        <translation>视频链路</translation>
+    </message>
 </context>
 <context>
     <name>GimbalControlSettingsGroup</name>
@@ -2318,6 +2342,120 @@
         <location filename="../src/UI/AppSettings/GeneralSettings.qml" line="170"/>
         <source>Update Online on Every Connection</source>
         <translation>每次连接时联网更新</translation>
+    </message>
+</context>
+<context>
+    <name>FlyViewLinkSettings</name>
+    <message>
+        <source>Communication link</source>
+        <translation>通信链路</translation>
+    </message>
+    <message>
+        <source>Video link</source>
+        <translation>视频链路</translation>
+    </message>
+    <message>
+        <source>Selected</source>
+        <translation>已选择</translation>
+    </message>
+    <message>
+        <source>Connect</source>
+        <translation>连接</translation>
+    </message>
+    <message>
+        <source>Close settings</source>
+        <translation>关闭设置</translation>
+    </message>
+    <message>
+        <source>Follows the communication link</source>
+        <translation>随通信链路切换</translation>
+    </message>
+    <message>
+        <source>Link unavailable</source>
+        <translation>链路不可用</translation>
+    </message>
+    <message>
+        <source>Comms</source>
+        <translation>通信</translation>
+    </message>
+    <message>
+        <source>Video</source>
+        <translation>视频</translation>
+    </message>
+    <message>
+        <source>RTSP URL 1</source>
+        <translation>RTSP地址1</translation>
+    </message>
+    <message>
+        <source>RTSP URL 2</source>
+        <translation>RTSP地址2</translation>
+    </message>
+</context>
+<context>
+    <name>FlyViewLinkController</name>
+    <message>
+        <source>Port 14550 is used by another automatic UDP connection</source>
+        <translation>其他自动 UDP 链路正在使用端口 14550</translation>
+    </message>
+    <message>
+        <source>Connected; select 4G to enable remote control</source>
+        <translation>已连接，点击 4G 启用遥控转发</translation>
+    </message>
+    <message>
+        <source>Not connected</source>
+        <translation>未连接</translation>
+    </message>
+    <message>
+        <source>Automatic UDP connection changed; select the link again</source>
+        <translation>自动 UDP 配置已变更，请重新选择链路</translation>
+    </message>
+    <message>
+        <source>Conflicting UDP link: %1</source>
+        <translation>UDP 链路冲突：%1</translation>
+    </message>
+    <message>
+        <source>Switching link</source>
+        <translation>正在切换链路</translation>
+    </message>
+    <message>
+        <source>Waiting for flight controller heartbeat</source>
+        <translation>等待飞控心跳</translation>
+    </message>
+    <message>
+        <source>Connecting</source>
+        <translation>正在连接</translation>
+    </message>
+    <message>
+        <source>Disconnected; select the link to reconnect</source>
+        <translation>已断开，点击链路重新连接</translation>
+    </message>
+    <message>
+        <source>Connection failed: %1</source>
+        <translation>连接失败：%1</translation>
+    </message>
+    <message>
+        <source>Could not create the communication link</source>
+        <translation>无法创建通信链路</translation>
+    </message>
+    <message>
+        <source>Multiple flight controllers detected; check the link routing</source>
+        <translation>检测到多个飞控，请检查链路路由</translation>
+    </message>
+    <message>
+        <source>Connected</source>
+        <translation>已连接</translation>
+    </message>
+    <message>
+        <source>The previous link is still disconnecting; retry shortly</source>
+        <translation>原链路正在断开，请稍后重试</translation>
+    </message>
+    <message>
+        <source>No flight controller heartbeat; check the link</source>
+        <translation>未收到飞控心跳，请检查链路</translation>
+    </message>
+    <message>
+        <source>Flight controller heartbeat lost</source>
+        <translation>飞控心跳已中断</translation>
     </message>
 </context>
 </TS>

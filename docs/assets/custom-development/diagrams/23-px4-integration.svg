@@ -1,0 +1,147 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680pt" height="638pt" viewBox="0.00 0.00 680.00 638.00" role="img" aria-label="PX4 产品插件与设备设置组件">
+<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(12.96 624.96)">
+<title>Diagram</title>
+<polygon fill="white" stroke="none" points="-12.96,12.96 -12.96,-624.96 666.96,-624.96 666.96,12.96 -12.96,12.96" />
+<g id="clust1" class="cluster">
+<title>cluster_system</title>
+<polygon fill="white" stroke="#111111" stroke-width="1.8" stroke-dasharray="5,2" points="8,-8 8,-604 646,-604 646,-8 8,-8" />
+
+</g>
+<g id="clust2" class="cluster">
+<title>cluster_firmware</title>
+<polygon fill="white" stroke="#555555" stroke-dasharray="5,2" points="28,-422.4 28,-550.4 626,-550.4 626,-422.4 28,-422.4" />
+
+</g>
+<g id="clust4" class="cluster">
+<title>cluster_autopilot</title>
+<polygon fill="white" stroke="#555555" stroke-dasharray="5,2" points="173,-270.8 173,-414.4 626,-414.4 626,-270.8 173,-270.8" />
+
+</g>
+<g id="clust6" class="cluster">
+<title>cluster_components</title>
+<polygon fill="white" stroke="#555555" stroke-dasharray="5,2" points="255,-28 255,-262.8 610,-262.8 610,-28 255,-28" />
+
+</g>
+
+<g id="edge1" class="edge">
+<title>A-&gt;B</title>
+<path fill="none" stroke="#171717" d="M171.47,-471C171.47,-471 191.53,-471 191.53,-471" />
+<polygon fill="#171717" stroke="#171717" points="191.53,-472.93 197.03,-471 191.53,-469.08 191.53,-472.93" />
+</g>
+
+<g id="edge2" class="edge">
+<title>B-&gt;C</title>
+<path fill="none" stroke="#171717" d="M413.25,-471C413.25,-471 433.68,-471 433.68,-471" />
+<polygon fill="#171717" stroke="#171717" points="433.68,-472.93 439.18,-471 433.68,-469.08 433.68,-472.93" />
+</g>
+
+<g id="edge3" class="edge">
+<title>C-&gt;D</title>
+<path fill="none" stroke="#171717" d="M525.00,-438.49 L525.00,-372.24 L278.75,-372.24 L278.75,-366.24" />
+<polygon fill="#171717" stroke="#171717" points="280.68,-366.24 278.75,-360.74 276.83,-366.24 280.68,-366.24" />
+</g>
+
+<g id="edge4" class="edge">
+<title>D-&gt;E</title>
+<path fill="none" stroke="#171717" d="M358.68,-327C358.68,-327 379.31,-327 379.31,-327" />
+<polygon fill="#171717" stroke="#171717" points="379.31,-328.93 384.81,-327 379.31,-325.08 379.31,-328.93" />
+</g>
+
+<g id="edge5" class="edge">
+<title>E-&gt;F</title>
+<path fill="none" stroke="#171717" d="M498,-286.94C498,-286.94 498,-222.33 498,-222.33" />
+<polygon fill="#171717" stroke="#171717" points="499.93,-222.33 498,-216.83 496.08,-222.33 499.93,-222.33" />
+
+
+</g>
+
+<g id="edge6" class="edge">
+<title>F-&gt;G</title>
+<path fill="none" stroke="#171717" d="M428,-151.04C428,-119.46 428,-76 428,-76 428,-76 413.92,-76 413.92,-76" />
+<polygon fill="#171717" stroke="#171717" points="413.92,-74.08 408.42,-76 413.92,-77.93 413.92,-74.08" />
+
+
+</g>
+
+<g id="edge7" class="edge">
+<title>F-&gt;H</title>
+<path fill="none" stroke="#171717" d="M504,-150.87C504,-150.87 504,-115.64 504,-115.64" />
+<polygon fill="#171717" stroke="#171717" points="505.93,-115.64 504,-110.14 502.08,-115.64 505.93,-115.64" />
+
+
+</g>
+
+<g id="node1" class="node">
+<title>A</title>
+<polygon fill="white" stroke="none" points="44.5,-438.4 44.5,-503.2 171.5,-503.2 171.5,-438.4 44.5,-438.4" />
+<polygon fill="#111111" stroke="#111111" points="44.5,-469 44.5,-469 171.5,-469 171.5,-469 44.5,-469" />
+<polygon fill="none" stroke="#111111" points="44.5,-438.4 44.5,-503.2 171.5,-503.2 171.5,-438.4 44.5,-438.4" />
+<text xml:space="preserve" text-anchor="middle" x="108" y="-481.8" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="96" lengthAdjust="spacingAndGlyphs">识别飞控固件</text>
+<text xml:space="preserve" text-anchor="middle" x="108" y="-449" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="102.977" lengthAdjust="spacingAndGlyphs">Vehicle 识别 PX4</text>
+</g>
+
+<g id="node2" class="node">
+<title>B</title>
+<polygon fill="white" stroke="none" points="198.5,-438.4 198.5,-503.2 413.5,-503.2 413.5,-438.4 198.5,-438.4" />
+<polygon fill="#111111" stroke="#111111" points="198.5,-469 198.5,-469 413.5,-469 413.5,-469 198.5,-469" />
+<polygon fill="none" stroke="#111111" points="198.5,-438.4 198.5,-503.2 413.5,-503.2 413.5,-438.4 198.5,-438.4" />
+<text xml:space="preserve" text-anchor="middle" x="306" y="-481.8" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="128" lengthAdjust="spacingAndGlyphs">选择产品插件工厂</text>
+<text xml:space="preserve" text-anchor="middle" x="306" y="-449" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="190.746" lengthAdjust="spacingAndGlyphs">CustomFirmwarePluginFactory</text>
+</g>
+
+<g id="node3" class="node">
+<title>C</title>
+<polygon fill="white" stroke="none" points="440.5,-438.4 440.5,-503.2 609.5,-503.2 609.5,-438.4 440.5,-438.4" />
+<polygon fill="#111111" stroke="#111111" points="440.5,-469 440.5,-469 609.5,-469 609.5,-469 440.5,-469" />
+<polygon fill="none" stroke="#111111" points="440.5,-438.4 440.5,-503.2 609.5,-503.2 609.5,-438.4 440.5,-438.4" />
+<text xml:space="preserve" text-anchor="middle" x="525" y="-481.8" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="96" lengthAdjust="spacingAndGlyphs">创建固件插件</text>
+<text xml:space="preserve" text-anchor="middle" x="525" y="-449" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="144.996" lengthAdjust="spacingAndGlyphs">CustomFirmwarePlugin</text>
+</g>
+
+<g id="node4" class="node">
+<title>D</title>
+<polygon fill="white" stroke="none" points="189,-294.6 189,-359.4 359,-359.4 359,-294.6 189,-294.6" />
+<polygon fill="#111111" stroke="#111111" points="189,-325.2 189,-325.2 359,-325.2 359,-325.2 189,-325.2" />
+<polygon fill="none" stroke="#111111" points="189,-294.6 189,-359.4 359,-359.4 359,-294.6 189,-294.6" />
+<text xml:space="preserve" text-anchor="middle" x="274" y="-338" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="128" lengthAdjust="spacingAndGlyphs">创建设备配置插件</text>
+<text xml:space="preserve" text-anchor="middle" x="274" y="-305.2" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="145.5" lengthAdjust="spacingAndGlyphs">CustomAutoPilotPlugin</text>
+</g>
+
+<g id="node5" class="node">
+<title>E</title>
+<polygon fill="white" stroke="none" points="386,-286.8 386,-367.2 610,-367.2 610,-286.8 386,-286.8" />
+<polygon fill="#111111" stroke="#111111" points="386,-333 386,-333 610,-333 610,-333 386,-333" />
+<polygon fill="none" stroke="#111111" points="386,-286.8 386,-367.2 610,-367.2 610,-286.8 386,-286.8" />
+<text xml:space="preserve" text-anchor="middle" x="498" y="-345.8" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="128" lengthAdjust="spacingAndGlyphs">检查参数就绪状态</text>
+<text xml:space="preserve" text-anchor="middle" x="498" y="-313" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="109.238" lengthAdjust="spacingAndGlyphs">parametersReady</text>
+<text xml:space="preserve" text-anchor="middle" x="498" y="-297.4" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="199.223" lengthAdjust="spacingAndGlyphs">且 !_incorrectParameterVersion?</text>
+</g>
+
+<g id="node6" class="node">
+<title>F</title>
+<polygon fill="white" stroke="none" points="422,-150.8 422,-215.6 574,-215.6 574,-150.8 422,-150.8" />
+<polygon fill="#111111" stroke="#111111" points="422,-181.4 422,-181.4 574,-181.4 574,-181.4 422,-181.4" />
+<polygon fill="none" stroke="#111111" points="422,-150.8 422,-215.6 574,-215.6 574,-150.8 422,-150.8" />
+<text xml:space="preserve" text-anchor="middle" x="498" y="-194.2" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="128" lengthAdjust="spacingAndGlyphs">读取高级界面开关</text>
+<text xml:space="preserve" text-anchor="middle" x="498" y="-161.4" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="49.5" lengthAdjust="spacingAndGlyphs">高级 UI?</text>
+</g>
+
+<g id="node7" class="node">
+<title>G</title>
+<polygon fill="white" stroke="none" points="271,-44 271,-108.8 407,-108.8 407,-44 271,-44" />
+<polygon fill="#111111" stroke="#111111" points="271,-74.6 271,-74.6 407,-74.6 407,-74.6 271,-74.6" />
+<polygon fill="none" stroke="#111111" points="271,-44 271,-108.8 407,-108.8 407,-44 271,-44" />
+<text xml:space="preserve" text-anchor="middle" x="339" y="-87.4" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="112" lengthAdjust="spacingAndGlyphs">生成安全设置页</text>
+<text xml:space="preserve" text-anchor="middle" x="339" y="-54.6" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="38.5" lengthAdjust="spacingAndGlyphs">Safety</text>
+</g>
+
+<g id="node8" class="node">
+<title>H</title>
+<polygon fill="white" stroke="none" points="434,-44 434,-108.8 594,-108.8 594,-44 434,-44" />
+<polygon fill="#111111" stroke="#111111" points="434,-74.6 434,-74.6 594,-74.6 594,-74.6 434,-74.6" />
+<polygon fill="none" stroke="#111111" points="434,-44 434,-108.8 594,-108.8 594,-44 434,-44" />
+<text xml:space="preserve" text-anchor="middle" x="514" y="-87.4" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="128" lengthAdjust="spacingAndGlyphs">生成完整设备设置</text>
+<text xml:space="preserve" text-anchor="middle" x="514" y="-54.6" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="135.742" lengthAdjust="spacingAndGlyphs">完整 PX4 设备组件列表</text>
+</g>
+<g class="diagram-headings"><rect x="15" y="-601.3" width="244.49199999999996" height="24" fill="white" /><text xml:space="preserve" text-anchor="start" x="18" y="-582.8" font-family="Microsoft YaHei" font-weight="bold" font-size="18.00" textLength="238.492" lengthAdjust="spacingAndGlyphs">PX4 产品插件与设备设置组件</text><rect x="35" y="-547.5" width="182" height="21.75" fill="white" /><text xml:space="preserve" text-anchor="start" x="38" y="-531" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" textLength="176" lengthAdjust="spacingAndGlyphs">固件识别与产品插件创建</text><rect x="180" y="-411.5" width="182" height="21.75" fill="white" /><text xml:space="preserve" text-anchor="start" x="183" y="-395" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" textLength="176" lengthAdjust="spacingAndGlyphs">自动驾驶插件与参数状态</text><rect x="262" y="-259.9" width="134" height="21.74999999999997" fill="white" /><text xml:space="preserve" text-anchor="start" x="265" y="-243.4" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" textLength="128" lengthAdjust="spacingAndGlyphs">设备设置页面生成</text></g><g class="wire-labels"><g data-edge="E-&gt;F"><polygon fill="white" stroke="none" points="474,-254.64 474,-275.04 498,-275.04 498,-254.64 474,-254.64" /><text xml:space="preserve" text-anchor="middle" x="486" y="-260.04" font-family="Microsoft YaHei" font-size="12.00" fill="#111111" textLength="12" lengthAdjust="spacingAndGlyphs">是</text></g><g data-edge="F-&gt;G" transform="translate(-4 -28)"><polygon fill="white" stroke="none" points="410,-86.08 410,-106.48 434,-106.48 434,-86.08 410,-86.08" /><text xml:space="preserve" text-anchor="middle" x="422" y="-91.48" font-family="Microsoft YaHei" font-size="12.00" fill="#111111" textLength="12" lengthAdjust="spacingAndGlyphs">否</text></g><g data-edge="F-&gt;H" transform="translate(-4 -4)"><polygon fill="white" stroke="none" points="480,-112.85 480,-133.25 504,-133.25 504,-112.85 480,-112.85" /><text xml:space="preserve" text-anchor="middle" x="492" y="-118.25" font-family="Microsoft YaHei" font-size="12.00" fill="#111111" textLength="12" lengthAdjust="spacingAndGlyphs">是</text></g></g></g>
+</svg>

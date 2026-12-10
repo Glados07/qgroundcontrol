@@ -37,6 +37,9 @@ Item {
     property bool _a8Enabled: Boolean(_gimbalManager && _gimbalManager.enabled)
     property bool _roukeEnabled: Boolean(_roukeManager && _roukeManager.enabled)
     property bool _usePrivateCameraControl: _a8Enabled || _roukeEnabled
+    property var _linkController: QGroundControl.corePlugin
+                                 ? (QGroundControl.corePlugin.flyViewLinkController || null) : null
+    readonly property bool _linkSettingsExpanded: linkSettingsPopup.visible
     property int _selectedCamera: 0 // 0: A8 Mini, 1: Rouke
     property bool _cameraControlsExpanded: false
     readonly property string _mainViewKey: typeof _cameraMainViewKey !== "undefined"
@@ -79,13 +82,36 @@ Item {
     on_UsePrivateCameraControlChanged: if (!_usePrivateCameraControl) _cameraControlsExpanded = false
     on_CameraControlsExpandedChanged: {
         if (_cameraControlsExpanded) {
+            linkSettingsPopup.close()
             syncCameraToMainView()
         } else if (cameraControlLoader.item
                 && typeof cameraControlLoader.item.closeTransientUi === "function") {
             cameraControlLoader.item.closeTransientUi()
         }
     }
+    onVisibleChanged: if (!visible) linkSettingsPopup.close()
+    on_LinkControllerChanged: if (!_linkController) linkSettingsPopup.close()
+    function toggleLinkSettings() {
+        if (linkSettingsPopup.visible) {
+            linkSettingsPopup.close()
+        } else {
+            _cameraControlsExpanded = false
+            linkSettingsPopup.showPage(0)
+        }
+    }
     Component.onCompleted: syncCameraToMainView()
+
+    CustomFlightDisplay.FlyViewLinkSettings {
+        id: linkSettingsPopup
+        manager: root._linkController
+        primaryVideoFact: QGroundControl.settingsManager && QGroundControl.settingsManager.videoSettings
+                          ? QGroundControl.settingsManager.videoSettings.rtspUrl : null
+        secondaryVideoFact: QGroundControl.corePlugin && QGroundControl.corePlugin.videoCustomSettings
+                            ? QGroundControl.corePlugin.videoCustomSettings.secondaryRtspUrl : null
+        anchorItem: entryColumn
+        toggleItem: linkPanelToggle
+        boundsItem: typeof _cameraSettingsBounds !== "undefined" ? _cameraSettingsBounds : root
+    }
 
     ColumnLayout {
         id: contentLayout
@@ -107,11 +133,11 @@ Item {
         RowLayout {
             id: cameraControlDock
             objectName: "cameraControlDock"
-            visible: root._usePrivateCameraControl
+            visible: root._usePrivateCameraControl || Boolean(root._linkController)
             Layout.alignment: Qt.AlignTop | Qt.AlignRight
             Layout.preferredWidth: implicitWidth
             Layout.preferredHeight: implicitHeight
-            Layout.minimumHeight: Math.min(cameraPanelToggle.implicitHeight, implicitHeight)
+            Layout.minimumHeight: Math.min(entryColumn.implicitHeight, implicitHeight)
             Layout.maximumHeight: implicitHeight
             Layout.fillHeight: true
             spacing: ScreenTools.defaultFontPixelHeight * 0.35
@@ -208,22 +234,49 @@ Item {
                 }
             }
 
-            CustomFlightDisplay.CameraControlButton {
-                id: cameraPanelToggle
-                objectName: "cameraPanelToggle"
+            ColumnLayout {
+                id: entryColumn
+                objectName: "cameraSettingsEntries"
                 Layout.alignment: Qt.AlignTop | Qt.AlignRight
-                Layout.preferredWidth: implicitWidth
-                Layout.preferredHeight: implicitHeight
-                Layout.minimumWidth: implicitWidth
-                Layout.minimumHeight: implicitHeight
-                iconName: "camera"
-                text: root._cameraControlsExpanded ? qsTr("Collapse camera controls") : qsTr("Expand camera controls")
-                checked: root._cameraControlsExpanded
-                onClicked: root._cameraControlsExpanded = !root._cameraControlsExpanded
-                background: Rectangle {
-                    radius: ScreenTools.defaultFontPixelHeight * 0.4
-                    color: cameraPanelToggle.down ? "#c5e1e9" : "#ccf5f7fa"
-                    border.color: cameraPanelToggle.checked || cameraPanelToggle.visualFocus ? "#7dabb9" : "#cbd5df"
+                spacing: ScreenTools.defaultFontPixelHeight * 0.35
+
+                CustomFlightDisplay.CameraControlButton {
+                    id: cameraPanelToggle
+                    objectName: "cameraPanelToggle"
+                    visible: root._usePrivateCameraControl
+                    Layout.alignment: Qt.AlignTop | Qt.AlignRight
+                    Layout.preferredWidth: implicitWidth
+                    Layout.preferredHeight: implicitHeight
+                    Layout.minimumWidth: implicitWidth
+                    Layout.minimumHeight: implicitHeight
+                    iconName: "camera"
+                    text: root._cameraControlsExpanded ? qsTr("Collapse camera controls") : qsTr("Expand camera controls")
+                    checked: root._cameraControlsExpanded
+                    onClicked: root._cameraControlsExpanded = !root._cameraControlsExpanded
+                    background: Rectangle {
+                        radius: ScreenTools.defaultFontPixelHeight * 0.4
+                        color: cameraPanelToggle.down ? "#c5e1e9" : "#ccf5f7fa"
+                        border.color: cameraPanelToggle.checked || cameraPanelToggle.visualFocus ? "#7dabb9" : "#cbd5df"
+                    }
+                }
+                CustomFlightDisplay.CameraControlButton {
+                    id: linkPanelToggle
+                    objectName: "linkPanelToggle"
+                    Layout.alignment: Qt.AlignTop | Qt.AlignRight
+                    Layout.preferredWidth: implicitWidth
+                    Layout.preferredHeight: implicitHeight
+                    Layout.minimumWidth: implicitWidth
+                    Layout.minimumHeight: implicitHeight
+                    iconName: "gear"
+                    text: root._linkSettingsExpanded ? qsTr("Collapse link settings") : qsTr("Expand link settings")
+                    checked: root._linkSettingsExpanded
+                    enabled: Boolean(root._linkController)
+                    onClicked: root.toggleLinkSettings()
+                    background: Rectangle {
+                        radius: ScreenTools.defaultFontPixelHeight * 0.4
+                        color: linkPanelToggle.down ? "#c5e1e9" : "#ccf5f7fa"
+                        border.color: linkPanelToggle.checked || linkPanelToggle.visualFocus ? "#7dabb9" : "#cbd5df"
+                    }
                 }
             }
         }

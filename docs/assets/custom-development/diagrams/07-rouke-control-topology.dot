@@ -1,0 +1,40 @@
+// Editable source for 07-rouke-control-topology.svg
+// Render with Graphviz: dot -Tsvg 07-rouke-control-topology.dot -o 07-rouke-control-topology.svg
+digraph Diagram {
+graph [rankdir=TB, bgcolor="white", splines=ortho, nodesep=0.38, ranksep=0.58, pad=0.18, compound=true, outputorder=edgesfirst, fontname="Microsoft YaHei", fontsize=18, forcelabels=true];
+node [shape=plain, fontname="Microsoft YaHei", fontcolor="#111111", color="#111111"];
+edge [color="#171717", penwidth=1, arrowsize=0.55, fontname="Microsoft YaHei", fontsize=12, fontcolor="#111111"];
+subgraph cluster_system {
+graph [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2" WIDTH="309"><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="18"><B>Rouke 控制、独立校时与视频数据链</B></FONT></TD></TR></TABLE>>, labelloc=t, labeljust=l, style="dashed", color="#111111", penwidth=1.8, margin=20];
+subgraph cluster_rouke_business {
+graph [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2" WIDTH="165"><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="16"><B>QGC 操作与业务编排</B></FONT></TD></TR></TABLE>>, labelloc=t, labeljust=l, style="dashed", color="#555555", penwidth=1, fontsize=16, margin=16];
+UI [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="152" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="150" CELLPADDING="7"><FONT POINT-SIZE="16"><B>相机栏与参数设置</B></FONT></TD></TR><HR/><TR><TD WIDTH="150" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">一级栏 /<BR/>四页设置</FONT></TD></TR></TABLE>>];
+Manager [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="166" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="164" CELLPADDING="7"><FONT POINT-SIZE="16"><B>编排载荷业务</B></FONT></TD></TR><HR/><TR><TD WIDTH="164" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">RoukeControlManager</FONT></TD></TR></TABLE>>];
+SDK [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="152" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="150" CELLPADDING="7"><FONT POINT-SIZE="16"><B>接收载荷遥控输入</B></FONT></TD></TR><HR/><TR><TD WIDTH="150" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">UniRC CH11～CH14</FONT></TD></TR></TABLE>>];
+Gimbal [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="171" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="169" CELLPADDING="7"><FONT POINT-SIZE="16"><B>生成云台控制请求</B></FONT></TD></TR><HR/><TR><TD WIDTH="169" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">RoukeGimbalController</FONT></TD></TR></TABLE>>];
+}
+subgraph cluster_rouke_transport {
+graph [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2" WIDTH="156"><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="16"><B>控制协议与视频接收</B></FONT></TD></TR></TABLE>>, labelloc=t, labeljust=l, style="dashed", color="#555555", penwidth=1, fontsize=16, margin=16];
+Controller [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="176" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="174" CELLPADDING="7"><FONT POINT-SIZE="16"><B>管理载荷协议事务</B></FONT></TD></TR><HR/><TR><TD WIDTH="174" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">RoukePayloadController</FONT></TD></TR></TABLE>>];
+Protocol [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="158" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="156" CELLPADDING="7"><FONT POINT-SIZE="16"><B>封装与解析 53022</B></FONT></TD></TR><HR/><TR><TD WIDTH="156" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">RoukeProtocol /<BR/>MAVLink 2 ID53022</FONT></TD></TR></TABLE>>];
+Dual [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="206" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="204" CELLPADDING="7"><FONT POINT-SIZE="16"><B>接收第二路视频</B></FONT></TD></TR><HR/><TR><TD WIDTH="204" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">DualVideoManager：Video 2</FONT></TD></TR></TABLE>>];
+}
+subgraph cluster_rouke_services {
+graph [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2" WIDTH="156"><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="16"><B>机载设备与通信服务</B></FONT></TD></TR></TABLE>>, labelloc=t, labeljust=l, style="dashed", color="#555555", penwidth=1, fontsize=16, margin=16];
+Computer [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="152" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="150" CELLPADDING="7"><FONT POINT-SIZE="16"><B>转发设备控制消息</B></FONT></TD></TR><HR/><TR><TD WIDTH="150" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">机载电脑路由</FONT></TD></TR></TABLE>>];
+Payload [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="136" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="134" CELLPADDING="7"><FONT POINT-SIZE="16"><B>载荷设备控制端</B></FONT></TD></TR><HR/><TR><TD WIDTH="134" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">载荷设备 psdk</FONT></TD></TR></TABLE>>];
+TimeService [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="187" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="185" CELLPADDING="7"><FONT POINT-SIZE="16"><B>机载电脑独立校时</B></FONT></TD></TR><HR/><TR><TD WIDTH="185" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">机载电脑 ai-box-time-sync</FONT></TD></TR></TABLE>>];
+Camera [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="147" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="145" CELLPADDING="7"><FONT POINT-SIZE="16"><B>载荷视频流输出</B></FONT></TD></TR><HR/><TR><TD WIDTH="145" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">载荷 RTSP 8554/live</FONT></TD></TR></TABLE>>];
+}
+}
+UI -> Manager;
+SDK -> Gimbal;
+Gimbal -> Controller;
+Manager -> Controller;
+Controller -> Protocol;
+Protocol -> Computer [xlabel=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3" WIDTH="129" BGCOLOR="white"><TR><TD><FONT POINT-SIZE="12">UDP：控制端口 8888</FONT></TD></TR></TABLE>>, dir=both];
+Computer -> Payload [dir=both];
+Protocol -> TimeService [xlabel=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3" WIDTH="160" BGCOLOR="white"><TR><TD><FONT POINT-SIZE="12">UDP：独立校时端口 14603</FONT></TD></TR></TABLE>>, dir=both];
+Camera -> Dual;
+Dual -> Manager;
+}

@@ -1,0 +1,41 @@
+// Editable source for 15-unirc-dispatch.svg
+// Render with Graphviz: dot -Tsvg 15-unirc-dispatch.dot -o 15-unirc-dispatch.svg
+digraph Diagram {
+graph [rankdir=TB, bgcolor="white", splines=ortho, nodesep=0.38, ranksep=0.58, pad=0.18, compound=true, outputorder=edgesfirst, fontname="Microsoft YaHei", fontsize=18, forcelabels=true];
+node [shape=plain, fontname="Microsoft YaHei", fontcolor="#111111", color="#111111"];
+edge [color="#171717", penwidth=1, arrowsize=0.55, fontname="Microsoft YaHei", fontsize=12, fontcolor="#111111"];
+subgraph cluster_system {
+graph [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2" WIDTH="271"><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="18"><B>UniRC 遥控通道与图传遥测分发</B></FONT></TD></TR></TABLE>>, labelloc=t, labeljust=l, style="dashed", color="#111111", penwidth=1.8, margin=20];
+subgraph cluster_sdk {
+graph [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2" WIDTH="211"><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="16"><B>SDK 接收、解析与链路状态</B></FONT></TD></TR></TABLE>>, labelloc=t, labeljust=l, style="dashed", color="#555555", penwidth=1, fontsize=16, margin=16];
+Transport [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="179" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="177" CELLPADDING="7"><FONT POINT-SIZE="16"><B>接收遥控器 SDK 数据</B></FONT></TD></TR><HR/><TR><TD WIDTH="177" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">UART2 /<BR/>Bluetooth</FONT></TD></TR></TABLE>>];
+Parser [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="203" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="201" CELLPADDING="7"><FONT POINT-SIZE="16"><B>解析 SDK 数据帧</B></FONT></TD></TR><HR/><TR><TD WIDTH="201" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">UniRcProtocol::StreamParser</FONT></TD></TR></TABLE>>];
+Controller [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="174" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="172" CELLPADDING="7"><FONT POINT-SIZE="16"><B>分发原始通道值</B></FONT></TD></TR><HR/><TR><TD WIDTH="172" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">UniRcChannelController</FONT></TD></TR></TABLE>>];
+Link [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="172" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="170" CELLPADDING="7"><FONT POINT-SIZE="16"><B>更新图传强度与质量</B></FONT></TD></TR><HR/><TR><TD WIDTH="170" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">UniRcLinkStatus：强度 /<BR/>质量</FONT></TD></TR></TABLE>>];
+}
+subgraph cluster_a8 {
+graph [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2" WIDTH="183"><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="16"><B>A8 变倍与共享姿态控制</B></FONT></TD></TR></TABLE>>, labelloc=t, labeljust=l, style="dashed", color="#555555", penwidth=1, fontsize=16, margin=16];
+A8 [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="168" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="166" CELLPADDING="7"><FONT POINT-SIZE="16"><B>识别变倍与姿态操作</B></FONT></TD></TR><HR/><TR><TD WIDTH="166" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">UniRcChannelPolicy</FONT></TD></TR></TABLE>>];
+Zoom [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="120" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="118" CELLPADDING="7"><FONT POINT-SIZE="16"><B>执行连续变倍</B></FONT></TD></TR><HR/><TR><TD WIDTH="118" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">A8 连续变倍</FONT></TD></TR></TABLE>>];
+Center [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="168" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="166" CELLPADDING="7"><FONT POINT-SIZE="16"><B>协调回中与俯视动作</B></FONT></TD></TR><HR/><TR><TD WIDTH="166" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">共享姿态协调器</FONT></TD></TR></TABLE>>];
+}
+subgraph cluster_rouke {
+graph [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2" WIDTH="180"><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="16"><B>Rouke 三轴与回中控制</B></FONT></TD></TR></TABLE>>, labelloc=t, labeljust=l, style="dashed", color="#555555", penwidth=1, fontsize=16, margin=16];
+Rouke [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="171" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="169" CELLPADDING="7"><FONT POINT-SIZE="16"><B>计算三轴速度与回中</B></FONT></TD></TR><HR/><TR><TD WIDTH="169" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">RoukeGimbalController</FONT></TD></TR></TABLE>>];
+Relay [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="171" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="169" CELLPADDING="7"><FONT POINT-SIZE="16"><B>发送载荷控制报文</B></FONT></TD></TR><HR/><TR><TD WIDTH="169" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">MAVLink 53022：速度 /<BR/>回中</FONT></TD></TR></TABLE>>];
+}
+subgraph cluster_cellular {
+graph [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2" WIDTH="135"><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="16"><B>4G 飞控遥控输入</B></FONT></TD></TR></TABLE>>, labelloc=t, labeljust=l, style="dashed", color="#555555", penwidth=1, fontsize=16, margin=16];
+Override [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="200" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="198" CELLPADDING="7"><FONT POINT-SIZE="16"><B>转发通道并处理模式按钮</B></FONT></TD></TR><HR/><TR><TD WIDTH="198" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">4G：ID70 转发；CH15 变挡</FONT></TD></TR></TABLE>>];
+}
+}
+Transport -> Parser;
+Parser -> Controller [xlabel=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3" WIDTH="111" BGCOLOR="white"><TR><TD><FONT POINT-SIZE="12">0x42：16 × int16</FONT></TD></TR></TABLE>>];
+Controller -> A8 [xlabel=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3" WIDTH="80" BGCOLOR="white"><TR><TD><FONT POINT-SIZE="12">CH7～CH10</FONT></TD></TR></TABLE>>];
+A8 -> Zoom;
+A8 -> Center;
+Controller -> Rouke [xlabel=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3" WIDTH="87" BGCOLOR="white"><TR><TD><FONT POINT-SIZE="12">CH11～CH14</FONT></TD></TR></TABLE>>];
+Rouke -> Relay;
+Controller -> Override [xlabel=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3" WIDTH="119" BGCOLOR="white"><TR><TD><FONT POINT-SIZE="12">CH1～CH16 原始值</FONT></TD></TR></TABLE>>];
+Parser -> Link [xlabel=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3" WIDTH="86" BGCOLOR="white"><TR><TD><FONT POINT-SIZE="12">0x44：8 字节</FONT></TD></TR></TABLE>>];
+}

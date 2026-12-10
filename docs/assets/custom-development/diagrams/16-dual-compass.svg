@@ -1,0 +1,175 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="871pt" height="914pt" viewBox="0.00 0.00 871.00 914.00" role="img" aria-label="云台绝对方位与飞控航向显示">
+<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(12.96 900.96)">
+<title>Diagram</title>
+<polygon fill="white" stroke="none" points="-12.96,12.96 -12.96,-900.96 857.96,-900.96 857.96,12.96 -12.96,12.96" />
+<g id="clust1" class="cluster">
+<title>cluster_system</title>
+<polygon fill="white" stroke="#111111" stroke-width="1.8" stroke-dasharray="5,2" points="8,-8 8,-880 837,-880 837,-8 8,-8" />
+
+</g>
+<g id="clust2" class="cluster">
+<title>cluster_telemetry</title>
+<polygon fill="white" stroke="#555555" stroke-dasharray="5,2" points="28,-651.6 28,-826.4 613,-826.4 613,-651.6 28,-651.6" />
+
+</g>
+<g id="clust3" class="cluster">
+<title>cluster_fusion</title>
+<polygon fill="white" stroke="#555555" stroke-dasharray="5,2" points="88,-164 88,-643.6 386,-643.6 386,-164 88,-164" />
+
+</g>
+<g id="clust4" class="cluster">
+<title>cluster_gimbal_display</title>
+<polygon fill="white" stroke="#555555" stroke-dasharray="5,2" points="82,-28 82,-156 461,-156 461,-28 82,-28" />
+
+</g>
+<g id="clust5" class="cluster">
+<title>cluster_vehicle_heading</title>
+<polygon fill="white" stroke="#555555" stroke-dasharray="5,2" points="633,-515.6 633,-803 817,-803 817,-515.6 633,-515.6" />
+
+</g>
+
+<g id="edge1" class="edge">
+<title>FC-&gt;H</title>
+<path fill="none" stroke="#171717" d="M198.75,-667.65 L198.75,-661.65 L264.00,-661.65 L264.00,-609.26 L198.75,-609.26 L198.75,-603.26" />
+<polygon fill="#171717" stroke="#171717" points="200.68,-603.26 198.75,-597.76 196.83,-603.26 200.68,-603.26" />
+</g>
+
+<g id="edge2" class="edge">
+<title>G-&gt;P</title>
+<path fill="none" stroke="#171717" d="M407.5,-683.23C407.5,-608.81 407.5,-457 407.5,-457 407.5,-457 351.67,-457 351.67,-457" />
+<polygon fill="#171717" stroke="#171717" points="351.67,-455.08 346.17,-457 351.67,-458.93 351.67,-455.08" />
+</g>
+
+<g id="edge3" class="edge">
+<title>H-&gt;P</title>
+<path fill="none" stroke="#171717" d="M253,-531.67C253,-531.67 253,-496.44 253,-496.44" />
+<polygon fill="#171717" stroke="#171717" points="254.93,-496.44 253,-490.94 251.08,-496.44 254.93,-496.44" />
+</g>
+
+<g id="edge4" class="edge">
+<title>P-&gt;Q</title>
+<path fill="none" stroke="#171717" d="M253,-424.87C253,-424.87 253,-389.64 253,-389.64" />
+<polygon fill="#171717" stroke="#171717" points="254.93,-389.64 253,-384.14 251.08,-389.64 254.93,-389.64" />
+</g>
+
+<g id="edge5" class="edge">
+<title>Q-&gt;R</title>
+<path fill="none" stroke="#171717" d="M253,-318.24C253,-318.24 253,-282.62 253,-282.62" />
+<polygon fill="#171717" stroke="#171717" points="254.93,-282.62 253,-277.12 251.08,-282.62 254.93,-282.62" />
+</g>
+
+<g id="edge6" class="edge">
+<title>R-&gt;TOP</title>
+<path fill="none" stroke="#171717" d="M213.5,-180.03C213.5,-180.03 213.5,-115.75 213.5,-115.75" />
+<polygon fill="#171717" stroke="#171717" points="215.43,-115.75 213.5,-110.25 211.58,-115.75 215.43,-115.75" />
+</g>
+
+<g id="edge7" class="edge">
+<title>R-&gt;TOOL</title>
+<path fill="none" stroke="#171717" d="M319,-180.03C319,-180.03 319,-115.75 319,-115.75" />
+<polygon fill="#171717" stroke="#171717" points="320.93,-115.75 319,-110.25 317.08,-115.75 320.93,-115.75" />
+</g>
+
+<g id="edge8" class="edge">
+<title>VH-&gt;BOTTOM</title>
+<path fill="none" stroke="#171717" d="M725,-691.14C725,-691.14 725,-603.22 725,-603.22" />
+<polygon fill="#171717" stroke="#171717" points="726.93,-603.22 725,-597.72 723.08,-603.22 726.93,-603.22" />
+</g>
+
+<g id="node1" class="node">
+<title>FC</title>
+<polygon fill="white" stroke="none" points="44.5,-667.6 44.5,-779.2 293.5,-779.2 293.5,-667.6 44.5,-667.6" />
+<polygon fill="#111111" stroke="#111111" points="44.5,-745 44.5,-745 293.5,-745 293.5,-745 44.5,-745" />
+<polygon fill="none" stroke="#111111" points="44.5,-667.6 44.5,-779.2 293.5,-779.2 293.5,-667.6 44.5,-667.6" />
+<text xml:space="preserve" text-anchor="middle" x="169" y="-757.8" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="144" lengthAdjust="spacingAndGlyphs">接收飞控姿态与航向</text>
+<text xml:space="preserve" text-anchor="middle" x="169" y="-725" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="130.738" lengthAdjust="spacingAndGlyphs">ATTITUDE（ID 30） /</text>
+<text xml:space="preserve" text-anchor="middle" x="169" y="-709.4" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="224.469" lengthAdjust="spacingAndGlyphs">ATTITUDE_QUATERNION（ID 31） /</text>
+<text xml:space="preserve" text-anchor="middle" x="169" y="-693.8" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="172.992" lengthAdjust="spacingAndGlyphs">HIGH_LATENCY（ID 234） /</text>
+<text xml:space="preserve" text-anchor="middle" x="169" y="-678.2" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="171.492" lengthAdjust="spacingAndGlyphs">HIGH_LATENCY2（ID 235）</text>
+</g>
+
+<g id="node2" class="node">
+<title>G</title>
+<polygon fill="white" stroke="none" points="321,-683.2 321,-763.6 597,-763.6 597,-683.2 321,-683.2" />
+<polygon fill="#111111" stroke="#111111" points="321,-729.4 321,-729.4 597,-729.4 597,-729.4 321,-729.4" />
+<polygon fill="none" stroke="#111111" points="321,-683.2 321,-763.6 597,-763.6 597,-683.2 321,-683.2" />
+<text xml:space="preserve" text-anchor="middle" x="459" y="-742.2" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="128" lengthAdjust="spacingAndGlyphs">接收云台姿态状态</text>
+<text xml:space="preserve" text-anchor="middle" x="459" y="-709.4" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="251.707" lengthAdjust="spacingAndGlyphs">GIMBAL_DEVICE_ATTITUDE_STATUS（ID</text>
+<text xml:space="preserve" text-anchor="middle" x="459" y="-693.8" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="36.25" lengthAdjust="spacingAndGlyphs">285）</text>
+</g>
+
+<g id="node3" class="node">
+<title>H</title>
+<polygon fill="white" stroke="none" points="104,-531.6 104,-596.4 370,-596.4 370,-531.6 104,-531.6" />
+<polygon fill="#111111" stroke="#111111" points="104,-562.2 104,-562.2 370,-562.2 370,-562.2 104,-562.2" />
+<polygon fill="none" stroke="#111111" points="104,-531.6 104,-596.4 370,-596.4 370,-531.6 104,-531.6" />
+<text xml:space="preserve" text-anchor="middle" x="237" y="-575" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="128" lengthAdjust="spacingAndGlyphs">选择新鲜航向样本</text>
+<text xml:space="preserve" text-anchor="middle" x="237" y="-542.2" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="241.48" lengthAdjust="spacingAndGlyphs">GimbalHeadingTelemetry 选择新鲜航向</text>
+</g>
+
+<g id="node4" class="node">
+<title>P</title>
+<polygon fill="white" stroke="none" points="161,-424.8 161,-489.6 345,-489.6 345,-424.8 161,-424.8" />
+<polygon fill="#111111" stroke="#111111" points="161,-455.4 161,-455.4 345,-455.4 345,-455.4 161,-455.4" />
+<polygon fill="none" stroke="#111111" points="161,-424.8 161,-489.6 345,-489.6 345,-424.8 161,-424.8" />
+<text xml:space="preserve" text-anchor="middle" x="253" y="-468.2" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="144" lengthAdjust="spacingAndGlyphs">匹配车辆与云台来源</text>
+<text xml:space="preserve" text-anchor="middle" x="253" y="-435.4" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="159.996" lengthAdjust="spacingAndGlyphs">Provider 按车辆和云台匹配</text>
+</g>
+
+<g id="node5" class="node">
+<title>Q</title>
+<polygon fill="white" stroke="none" points="153,-318 153,-382.8 353,-382.8 353,-318 153,-318" />
+<polygon fill="#111111" stroke="#111111" points="153,-348.6 153,-348.6 353,-348.6 353,-348.6 153,-348.6" />
+<polygon fill="none" stroke="#111111" points="153,-318 153,-382.8 353,-382.8 353,-318 153,-318" />
+<text xml:space="preserve" text-anchor="middle" x="253" y="-361.4" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="176" lengthAdjust="spacingAndGlyphs">归一化姿态并转换参考系</text>
+<text xml:space="preserve" text-anchor="middle" x="253" y="-328.6" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="156" lengthAdjust="spacingAndGlyphs">四元数归一化与参考系转换</text>
+</g>
+
+<g id="node6" class="node">
+<title>R</title>
+<polygon fill="white" stroke="none" points="161,-180 161,-276 345,-276 345,-180 161,-180" />
+<polygon fill="#111111" stroke="#111111" points="161,-241.8 161,-241.8 345,-241.8 345,-241.8 161,-241.8" />
+<polygon fill="none" stroke="#111111" points="161,-180 161,-276 345,-276 345,-180 161,-180" />
+<text xml:space="preserve" text-anchor="middle" x="253" y="-254.6" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="160" lengthAdjust="spacingAndGlyphs">发布绝对方位与有效性</text>
+<text xml:space="preserve" text-anchor="middle" x="253" y="-221.8" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="87.98" lengthAdjust="spacingAndGlyphs">absoluteYaw /</text>
+<text xml:space="preserve" text-anchor="middle" x="253" y="-206.2" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="38.496" lengthAdjust="spacingAndGlyphs">valid /</text>
+<text xml:space="preserve" text-anchor="middle" x="253" y="-190.6" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="101.738" lengthAdjust="spacingAndGlyphs">referenceSource</text>
+</g>
+
+<g id="node7" class="node">
+<title>TOP</title>
+<polygon fill="white" stroke="none" points="98,-44 98,-108.8 266,-108.8 266,-44 98,-44" />
+<polygon fill="#111111" stroke="#111111" points="98,-74.6 98,-74.6 266,-74.6 266,-74.6 98,-74.6" />
+<polygon fill="none" stroke="#111111" points="98,-44 98,-108.8 266,-108.8 266,-44 98,-44" />
+<text xml:space="preserve" text-anchor="middle" x="182" y="-87.4" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="144" lengthAdjust="spacingAndGlyphs">显示顶部云台方位角</text>
+<text xml:space="preserve" text-anchor="middle" x="182" y="-54.6" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="104" lengthAdjust="spacingAndGlyphs">顶部云台方位角条</text>
+</g>
+
+<g id="node8" class="node">
+<title>TOOL</title>
+<polygon fill="white" stroke="none" points="293,-44 293,-108.8 445,-108.8 445,-44 293,-44" />
+<polygon fill="#111111" stroke="#111111" points="293,-74.6 293,-74.6 445,-74.6 445,-74.6 293,-74.6" />
+<polygon fill="none" stroke="#111111" points="293,-44 293,-108.8 445,-108.8 445,-44 293,-44" />
+<text xml:space="preserve" text-anchor="middle" x="369" y="-87.4" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="128" lengthAdjust="spacingAndGlyphs">显示云台姿态数据</text>
+<text xml:space="preserve" text-anchor="middle" x="369" y="-54.6" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="78" lengthAdjust="spacingAndGlyphs">云台姿态显示</text>
+</g>
+
+<g id="node9" class="node">
+<title>VH</title>
+<polygon fill="white" stroke="none" points="649,-691 649,-755.8 801,-755.8 801,-691 649,-691" />
+<polygon fill="#111111" stroke="#111111" points="649,-721.6 649,-721.6 801,-721.6 801,-721.6 649,-721.6" />
+<polygon fill="none" stroke="#111111" points="649,-691 649,-755.8 801,-755.8 801,-691 649,-691" />
+<text xml:space="preserve" text-anchor="middle" x="725" y="-734.4" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="128" lengthAdjust="spacingAndGlyphs">读取飞控航向状态</text>
+<text xml:space="preserve" text-anchor="middle" x="725" y="-701.6" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="99.234" lengthAdjust="spacingAndGlyphs">Vehicle.heading</text>
+</g>
+
+<g id="node10" class="node">
+<title>BOTTOM</title>
+<polygon fill="white" stroke="none" points="649,-531.6 649,-596.4 801,-596.4 801,-531.6 649,-531.6" />
+<polygon fill="#111111" stroke="#111111" points="649,-562.2 649,-562.2 801,-562.2 801,-562.2 649,-562.2" />
+<polygon fill="none" stroke="#111111" points="649,-531.6 649,-596.4 801,-596.4 801,-531.6 649,-531.6" />
+<text xml:space="preserve" text-anchor="middle" x="725" y="-575" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="128" lengthAdjust="spacingAndGlyphs">显示底部飞控航向</text>
+<text xml:space="preserve" text-anchor="middle" x="725" y="-542.2" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="91" lengthAdjust="spacingAndGlyphs">底部飞控航向条</text>
+</g>
+<g class="diagram-headings"><rect x="15" y="-876.8" width="240" height="23.5" fill="white" /><text xml:space="preserve" text-anchor="start" x="18" y="-858.8" font-family="Microsoft YaHei" font-weight="bold" font-size="18.00" textLength="234" lengthAdjust="spacingAndGlyphs">云台绝对方位与飞控航向显示</text><rect x="35" y="-823.5" width="150" height="21.75" fill="white" /><text xml:space="preserve" text-anchor="start" x="38" y="-807" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" textLength="144" lengthAdjust="spacingAndGlyphs">飞控与云台姿态遥测</text><rect x="95" y="-640.7" width="166" height="21.75" fill="white" /><text xml:space="preserve" text-anchor="start" x="98" y="-624.2" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" textLength="160" lengthAdjust="spacingAndGlyphs">数据匹配与参考系转换</text><rect x="89" y="-153.1" width="102" height="21.75" fill="white" /><text xml:space="preserve" text-anchor="start" x="92" y="-136.6" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" textLength="96" lengthAdjust="spacingAndGlyphs">云台方向显示</text><rect x="640" y="-800.1" width="102" height="21.75" fill="white" /><text xml:space="preserve" text-anchor="start" x="643" y="-783.6" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" textLength="96" lengthAdjust="spacingAndGlyphs">飞控航向显示</text></g><g class="wire-labels" /></g>
+</svg>

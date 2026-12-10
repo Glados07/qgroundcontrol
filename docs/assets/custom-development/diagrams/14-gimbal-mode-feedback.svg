@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1180" height="850" viewBox="0 0 1180 850" role="img" aria-label="A8 云台偏航锁定与跟随控制">
+<defs><marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L8 4 L0 8 Z" fill="#111"/></marker></defs>
+<rect width="1180" height="850" fill="white"/>
+<rect x="18" y="18" width="1144" height="814" fill="white" stroke="#111" stroke-width="1.5" stroke-dasharray="7 5"/>
+<text x="38" y="51" font-family="Microsoft YaHei, sans-serif" font-size="21" font-weight="700" text-anchor="start" textLength="266.000" lengthAdjust="spacingAndGlyphs" fill="#111">A8 云台偏航锁定与跟随控制</text>
+<rect x="42" y="76" width="156" height="732" fill="white" stroke="#111" stroke-width="1.5" stroke-dasharray="7 5"/>
+<rect x="50" y="92" width="140" height="86" fill="white" stroke="#111" stroke-width="1"/>
+<text x="120" y="117" font-family="Microsoft YaHei, sans-serif" font-size="15" font-weight="700" text-anchor="middle" textLength="75.000" lengthAdjust="spacingAndGlyphs" fill="#111">顶部云台栏</text>
+<text x="120" y="143" font-family="Microsoft YaHei, sans-serif" font-size="12" font-weight="400" text-anchor="middle" textLength="12.500" lengthAdjust="spacingAndGlyphs" fill="#111">UI</text>
+<path d="M120 183 L120 792" fill="none" stroke="#111" stroke-width="1" stroke-dasharray="4 4"/>
+<rect x="210" y="76" width="156" height="732" fill="white" stroke="#111" stroke-width="1.5" stroke-dasharray="7 5"/>
+<rect x="218" y="92" width="140" height="86" fill="white" stroke="#111" stroke-width="1"/>
+<text x="288" y="117" font-family="Microsoft YaHei, sans-serif" font-size="15" font-weight="700" text-anchor="middle" textLength="105.000" lengthAdjust="spacingAndGlyphs" fill="#111">模式事务控制器</text>
+<text x="288" y="143" font-family="Microsoft YaHei, sans-serif" font-size="11" font-weight="400" text-anchor="middle" textLength="121.242" lengthAdjust="spacingAndGlyphs" fill="#111">GimbalModeController</text>
+<path d="M288 183 L288 792" fill="none" stroke="#111" stroke-width="1" stroke-dasharray="4 4"/>
+<rect x="378" y="76" width="156" height="732" fill="white" stroke="#111" stroke-width="1.5" stroke-dasharray="7 5"/>
+<rect x="386" y="92" width="140" height="86" fill="white" stroke="#111" stroke-width="1"/>
+<text x="456" y="117" font-family="Microsoft YaHei, sans-serif" font-size="15" font-weight="700" text-anchor="middle" textLength="105.000" lengthAdjust="spacingAndGlyphs" fill="#111">飞控云台管理端</text>
+<text x="456" y="143" font-family="Microsoft YaHei, sans-serif" font-size="12" font-weight="400" text-anchor="middle" textLength="96.484" lengthAdjust="spacingAndGlyphs" fill="#111">MAVLink Gimbal</text>
+<text x="456" y="160" font-family="Microsoft YaHei, sans-serif" font-size="12" font-weight="400" text-anchor="middle" textLength="51.750" lengthAdjust="spacingAndGlyphs" fill="#111">Manager</text>
+<path d="M456 183 L456 792" fill="none" stroke="#111" stroke-width="1" stroke-dasharray="4 4"/>
+<rect x="546" y="76" width="156" height="732" fill="white" stroke="#111" stroke-width="1.5" stroke-dasharray="7 5"/>
+<rect x="554" y="92" width="140" height="86" fill="white" stroke="#111" stroke-width="1"/>
+<text x="624" y="117" font-family="Microsoft YaHei, sans-serif" font-size="15" font-weight="700" text-anchor="middle" textLength="85.000" lengthAdjust="spacingAndGlyphs" fill="#111">A8 相机接口</text>
+<text x="624" y="143" font-family="Microsoft YaHei, sans-serif" font-size="12" font-weight="400" text-anchor="middle" textLength="42.750" lengthAdjust="spacingAndGlyphs" fill="#111">A8 SDK</text>
+<path d="M624 183 L624 792" fill="none" stroke="#111" stroke-width="1" stroke-dasharray="4 4"/>
+<rect x="720" y="76" width="422" height="732" fill="white" stroke="#111" stroke-width="1.5" stroke-dasharray="7 5"/>
+<text x="737" y="105" font-family="Microsoft YaHei, sans-serif" font-size="16" font-weight="700" text-anchor="start" textLength="144.000" lengthAdjust="spacingAndGlyphs" fill="#111">交互步骤与协议字段</text>
+<text x="737" y="134" font-family="Microsoft YaHei, sans-serif" font-size="13" font-weight="400" text-anchor="start" textLength="176.500" lengthAdjust="spacingAndGlyphs" fill="#111">箭头方向表示发送方 → 接收方</text>
+<path d="M120 211.5 L456 211.5" fill="none" stroke="#111" stroke-width="1" marker-end="url(#arrow)"/>
+<rect x="272.0" y="185.5" width="32" height="21" fill="white" stroke="#111" stroke-width="1"/>
+<text x="288.0" y="200.5" font-family="Microsoft YaHei, sans-serif" font-size="12" font-weight="700" text-anchor="middle" textLength="15.000" lengthAdjust="spacingAndGlyphs" fill="#111">01</text>
+<rect x="735" y="186" width="392" height="51" fill="white" stroke="#111" stroke-width="1"/>
+<text x="746" y="207" font-family="Microsoft YaHei, sans-serif" font-size="13" font-weight="700" text-anchor="start" textLength="16.000" lengthAdjust="spacingAndGlyphs" fill="#111">01</text>
+<text x="778" y="216.0" font-family="Microsoft YaHei, sans-serif" font-size="13" font-weight="400" text-anchor="start" textLength="104.000" lengthAdjust="spacingAndGlyphs" fill="#111">必要时申请控制权</text>
+<path d="M456 268.5 L120 268.5" fill="none" stroke="#111" stroke-width="1" marker-end="url(#arrow)"/>
+<rect x="272.0" y="242.5" width="32" height="21" fill="white" stroke="#111" stroke-width="1"/>
+<text x="288.0" y="257.5" font-family="Microsoft YaHei, sans-serif" font-size="12" font-weight="700" text-anchor="middle" textLength="15.000" lengthAdjust="spacingAndGlyphs" fill="#111">02</text>
+<rect x="735" y="243" width="392" height="51" fill="white" stroke="#111" stroke-width="1"/>
+<text x="746" y="264" font-family="Microsoft YaHei, sans-serif" font-size="13" font-weight="700" text-anchor="start" textLength="16.000" lengthAdjust="spacingAndGlyphs" fill="#111">02</text>
+<text x="778" y="273.0" font-family="Microsoft YaHei, sans-serif" font-size="13" font-weight="400" text-anchor="start" textLength="65.000" lengthAdjust="spacingAndGlyphs" fill="#111">控制权状态</text>
+<path d="M120 332.0 L288 332.0" fill="none" stroke="#111" stroke-width="1" marker-end="url(#arrow)"/>
+<rect x="188.0" y="306.0" width="32" height="21" fill="white" stroke="#111" stroke-width="1"/>
+<text x="204.0" y="321.0" font-family="Microsoft YaHei, sans-serif" font-size="12" font-weight="700" text-anchor="middle" textLength="15.000" lengthAdjust="spacingAndGlyphs" fill="#111">03</text>
+<rect x="735" y="300" width="392" height="64" fill="white" stroke="#111" stroke-width="1"/>
+<text x="746" y="321" font-family="Microsoft YaHei, sans-serif" font-size="13" font-weight="700" text-anchor="start" textLength="16.000" lengthAdjust="spacingAndGlyphs" fill="#111">03</text>
+<text x="778" y="336.5" font-family="Microsoft YaHei, sans-serif" font-size="13" font-weight="400" text-anchor="start" textLength="254.465" lengthAdjust="spacingAndGlyphs" fill="#111">requestYawLock(locked, sessionRevision)</text>
+<path d="M288 418.0 L456 418.0" fill="none" stroke="#111" stroke-width="1" marker-end="url(#arrow)"/>
+<rect x="356.0" y="392.0" width="32" height="21" fill="white" stroke="#111" stroke-width="1"/>
+<text x="372.0" y="407.0" font-family="Microsoft YaHei, sans-serif" font-size="12" font-weight="700" text-anchor="middle" textLength="15.000" lengthAdjust="spacingAndGlyphs" fill="#111">04</text>
+<rect x="735" y="370" width="392" height="96" fill="white" stroke="#111" stroke-width="1"/>
+<text x="746" y="391" font-family="Microsoft YaHei, sans-serif" font-size="13" font-weight="700" text-anchor="start" textLength="16.000" lengthAdjust="spacingAndGlyphs" fill="#111">04</text>
+<text x="778" y="403.5" font-family="Microsoft YaHei, sans-serif" font-size="13" font-weight="400" text-anchor="start" textLength="176.738" lengthAdjust="spacingAndGlyphs" fill="#111">COMMAND_LONG（ID 76）</text>
+<text x="778" y="422.5" font-family="Microsoft YaHei, sans-serif" font-size="13" font-weight="400" text-anchor="start" textLength="297.449" lengthAdjust="spacingAndGlyphs" fill="#111">MAV_CMD_DO_GIMBAL_MANAGER_PITCHYAW</text>
+<text x="778" y="441.5" font-family="Microsoft YaHei, sans-serif" font-size="13" font-weight="400" text-anchor="start" textLength="246.250" lengthAdjust="spacingAndGlyphs" fill="#111">命令编号 1000：零角速度和目标 yaw flag</text>
+<path d="M456 506.5 L288 506.5" fill="none" stroke="#111" stroke-width="1" marker-end="url(#arrow)"/>
+<rect x="356.0" y="480.5" width="32" height="21" fill="white" stroke="#111" stroke-width="1"/>
+<text x="372.0" y="495.5" font-family="Microsoft YaHei, sans-serif" font-size="12" font-weight="700" text-anchor="middle" textLength="15.000" lengthAdjust="spacingAndGlyphs" fill="#111">05</text>
+<rect x="735" y="472" width="392" height="69" fill="white" stroke="#111" stroke-width="1"/>
+<text x="746" y="493" font-family="Microsoft YaHei, sans-serif" font-size="13" font-weight="700" text-anchor="start" textLength="16.000" lengthAdjust="spacingAndGlyphs" fill="#111">05</text>
+<text x="778" y="501.5" font-family="Microsoft YaHei, sans-serif" font-size="13" font-weight="400" text-anchor="start" textLength="165.492" lengthAdjust="spacingAndGlyphs" fill="#111">COMMAND_ACK（ID 77）</text>
+<text x="778" y="520.5" font-family="Microsoft YaHei, sans-serif" font-size="13" font-weight="400" text-anchor="start" textLength="130.996" lengthAdjust="spacingAndGlyphs" fill="#111">成功 command result</text>
+<path d="M288 575.5 L624 575.5" fill="none" stroke="#111" stroke-width="1" marker-end="url(#arrow)"/>
+<rect x="440.0" y="549.5" width="32" height="21" fill="white" stroke="#111" stroke-width="1"/>
+<text x="456.0" y="564.5" font-family="Microsoft YaHei, sans-serif" font-size="12" font-weight="700" text-anchor="middle" textLength="15.000" lengthAdjust="spacingAndGlyphs" fill="#111">06</text>
+<rect x="735" y="547" width="392" height="57" fill="white" stroke="#111" stroke-width="1"/>
+<text x="746" y="568" font-family="Microsoft YaHei, sans-serif" font-size="13" font-weight="700" text-anchor="start" textLength="16.000" lengthAdjust="spacingAndGlyphs" fill="#111">06</text>
+<text x="778" y="580.0" font-family="Microsoft YaHei, sans-serif" font-size="13" font-weight="400" text-anchor="start" textLength="206.250" lengthAdjust="spacingAndGlyphs" fill="#111">产品 A8 路由：0x0C function=3/4</text>
+<path d="M288 644.5 L624 644.5" fill="none" stroke="#111" stroke-width="1" marker-end="url(#arrow)"/>
+<rect x="440.0" y="618.5" width="32" height="21" fill="white" stroke="#111" stroke-width="1"/>
+<text x="456.0" y="633.5" font-family="Microsoft YaHei, sans-serif" font-size="12" font-weight="700" text-anchor="middle" textLength="15.000" lengthAdjust="spacingAndGlyphs" fill="#111">07</text>
+<rect x="735" y="610" width="392" height="69" fill="white" stroke="#111" stroke-width="1"/>
+<text x="746" y="631" font-family="Microsoft YaHei, sans-serif" font-size="13" font-weight="700" text-anchor="start" textLength="16.000" lengthAdjust="spacingAndGlyphs" fill="#111">07</text>
+<text x="778" y="639.5" font-family="Microsoft YaHei, sans-serif" font-size="13" font-weight="400" text-anchor="start" textLength="117.750" lengthAdjust="spacingAndGlyphs" fill="#111">稳定等待 400 ms 后</text>
+<text x="778" y="658.5" font-family="Microsoft YaHei, sans-serif" font-size="13" font-weight="400" text-anchor="start" textLength="116.750" lengthAdjust="spacingAndGlyphs" fill="#111">独立 0x0A 模式查询</text>
+<path d="M624 713.5 L288 713.5" fill="none" stroke="#111" stroke-width="1" marker-end="url(#arrow)"/>
+<rect x="440.0" y="687.5" width="32" height="21" fill="white" stroke="#111" stroke-width="1"/>
+<text x="456.0" y="702.5" font-family="Microsoft YaHei, sans-serif" font-size="12" font-weight="700" text-anchor="middle" textLength="15.000" lengthAdjust="spacingAndGlyphs" fill="#111">08</text>
+<rect x="735" y="685" width="392" height="57" fill="white" stroke="#111" stroke-width="1"/>
+<text x="746" y="706" font-family="Microsoft YaHei, sans-serif" font-size="13" font-weight="700" text-anchor="start" textLength="16.000" lengthAdjust="spacingAndGlyphs" fill="#111">08</text>
+<text x="778" y="718.0" font-family="Microsoft YaHei, sans-serif" font-size="13" font-weight="400" text-anchor="start" textLength="154.246" lengthAdjust="spacingAndGlyphs" fill="#111">requestId + 实际运动模式</text>
+<path d="M288 776.5 L120 776.5" fill="none" stroke="#111" stroke-width="1" marker-end="url(#arrow)"/>
+<rect x="188.0" y="750.5" width="32" height="21" fill="white" stroke="#111" stroke-width="1"/>
+<text x="204.0" y="765.5" font-family="Microsoft YaHei, sans-serif" font-size="12" font-weight="700" text-anchor="middle" textLength="15.000" lengthAdjust="spacingAndGlyphs" fill="#111">09</text>
+<rect x="735" y="748" width="392" height="57" fill="white" stroke="#111" stroke-width="1"/>
+<text x="746" y="769" font-family="Microsoft YaHei, sans-serif" font-size="13" font-weight="700" text-anchor="start" textLength="16.000" lengthAdjust="spacingAndGlyphs" fill="#111">09</text>
+<text x="778" y="781.0" font-family="Microsoft YaHei, sans-serif" font-size="13" font-weight="400" text-anchor="start" textLength="146.500" lengthAdjust="spacingAndGlyphs" fill="#111">匹配目标，结束 pending</text>
+</svg>

@@ -109,6 +109,34 @@ Canvas {
             path([[7,3.5],[7,7.1]],false,false); path([[7,12.9],[7,20.5]],false,false)
             path([[17,3.5],[17,11.1]],false,false); path([[17,16.9],[17,20.5]],false,false)
             circle(7,10,2.9,false); circle(17,14,2.9,false); break
+        case "gear":
+            c.beginPath()
+            for (let i = 0; i < 32; ++i) {
+                const a = i * Math.PI / 16 - Math.PI / 2
+                const r = i % 4 === 0 || i % 4 === 3 ? 8 : 10
+                const x = 12 + r * Math.cos(a), y = 12 + r * Math.sin(a)
+                if (i === 0) c.moveTo(x, y); else c.lineTo(x, y)
+            }
+            c.closePath(); c.stroke(); circle(12,12,3.3,false); break
+        case "communication":
+            path([[12,11],[12,20]],false,false); path([[8,20],[16,20]],false,false)
+            circle(12,8,1.5,true)
+            for (let r of [5,9]) {
+                c.beginPath(); c.arc(12,8,r,-Math.PI * 0.25,Math.PI * 0.25); c.stroke()
+                c.beginPath(); c.arc(12,8,r,Math.PI * 0.75,Math.PI * 1.25); c.stroke()
+            }
+            break
+        case "videoLink":
+            c.beginPath(); c.moveTo(10.5,5); c.lineTo(5,5)
+            c.quadraticCurveTo(2.8,5,2.8,7.2); c.lineTo(2.8,17.5)
+            c.quadraticCurveTo(2.8,19.7,5,19.7); c.lineTo(18.5,19.7)
+            c.quadraticCurveTo(20.7,19.7,20.7,17.5); c.lineTo(20.7,13); c.stroke()
+            path([[8.8,8.9],[14.2,12.3],[8.8,15.7]],true,false)
+            circle(15,8.6,0.85,true)
+            for (let r of [3.6,6.6]) {
+                c.beginPath(); c.arc(15,8.6,r,-Math.PI * 0.5,0); c.stroke()
+            }
+            break
         case "zoomIn": case "zoomOut":
             circle(10.3,10.3,6.6,false); path([[15.2,15.2],[20.5,20.5]],false,false)
             path([[7.4,10.3],[13.2,10.3]],false,false)

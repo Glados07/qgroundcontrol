@@ -841,6 +841,7 @@ void UniRcChannelController::_handleChannelPacket(
         _channelValues = channelValues;
         emit channelsChanged();
     }
+    emit rawChannelsReceived(channelValues);
 
     // Rouke uses an independent channel policy and MAVLink UDP endpoint.
     // Route it before A8 validation so invalid CH9/CH10 cannot suppress a
@@ -963,6 +964,7 @@ void UniRcChannelController::_tryStartZoom(int direction)
 
 void UniRcChannelController::_resetInput(bool normalZoomStop)
 {
+    emit rawChannelsInvalidated();
     _resetA8Input(normalZoomStop);
     if (_roukeControlManager) _roukeControlManager->cancelUniRcGimbal();
 }
