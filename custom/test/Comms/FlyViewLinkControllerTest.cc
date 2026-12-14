@@ -1,5 +1,6 @@
 #include "FlyViewLinkController.h"
 #include "TestDoubles.h"
+#include "UniRcLinkStatus.h"
 
 #include <QtCore/QSettings>
 #include <QtCore/QTemporaryDir>
@@ -12,6 +13,13 @@ class FlyViewLinkControllerTest : public QObject
 {
     Q_OBJECT
 private:
+    static void strength(UniRcLinkStatus& status, int percent, int quality = 10) {
+        UniRcProtocol::LinkInfo info{};
+        info.channel = 1;
+        info.signalStrength = qint16(percent);
+        info.signalQuality = qint8(quality);
+        status.update(info);
+    }
     static SharedLinkInterfacePtr addUdp(const QString& name, const QString& host, quint16 port, quint16 localPort = 14550) {
         auto config = std::make_shared<UDPConfiguration>(name);
         config->setLocalPort(localPort);
@@ -383,6 +391,172 @@ private slots:
         QVERIFY(!controller._modeRequestElapsed.isValid());
         QVERIFY(!controller.requestFlightMode(false));
         QCOMPARE(link->writes.size(), 3);
+    }
+    void weakSignalBeforeLossSwitchesOnceAndKeepsAircraft() {
+        UniRcLinkStatus status;
+        auto local = addUdp("local", "192.168.144.125", 14550);
+        FlyViewLinkController controller(&status);
+        strength(status, 20);
+        controller._checkState();
+        QCOMPARE(controller.selectedProfile(), QString("local")); // no initial heartbeat
+        heartbeat(local, 7);
+        QTest::qWait(2200);
+        strength(status, 20); // same 0x44 value refreshes its expiry without a notify
+        controller._checkState();
+        QVERIFY(controller.connected());
+        QCOMPARE(local->disconnectCalls, 0);
+        QTRY_COMPARE_WITH_TIMEOUT(local->disconnectCalls, 1, 2800);
+        QCOMPARE(controller.selectedProfile(), QString("cellular"));
+        QVERIFY(controller.switching());
+        controller._checkState();
+        QCOMPARE(local->disconnectCalls, 1);
+        local->finishDisconnecting();
+        controller._checkState();
+        auto cellular = controller.currentLink();
+        QVERIFY(cellular && cellular->linkConfiguration()->property("customFixedPeer").toBool());
+        QCOMPARE(controller.communicationEndpoint(), QString("119.45.168.211:62154"));
+        QCOMPARE(controller.videoUrl(), QString("rtsp://119.45.168.211:52154/main.264"));
+        cellular->finishConnecting();
+        Vehicle vehicle(7);
+        vehicle.vehicleLinkManager()->links.append(cellular.get());
+        MultiVehicleManager::instance()->setActiveVehicle(&vehicle);
+        QVERIFY(!controller.cellularControlReady());
+        heartbeat(cellular, 7);
+        QVERIFY(controller.cellularControlReady());
+        strength(status, 95);
+        controller._checkState();
+        QCOMPARE(controller.selectedProfile(), QString("cellular"));
+        strength(status, 0);
+        controller._heartbeatElapsed.invalidate();
+        controller._checkState();
+        QVERIFY(!controller.cellularControlReady());
+        QCOMPARE(LinkManager::instance()->createCalls, 2);
+        QCOMPARE(cellular->disconnectCalls, 0);
+    }
+    void lossBeforeWeakSignalUsesOnlyFreshStrength() {
+        UniRcLinkStatus status;
+        FlyViewLinkController controller(&status);
+        QVERIFY(controller.selectProfile("local"));
+        auto local = controller.currentLink();
+        local->finishConnecting();
+        heartbeat(local);
+        controller._heartbeatElapsed.invalidate();
+        controller._checkState();
+        QVERIFY(!controller.connected());
+        QCOMPARE(local->disconnectCalls, 0); // no 0x44 sample
+        strength(status, 21, -15);
+        controller._checkState();
+        QCOMPARE(local->disconnectCalls, 0); // quality is not strength
+        status.invalidate();
+        controller._checkState();
+        QCOMPARE(local->disconnectCalls, 0); // unavailable zero
+        strength(status, 0, 30);
+        controller._checkState();
+        QCOMPARE(local->disconnectCalls, 1); // measured zero
+    }
+    void simultaneousSilenceDoesNotReuseStaleWeakSignal() {
+        UniRcLinkStatus status;
+        auto local = addUdp("local", "192.168.144.125", 14550);
+        FlyViewLinkController controller(&status);
+        heartbeat(local);
+        strength(status, 18);
+        // Force the state check before the queued expiry callback.
+        QTest::qSleep(FlyViewLinkController::_heartbeatTimeoutMs + 50);
+        controller._checkState();
+        QVERIFY(!controller.connected());
+        QVERIFY(!status.hasFreshSample());
+        QCOMPARE(local->disconnectCalls, 0);
+        heartbeat(local);
+        strength(status, 18);
+        controller._checkState();
+        QVERIFY(controller.connected()); // local recovered before a fresh low reading
+        QCOMPARE(local->disconnectCalls, 0);
+    }
+    void unexpectedTransportLossRequiresSameSystemOn4G() {
+        UniRcLinkStatus status;
+        auto local = addUdp("UDP Link (AutoConnect)", QString(), 0);
+        FlyViewLinkController controller(&status);
+        heartbeat(local, 7);
+        strength(status, 17);
+        emit local->communicationError("UDP", "transient");
+        controller._checkState();
+        QCOMPARE(local->disconnectCalls, 0);
+        local->finishDisconnecting();
+        controller._checkState();
+        QCOMPARE(controller.selectedProfile(), QString("cellular"));
+        auto cellular = controller.currentLink();
+        QVERIFY(cellular);
+        cellular->finishConnecting();
+        Vehicle other(8);
+        other.vehicleLinkManager()->links.append(cellular.get());
+        MultiVehicleManager::instance()->setActiveVehicle(&other);
+        heartbeat(cellular, 8);
+        QVERIFY(!controller.connected());
+        QVERIFY(!controller.cellularControlReady());
+        QVERIFY(!controller.requestFlightMode(true));
+        QVERIFY(cellular->writes.isEmpty());
+    }
+    void explicitCloseAndConflictingAircraftDoNotFailOver() {
+        UniRcLinkStatus status;
+        auto local = addUdp("local", "192.168.144.125", 14550);
+        FlyViewLinkController controller(&status);
+        strength(status, 10);
+        heartbeat(local, 7);
+        local->setProperty("customDisconnectRequested", true);
+        local->finishDisconnecting();
+        controller._checkState();
+        QCOMPARE(controller.selectedProfile(), QString("local"));
+        QVERIFY(!controller.currentLink());
+        auto replacement = addUdp("local", "192.168.144.125", 14550);
+        heartbeat(replacement, 7);
+        heartbeat(replacement, 8);
+        controller._heartbeatElapsed.invalidate();
+        controller._checkState();
+        QVERIFY(!controller.connected());
+        QCOMPARE(replacement->disconnectCalls, 0);
+        QCOMPARE(controller.selectedProfile(), QString("local"));
+    }
+    void manualReturnToLocalNeedsANewHeartbeat() {
+        UniRcLinkStatus status;
+        auto local = addUdp("local", "192.168.144.125", 14550);
+        FlyViewLinkController controller(&status);
+        heartbeat(local, 7);
+        strength(status, 15);
+        local->finishDisconnecting();
+        controller._checkState();
+        auto cellular = controller.currentLink();
+        QVERIFY(cellular);
+        cellular->finishConnecting();
+        heartbeat(cellular, 7);
+        QVERIFY(controller.connected());
+        QVERIFY(controller.selectProfile("local"));
+        cellular->finishDisconnecting();
+        controller._checkState();
+        auto replacement = controller.currentLink();
+        QVERIFY(replacement);
+        replacement->finishConnecting();
+        controller._checkState();
+        QCOMPARE(controller.selectedProfile(), QString("local"));
+        QCOMPARE(controller.videoUrl(), QString("rtsp://192.168.144.25:8554/main.264"));
+        QCOMPARE(replacement->disconnectCalls, 0);
+        heartbeat(replacement, 9);
+        QVERIFY(controller.connected()); // manual selection removed the previous identity constraint
+        controller._heartbeatElapsed.invalidate();
+        controller._checkState();
+        QCOMPARE(controller.selectedProfile(), QString("cellular"));
+        QCOMPARE(replacement->disconnectCalls, 1);
+    }
+    void noSdkLeavesDisconnectedLocalSelected() {
+        auto local = addUdp("local", "192.168.144.125", 14550);
+        FlyViewLinkController controller;
+        heartbeat(local);
+        controller._heartbeatElapsed.invalidate();
+        controller._checkState();
+        QVERIFY(!controller.connected());
+        QCOMPARE(controller.selectedProfile(), QString("local"));
+        QCOMPARE(local->disconnectCalls, 0);
+        QVERIFY(controller.selectProfile("cellular"));
+        QCOMPARE(local->disconnectCalls, 1);
     }
     void lateHeartbeatAndLoss() {
         FlyViewLinkController controller;

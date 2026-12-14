@@ -55,7 +55,7 @@ public:
     bool bluetoothConnected() const { return _bluetoothConnected; }
     bool uartConnected() const { return _uartConnected; }
     bool transportConnected() const { return _bluetoothConnected || _uartConnected; }
-    QObject *linkStatus() { return &_linkStatus; }
+    UniRcLinkStatus *linkStatus() { return &_linkStatus; }
     bool sdkRouteActive() const { return _sdkRouteActive; }
     bool channelInputActive() const { return _channelInputActive; }
     QVariantList channelValues() const { return _channelValues; }

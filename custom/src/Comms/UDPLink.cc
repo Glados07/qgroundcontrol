@@ -622,11 +622,14 @@ bool UDPLink::isConnected() const
 
 bool UDPLink::_connect()
 {
+    setProperty("customDisconnectRequested", false);
     return QMetaObject::invokeMethod(_worker, "connectLink", Qt::QueuedConnection);
 }
 
 void UDPLink::disconnect()
 {
+    // Distinguish an explicit QGC close from an unexpected transport loss.
+    setProperty("customDisconnectRequested", true);
     (void) QMetaObject::invokeMethod(_worker, "disconnectLink", Qt::QueuedConnection);
 }
 

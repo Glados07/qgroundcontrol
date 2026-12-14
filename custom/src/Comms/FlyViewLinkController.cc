@@ -7,6 +7,7 @@
 #include "MultiVehicleManager.h"
 #include "SettingsManager.h"
 #include "UDPLink.h"
+#include "UniRcLinkStatus.h"
 #include "Vehicle.h"
 #include "VehicleLinkManager.h"
 #include "VideoSettings.h"
@@ -52,9 +53,10 @@ bool defaultAutoConnectIsLocal()
 }
 }
 
-FlyViewLinkController::FlyViewLinkController(QObject* parent)
+FlyViewLinkController::FlyViewLinkController(UniRcLinkStatus* linkStatus, QObject* parent)
     : QObject(parent)
     , _statusText(tr("Not connected"))
+    , _linkStatus(linkStatus)
 {
     auto autoConnect = SettingsManager::instance()->autoConnectSettings()->autoConnectUDP();
     // A previous process may have exited while it temporarily owned port 14550.
@@ -85,6 +87,7 @@ FlyViewLinkController::FlyViewLinkController(QObject* parent)
         settings.sync();
         if (_selectionMade && defaultAutoConnectIsLocal()) {
             _autoConnectChangedByUser = true;
+            _localSessionSystemId = 0;
             _setDisconnected(tr("Automatic UDP connection changed; select the link again"));
         }
     });
@@ -173,6 +176,11 @@ bool FlyViewLinkController::_isDefaultLocalAutoLink(const SharedLinkInterfacePtr
 
 bool FlyViewLinkController::selectProfile(const QString& profile)
 {
+    return _selectProfile(profile, 0);
+}
+
+bool FlyViewLinkController::_selectProfile(const QString& profile, int expectedSystemId)
+{
     if (_shutdown || _switching
         || (profile != QStringLiteral("local") && profile != QStringLiteral("cellular"))) {
         return false;
@@ -213,6 +221,8 @@ bool FlyViewLinkController::selectProfile(const QString& profile)
     _modeRequestElapsed.invalidate();
     _cellularControlReady = false;
     _selectionMade = true;
+    _localSessionSystemId = 0;
+    _expectedCellularSystemId = expectedSystemId;
     _autoConnectChangedByUser = false;
     _selectedProfile = profile;
     _switching = true;
@@ -284,6 +294,9 @@ void FlyViewLinkController::_attachLink(const SharedLinkInterfacePtr& link)
     });
     connect(link.get(), &LinkInterface::disconnected, this, [this, expectedLink]() {
         if (_link.get() == expectedLink && !_shutdown) {
+            if (expectedLink->property("customDisconnectRequested").toBool()) {
+                _localSessionSystemId = 0;
+            }
             _fail(tr("Disconnected; select the link to reconnect"));
             _link.reset();
         }
@@ -344,8 +357,10 @@ void FlyViewLinkController::_onMessage(LinkInterface* link, const mavlink_messag
         || heartbeat.autopilot == MAV_AUTOPILOT_INVALID) {
         return;
     }
-    if ((_targetSystemId && _targetSystemId != message.sysid)
+    if ((_expectedCellularSystemId && _expectedCellularSystemId != message.sysid)
+        || (_targetSystemId && _targetSystemId != message.sysid)
         || (_targetComponentId && _targetComponentId != message.compid)) {
+        _localSessionSystemId = 0;
         _ambiguousVehicle = true;
         _fail(tr("Multiple flight controllers detected; check the link routing"));
         return;
@@ -355,6 +370,7 @@ void FlyViewLinkController::_onMessage(LinkInterface* link, const mavlink_messag
     }
 
     const bool wasConnected = _connected;
+    _localSessionSystemId = _selectedProfile == QStringLiteral("local") ? message.sysid : 0;
     _targetSystemId = message.sysid;
     _targetComponentId = message.compid;
     _heartbeatBaseMode = heartbeat.base_mode;
@@ -398,6 +414,9 @@ void FlyViewLinkController::_checkState()
         }
         return;
     }
+    if (_link && _link->property("customDisconnectRequested").toBool()) {
+        _localSessionSystemId = 0;
+    }
     if (_link && !LinkManager::instance()->containsLink(_link.get())) {
         _setDisconnected(tr("Disconnected; select the link to reconnect"));
         _link.reset();
@@ -414,6 +433,37 @@ void FlyViewLinkController::_checkState()
     if (_modeRequestElapsed.isValid() && _modeRequestElapsed.elapsed() >= _modeConfirmationTimeoutMs) {
         qCWarning(FlyViewLinkLog) << "CH15 mode not confirmed by HEARTBEAT" << "custom_mode" << _requestedCustomMode;
         _modeRequestElapsed.invalidate();
+    }
+    _checkLocalFailover();
+}
+
+void FlyViewLinkController::_checkLocalFailover()
+{
+    // Only an established local session can be lost. Keep checking after loss
+    // because the next valid 0x44 sample may arrive after the heartbeat timeout.
+    if (!_localSessionSystemId || _selectedProfile != QStringLiteral("local")
+        || _connected || _switching || _ambiguousVehicle || _autoConnectChangedByUser
+        || !_linkStatus || !_linkStatus->hasFreshSample()
+        || _linkStatus->strengthPercent() > _weakSignalPercent) {
+        return;
+    }
+    // A transient UDP error also clears _connected, even with a live heartbeat.
+    if (_link && _heartbeatElapsed.isValid() && _heartbeatElapsed.elapsed() < _heartbeatTimeoutMs) {
+        return;
+    }
+    const auto* vehicle = MultiVehicleManager::instance()->activeVehicle();
+    if (vehicle && vehicle->id() != _localSessionSystemId) {
+        return;
+    }
+
+    // Consume this loss once, including when an existing UDP configuration
+    // blocks selection. A fresh local heartbeat arms the next transition.
+    const int systemId = _localSessionSystemId;
+    _localSessionSystemId = 0;
+    qCInfo(FlyViewLinkLog) << "Automatic local to 4G switch: local link lost, system"
+                          << systemId << "UniRC 0x44 strength (%)" << _linkStatus->strengthPercent();
+    if (!_selectProfile(QStringLiteral("cellular"), systemId)) {
+        qCWarning(FlyViewLinkLog) << "Automatic 4G selection blocked:" << _statusText;
     }
 }
 

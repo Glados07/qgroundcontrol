@@ -7,7 +7,10 @@
 #include "MAVLinkLib.h"
 
 #include <QtCore/QElapsedTimer>
+#include <QtCore/QPointer>
 #include <QtCore/QTimer>
+
+class UniRcLinkStatus;
 
 /// Owns the flight-view Local/4G selection; LinkManager owns its transports.
 class FlyViewLinkController : public QObject
@@ -22,7 +25,7 @@ class FlyViewLinkController : public QObject
     Q_PROPERTY(bool cellularControlReady READ cellularControlReady NOTIFY stateChanged)
 
 public:
-    explicit FlyViewLinkController(QObject* parent = nullptr);
+    explicit FlyViewLinkController(UniRcLinkStatus* linkStatus = nullptr, QObject* parent = nullptr);
     ~FlyViewLinkController() override;
 
     QString selectedProfile() const { return _selectedProfile; }
@@ -51,6 +54,8 @@ private:
 
     static QString _profileForLink(const SharedLinkInterfacePtr& link);
     static bool _isDefaultLocalAutoLink(const SharedLinkInterfacePtr& link);
+    bool _selectProfile(const QString& profile, int expectedSystemId);
+    void _checkLocalFailover();
     void _adoptAvailableLink();
     void _attachLink(const SharedLinkInterfacePtr& link);
     void _createSelectedLink();
@@ -65,6 +70,7 @@ private:
 
     QString _selectedProfile = QStringLiteral("local");
     QString _statusText;
+    QPointer<UniRcLinkStatus> _linkStatus;
     SharedLinkInterfacePtr _link;
     QList<SharedLinkInterfacePtr> _closingLinks;
     QTimer _stateTimer;
@@ -76,6 +82,8 @@ private:
     Phase _phase = Phase::Idle;
     int _targetSystemId = 0;
     int _targetComponentId = 0;
+    int _localSessionSystemId = 0;
+    int _expectedCellularSystemId = 0;
     bool _selectionMade = false;
     bool _switching = false;
     bool _connected = false;
@@ -89,5 +97,6 @@ private:
     static constexpr int _disconnectTimeoutMs = 5000;
     static constexpr int _connectTimeoutMs = 15000;
     static constexpr int _heartbeatTimeoutMs = 4000;
+    static constexpr int _weakSignalPercent = 20;
     static constexpr int _modeConfirmationTimeoutMs = 5000;
 };

@@ -623,11 +623,14 @@ if(QGC_BUILD_TESTING AND NOT ANDROID AND NOT IOS)
     qt_add_executable(FlyViewLinkControllerTest
         test/Comms/FlyViewLinkControllerTest.cc
         test/Comms/LinkProfileStubs/TestDoubles.h
+        src/Android/UniRcLinkStatus.cc
+        src/Android/UniRcLinkStatus.h
         src/Comms/FlyViewLinkController.cc
         src/Comms/FlyViewLinkController.h
     )
     target_include_directories(FlyViewLinkControllerTest BEFORE PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/test/Comms/LinkProfileStubs
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/Android
         ${CMAKE_CURRENT_SOURCE_DIR}/src/Comms
         ${CMAKE_SOURCE_DIR}/src/MAVLink
         ${_mavlink_test_include_dirs}

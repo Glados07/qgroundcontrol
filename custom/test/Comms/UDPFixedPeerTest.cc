@@ -104,8 +104,10 @@ void UDPFixedPeerTest::queuedWritePrecedesDisconnect()
     QSignalSpy disconnected(&link, &LinkInterface::disconnected);
     QVERIFY(link.start());
     QTRY_COMPARE(connected.size(), 1);
+    QVERIFY(!link.property("customDisconnectRequested").toBool());
     link.writeBytesThreadSafe("release", 7);
     link.disconnect();
+    QVERIFY(link.property("customDisconnectRequested").toBool());
     QTRY_VERIFY(peer.hasPendingDatagrams());
     QCOMPARE(peer.receiveDatagram().data(), QByteArray("release"));
     QTRY_VERIFY(!disconnected.isEmpty());

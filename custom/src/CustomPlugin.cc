@@ -606,7 +606,8 @@ void CustomPlugin::_ensureFlyViewLinkController()
     }
 
     _ensureUniRcChannelController();
-    _flyViewLinkController = new FlyViewLinkController(this);
+    auto* linkStatus = _uniRcChannelController ? _uniRcChannelController->linkStatus() : nullptr;
+    _flyViewLinkController = new FlyViewLinkController(linkStatus, this);
     _uniRcOverrideController = new UniRcOverrideController(this);
     connect(_flyViewLinkController, &FlyViewLinkController::overrideRouteAboutToChange,
             _uniRcOverrideController, &UniRcOverrideController::clearRoute);
