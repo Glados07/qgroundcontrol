@@ -384,12 +384,12 @@
     <message>
         <location filename="../src/UI/AppSettings/VideoSettings.qml" line="78"/>
         <source>RTSP URL 1</source>
-        <translation>RTSP地址1</translation>
+        <translation>RTSP 地址 1</translation>
     </message>
     <message>
         <location filename="../src/UI/AppSettings/VideoSettings.qml" line="86"/>
         <source>RTSP URL 2</source>
-        <translation>RTSP地址2</translation>
+        <translation>RTSP 地址 2</translation>
     </message>
     <message>
         <location filename="../src/UI/AppSettings/VideoSettings.qml" line="112"/>
@@ -1658,7 +1658,7 @@
     </message>
     <message>
         <source>Waiting for payload</source>
-        <translation>等待负载回执</translation>
+        <translation>等待载荷回执</translation>
     </message>
     <message>
         <source>Rouke connected</source>
@@ -1666,7 +1666,7 @@
     </message>
     <message>
         <source>Awaiting payload response</source>
-        <translation>等待负载回应</translation>
+        <translation>等待载荷响应</translation>
     </message>
     <message>
         <source>Focus</source>
@@ -1714,7 +1714,7 @@
     </message>
     <message>
         <source>Switch camera</source>
-        <translation>切换相机</translation>
+        <translation>切换视角</translation>
     </message>
     <message>
         <source>Camera settings</source>
@@ -1895,7 +1895,7 @@
     </message>
     <message>
         <source>Waiting for payload…</source>
-        <translation>等待负载确认…</translation>
+        <translation>等待载荷确认…</translation>
     </message>
     <message>
         <source>Confirmed: %1</source>
@@ -1950,7 +1950,7 @@
     <name>RoukeCameraSettings</name>
     <message>
         <source>Payload settings</source>
-        <translation>负载设置</translation>
+        <translation>载荷设置</translation>
     </message>
     <message>
         <source>Close settings</source>
@@ -1985,24 +1985,8 @@
         <translation>白平衡</translation>
     </message>
     <message>
-        <source>Index 0–14</source>
-        <translation>索引范围：0–14</translation>
-    </message>
-    <message>
-        <source>Index 0–34</source>
-        <translation>索引范围：0–34</translation>
-    </message>
-    <message>
-        <source>Index 0–4</source>
-        <translation>索引范围：0–4</translation>
-    </message>
-    <message>
-        <source>Index 1–4</source>
-        <translation>索引范围：1–4</translation>
-    </message>
-    <message>
-        <source>Index 0–3</source>
-        <translation>索引范围：0–3</translation>
+        <source>Index %1–%2</source>
+        <translation>索引：%1–%2</translation>
     </message>
     <message>
         <source>Shutter speed</source>
@@ -2122,15 +2106,15 @@
     </message>
     <message>
         <source>Waiting for payload…</source>
-        <translation>等待负载确认…</translation>
+        <translation>等待载荷确认…</translation>
     </message>
     <message>
         <source>Payload connected</source>
-        <translation>负载已连接</translation>
+        <translation>载荷已连接</translation>
     </message>
     <message>
         <source>Awaiting payload response</source>
-        <translation>等待负载回应</translation>
+        <translation>等待载荷响应</translation>
     </message>
     <message>
         <source>Camera</source>
@@ -2197,10 +2181,6 @@
         <translation>校时</translation>
     </message>
     <message>
-        <source>Synchronizing…</source>
-        <translation>校时中…</translation>
-    </message>
-    <message>
         <source>Waiting for device response</source>
         <translation>等待设备回执</translation>
     </message>
@@ -2214,7 +2194,7 @@
     </message>
     <message>
         <source>Each device is synchronized once per online cycle. You can synchronize again here.</source>
-        <translation>每轮设备上线后自动校时一次，也可在此手动同步。</translation>
+        <translation>设备上线时自动校时一次，也可手动同步。</translation>
     </message>
     <message>
         <source>Ground station time</source>
@@ -2384,11 +2364,11 @@
     </message>
     <message>
         <source>RTSP URL 1</source>
-        <translation>RTSP地址1</translation>
+        <translation>RTSP 地址 1</translation>
     </message>
     <message>
         <source>RTSP URL 2</source>
-        <translation>RTSP地址2</translation>
+        <translation>RTSP 地址 2</translation>
     </message>
 </context>
 <context>

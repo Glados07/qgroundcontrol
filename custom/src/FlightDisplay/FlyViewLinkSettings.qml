@@ -20,26 +20,37 @@ QtControls.Popup {
     property point parentOrigin: Qt.point(0, 0)
     property rect availableBounds: Qt.rect(0, 0, viewportItem ? viewportItem.width : 400,
                                          viewportItem ? viewportItem.height : 600)
-    readonly property real inset: ScreenTools.defaultFontPixelHeight * 0.4
-    readonly property real controlHeight: Math.max(ScreenTools.defaultFontPixelHeight * 1.8,
+    readonly property real unit: ScreenTools.defaultFontPixelHeight
+    readonly property real inset: iconOnlyNavigation ? 4 : unit * 0.4
+    readonly property real controlHeight: Math.max(unit * 1.65,
         ScreenTools.isMobile ? ScreenTools.minTouchPixels * 0.75 : 0)
-    readonly property bool iconOnlyNavigation: viewportItem
-        ? viewportItem.width < ScreenTools.defaultFontPixelWidth * 32 : false
-    readonly property real navigationWidth: Math.max(ScreenTools.defaultFontPixelWidth * 5.5,
-        navigationTextMetrics.advanceWidth(qsTr("Comms")) + inset,
-        navigationTextMetrics.advanceWidth(qsTr("Video")) + inset)
+    readonly property bool iconOnlyNavigation: (viewportItem && viewportItem.width < ScreenTools.defaultFontPixelWidth * 42)
+                                               || availableBounds.height < unit * 9
+    readonly property bool compactHeight: availableBounds.height < unit * 12
+    readonly property real railSpace: Math.max(0, anchorPosition.x - inset * 2)
+    readonly property real navigationWidth: iconOnlyNavigation
+        ? Math.max(unit * 1.8, ScreenTools.isMobile ? ScreenTools.minTouchPixels : 0)
+        : Math.ceil(Math.max(ScreenTools.defaultFontPixelWidth * 6.8,
+                            Math.max(commsButton.labelWidth, videoButton.labelWidth) + unit * 0.7))
+    readonly property color ink: "#1e303e"
+    readonly property color secondaryInk: "#536878"
+    readonly property color accent: "#25343e"
+    readonly property color divider: "#dce4e9"
+    readonly property color outline: "#cbd6de"
     readonly property bool switching: Boolean(manager && manager.switching)
     readonly property real popupTop: Math.max(availableBounds.y + inset,
         Math.min(anchorPosition.y, availableBounds.y + availableBounds.height
-                 - Math.min(ScreenTools.defaultFontPixelHeight * 10, availableBounds.height) - inset))
+                 - Math.min(unit * 10, availableBounds.height) - inset))
     readonly property real popupLeft: Math.max(inset,
         Math.min(viewportItem ? viewportItem.width - width - inset : inset,
                  anchorPosition.x - width - inset))
     objectName: "linkSettingsPopup"
     parent: toggleItem || viewportItem
-    width: Math.min(ScreenTools.defaultFontPixelWidth * 40,
-                    viewportItem ? Math.max(0, viewportItem.width - inset * 2) : 320)
-    height: Math.min(contentColumn.implicitHeight + padding * 2,
+    // Keep the gear accessible whenever the form fits to its left.
+    width: Math.min(ScreenTools.defaultFontPixelWidth * 46,
+                    viewportItem ? Math.max(0, viewportItem.width - inset * 2) : 368,
+                    railSpace >= ScreenTools.defaultFontPixelWidth * 24 ? railSpace : Infinity)
+    height: Math.min(Math.ceil(contentColumn.implicitHeight + padding * 2),
                      Math.max(0, availableBounds.y + availableBounds.height - popupTop - inset))
     x: popupLeft - parentOrigin.x
     y: popupTop - parentOrigin.y
@@ -106,28 +117,27 @@ QtControls.Popup {
         function onHeightChanged() { if (root.visible) root.reposition() }
         function onYChanged() { if (root.visible) root.reposition() }
     }
-    FontMetrics {
-        id: navigationTextMetrics
-        font.family: ScreenTools.normalFontFamily
-        font.pointSize: ScreenTools.smallFontPointSize
-        font.weight: Font.Bold
-    }
+
     background: Rectangle {
-        color: "#ccf5f7fa"
-        radius: ScreenTools.defaultFontPixelHeight * 0.4
-        border.color: "#aab9c5"
+        color: "#b3f8fafb"
+        radius: root.unit * 0.6
+        border.color: root.outline
     }
     enter: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 100 } }
-    exit: Transition { NumberAnimation { property: "opacity"; from: 1; to: 0; duration: 90 } }
+    // The gear uses visible to toggle this popup. An exit animation leaves it
+    // visible during the fade and consumes a quick second press as another close.
+    exit: null
 
     component NavigationButton: QtControls.Button {
         id: navigationButton
         required property int pageIndex
         required property string iconName
+        readonly property real labelWidth: navigationLabel.implicitWidth
         width: parent.width
-        implicitHeight: Math.max(ScreenTools.defaultFontPixelHeight * (root.iconOnlyNavigation ? 1.8 : 2.45),
+        implicitHeight: Math.max(root.unit * (root.iconOnlyNavigation ? 1.8 : 2.5),
                                  contentItem.implicitHeight + padding * 2, root.controlHeight)
-        padding: ScreenTools.defaultFontPixelHeight * 0.2
+        padding: root.unit * 0.2
+        horizontalPadding: root.unit * 0.08
         checked: root.selectedPage === pageIndex
         hoverEnabled: true
         Accessible.name: text
@@ -136,41 +146,27 @@ QtControls.Popup {
         QtControls.ToolTip.text: text
         QtControls.ToolTip.delay: 550
         QtControls.ToolTip.timeout: 2000
-        background: Rectangle {
-            radius: ScreenTools.defaultFontPixelHeight * 0.45
-            color: navigationButton.down ? "#80c9dfe8" : navigationButton.checked ? "#75ffffff"
-                   : navigationButton.hovered ? "#55d6e3ec" : "transparent"
-            border.width: navigationButton.visualFocus ? 1 : 0
-            border.color: "#176b83"
-            Rectangle {
-                visible: navigationButton.checked
-                anchors.left: parent.left
-                anchors.verticalCenter: parent.verticalCenter
-                width: 3
-                height: parent.height * 0.32
-                radius: 1.5
-                color: "#176b83"
-            }
-        }
+        background: CameraControlHighlight { id: navHighlight; control: navigationButton }
         contentItem: ColumnLayout {
-            spacing: ScreenTools.defaultFontPixelHeight * 0.1
+            spacing: root.unit * 0.1
             CameraControlIcon {
                 Layout.alignment: Qt.AlignHCenter
-                Layout.preferredWidth: ScreenTools.defaultFontPixelHeight * 1.15
-                Layout.preferredHeight: ScreenTools.defaultFontPixelHeight * 1.15
+                Layout.preferredWidth: root.unit * 1.05
+                Layout.preferredHeight: Layout.preferredWidth
                 kind: navigationButton.iconName
-                color: navigationButton.checked ? "#155b70" : "#536777"
+                color: navigationButton.checked ? navHighlight.selectedInk : root.secondaryInk
             }
             Text {
+                id: navigationLabel
                 Layout.fillWidth: true
                 visible: !root.iconOnlyNavigation
                 text: navigationButton.text
-                color: navigationButton.checked ? "#153f50" : "#536777"
+                color: navigationButton.checked ? navHighlight.selectedInk : root.secondaryInk
                 font.family: ScreenTools.normalFontFamily
                 font.pointSize: ScreenTools.smallFontPointSize
-                font.weight: navigationButton.checked ? Font.Bold : Font.Medium
+                font.weight: Font.DemiBold
                 horizontalAlignment: Text.AlignHCenter
-                wrapMode: Text.Wrap
+                wrapMode: Text.NoWrap
             }
         }
     }
@@ -181,51 +177,60 @@ QtControls.Popup {
         required property string address
         readonly property bool selected: Boolean(root.manager && root.manager.selectedProfile === profile)
         width: parent.width
-        implicitHeight: optionContent.implicitHeight + padding * 2
-        padding: root.inset
+        implicitHeight: Math.max(root.controlHeight, optionContent.implicitHeight + topPadding + bottomPadding)
+        horizontalPadding: root.unit * 0.55
+        verticalPadding: root.unit * (root.compactHeight ? 0.15 : 0.3)
         enabled: Boolean(root.manager && !root.switching)
-        opacity: enabled ? 1 : 0.55
+        opacity: enabled ? 1 : 0.6
         hoverEnabled: true
         Accessible.name: label + " " + address
+        Accessible.checked: selected
         onClicked: root.manager.selectProfile(profile)
-        background: Rectangle {
-            radius: ScreenTools.defaultFontPixelHeight * 0.3
-            color: option.down ? "#90c5e1e9" : option.selected ? "#65dcecf2" : "#25ffffff"
-            border.color: option.selected ? "#43849a" : "#90aab8c2"
+        background: CameraControlHighlight {
+            id: profileHighlight
+            control: option
+            selected: option.selected
+            muted: false
+            restColor: "#a6ffffff"
+            hoverColor: "#ffffff"
         }
         contentItem: ColumnLayout {
             id: optionContent
-            spacing: ScreenTools.defaultFontPixelHeight * 0.15
+            spacing: root.unit * 0.1
             RowLayout {
                 Layout.fillWidth: true
+                spacing: root.unit * 0.2
                 Text {
                     Layout.fillWidth: true
                     text: option.label
-                    color: "#152733"
+                    color: option.selected ? profileHighlight.selectedInk : root.ink
                     font.family: ScreenTools.normalFontFamily
                     font.pointSize: ScreenTools.defaultFontPointSize
                     font.weight: Font.DemiBold
                 }
-                Rectangle {
-                    Layout.preferredWidth: 6
-                    Layout.preferredHeight: 6
-                    radius: 3
-                    color: !option.selected ? "#9aa8b2" : root.manager.connected ? "#23835f" : "#176b83"
+                CameraControlIcon {
+                    visible: option.selected
+                    Layout.preferredWidth: root.unit * 0.8
+                    Layout.preferredHeight: Layout.preferredWidth
+                    kind: "apply"
+                    color: profileHighlight.selectedInk
                 }
                 Text {
                     text: option.selected ? qsTr("Selected") : qsTr("Connect")
-                    color: option.selected ? "#176b83" : "#536777"
+                    color: option.selected ? profileHighlight.selectedInk : root.secondaryInk
                     font.family: ScreenTools.normalFontFamily
                     font.pointSize: ScreenTools.smallFontPointSize
+                    font.weight: Font.Medium
                 }
             }
             Text {
                 Layout.fillWidth: true
-                text: option.address
-                color: "#3d5262"
+                Layout.minimumWidth: 0
+                text: option.address.replace(":", ":\u200b")
+                color: root.secondaryInk
                 font.family: ScreenTools.normalFontFamily
                 font.pointSize: ScreenTools.smallFontPointSize
-                wrapMode: Text.WrapAnywhere
+                wrapMode: Text.Wrap
             }
         }
     }
@@ -237,16 +242,29 @@ QtControls.Popup {
         width: parent.width
         implicitHeight: root.controlHeight
         enabled: Boolean(fact)
-        color: "#152733"
-        selectionColor: "#b5dce8"
-        selectedTextColor: "#152733"
+        color: preview.visible ? "transparent" : root.ink
+        selectionColor: "#d6dde2"
+        selectedTextColor: root.ink
         font.family: ScreenTools.normalFontFamily
         font.pointSize: ScreenTools.smallFontPointSize
         selectByMouse: true
         inputMethodHints: Qt.ImhUrlCharactersOnly | Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase
-        leftPadding: root.inset
-        rightPadding: root.inset
+        leftPadding: root.unit * 0.4
+        rightPadding: leftPadding
         verticalAlignment: TextInput.AlignVCenter
+        // Keep long addresses on one line, showing both ends outside edit mode.
+        Text {
+            id: preview
+            visible: !field.activeFocus && field.contentWidth > width
+            x: field.leftPadding
+            width: Math.max(0, field.width - field.leftPadding - field.rightPadding)
+            anchors.verticalCenter: parent.verticalCenter
+            text: field.displayText
+            textFormat: Text.PlainText
+            font: field.font
+            color: root.ink
+            elide: Text.ElideMiddle
+        }
         Binding {
             target: field
             property: "text"
@@ -268,25 +286,37 @@ QtControls.Popup {
         }
         onEditingFinished: commitEdit()
         background: Rectangle {
-            radius: ScreenTools.defaultFontPixelHeight * 0.3
-            color: "#ccf7fafc"
-            border.color: field.activeFocus ? "#43849a" : "#b8c6cf"
+            radius: root.unit * 0.35
+            color: "#ffffff"
+            border.color: field.activeFocus ? root.accent : root.outline
         }
+    }
+
+    component UrlLabel: Text {
+        width: parent.width
+        color: root.ink
+        font.family: ScreenTools.normalFontFamily
+        font.pointSize: ScreenTools.smallFontPointSize
+        font.weight: Font.DemiBold
+        wrapMode: Text.Wrap
     }
 
     contentItem: ColumnLayout {
         id: contentColumn
-        spacing: root.inset
+        clip: true
+        spacing: root.unit * 0.35
         RowLayout {
             Layout.fillWidth: true
             Layout.minimumHeight: implicitHeight
             Text {
                 Layout.fillWidth: true
+                Layout.minimumWidth: 0
+                Layout.leftMargin: ScreenTools.defaultFontPixelWidth * 0.6
                 text: root.selectedPage === 0 ? qsTr("Communication link") : qsTr("Video link")
-                color: "#152733"
+                color: root.ink
                 font.family: ScreenTools.normalFontFamily
                 font.pointSize: ScreenTools.defaultFontPointSize
-                font.weight: Font.Bold
+                font.weight: Font.DemiBold
                 wrapMode: Text.Wrap
             }
             CameraControlButton {
@@ -294,49 +324,57 @@ QtControls.Popup {
                 implicitWidth: root.controlHeight
                 implicitHeight: root.controlHeight
                 iconName: "close"
+                iconColor: root.secondaryInk
                 text: qsTr("Close settings")
                 onClicked: root.close()
             }
+        }
+        Rectangle {
+            Layout.fillWidth: true
+            implicitHeight: 1
+            color: root.divider
         }
         RowLayout {
             Layout.fillWidth: true
             Layout.fillHeight: true
             Layout.minimumHeight: 0
-            Layout.preferredHeight: Math.max(navigationColumn.implicitHeight + root.inset * 0.5, settingsScroll.contentHeight)
+            Layout.preferredHeight: Math.max(navigationColumn.implicitHeight,
+                                             communicationColumn.implicitHeight, videoColumn.implicitHeight)
             spacing: root.inset
-            Rectangle {
+            Flickable {
                 Layout.preferredWidth: root.navigationWidth
                 Layout.minimumWidth: Layout.preferredWidth
                 Layout.maximumWidth: Layout.preferredWidth
                 Layout.fillHeight: true
-                radius: ScreenTools.defaultFontPixelHeight * 0.45
-                color: "#45dce7ed"
-                Flickable {
-                    anchors.fill: parent
-                    anchors.margins: root.inset * 0.25
-                    contentWidth: width
-                    contentHeight: navigationColumn.implicitHeight
-                    clip: true
-                    boundsBehavior: Flickable.StopAtBounds
-                    flickableDirection: Flickable.VerticalFlick
-                    Column {
-                        id: navigationColumn
-                        width: parent.width
-                        spacing: root.inset * 0.4
-                        NavigationButton {
-                            objectName: "communicationLinkButton"
-                            pageIndex: 0
-                            iconName: "communication"
-                            text: qsTr("Comms")
-                        }
-                        NavigationButton {
-                            objectName: "videoLinkButton"
-                            pageIndex: 1
-                            iconName: "videoLink"
-                            text: qsTr("Video")
-                        }
+                contentWidth: width
+                contentHeight: navigationColumn.implicitHeight
+                clip: true
+                boundsBehavior: Flickable.StopAtBounds
+                flickableDirection: Flickable.VerticalFlick
+                Column {
+                    id: navigationColumn
+                    width: parent.width
+                    spacing: root.unit * 0.15
+                    NavigationButton {
+                        id: commsButton
+                        objectName: "communicationLinkButton"
+                        pageIndex: 0
+                        iconName: "communication"
+                        text: qsTr("Comms")
+                    }
+                    NavigationButton {
+                        id: videoButton
+                        objectName: "videoLinkButton"
+                        pageIndex: 1
+                        iconName: "videoLink"
+                        text: qsTr("Video")
                     }
                 }
+            }
+            Rectangle {
+                Layout.fillHeight: true
+                implicitWidth: 1
+                color: root.divider
             }
             Flickable {
                 id: settingsScroll
@@ -345,16 +383,29 @@ QtControls.Popup {
                 Layout.fillHeight: true
                 Layout.minimumWidth: 0
                 contentWidth: width
+                readonly property real pageWidth: Math.max(0, width - Math.max(root.inset, scrollBar.width + 1))
                 contentHeight: root.selectedPage === 0 ? communicationColumn.implicitHeight : videoColumn.implicitHeight
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
                 flickableDirection: Flickable.VerticalFlick
-                QtControls.ScrollBar.vertical: QtControls.ScrollBar { policy: QtControls.ScrollBar.AsNeeded }
+                QtControls.ScrollBar.vertical: QtControls.ScrollBar {
+                    id: scrollBar
+                    policy: QtControls.ScrollBar.AsNeeded
+                    visible: settingsScroll.contentHeight > settingsScroll.height + 1
+                    padding: 1
+                    contentItem: Rectangle {
+                        implicitWidth: 5
+                        implicitHeight: 30
+                        radius: width / 2
+                        color: scrollBar.pressed ? root.accent : scrollBar.hovered ? root.secondaryInk : "#bdcad2"
+                    }
+                    background: null
+                }
                 Column {
                     id: communicationColumn
-                    width: settingsScroll.width
+                    width: settingsScroll.pageWidth
                     visible: root.selectedPage === 0
-                    spacing: root.inset
+                    spacing: root.compactHeight ? root.unit * 0.15 : root.inset
                     ProfileButton {
                         objectName: "localLinkProfile"
                         profile: "local"
@@ -367,42 +418,45 @@ QtControls.Popup {
                         label: "4G"
                         address: "119.45.168.211:62154"
                     }
-                    Text {
-                        objectName: "linkConnectionStatus"
+                    RowLayout {
                         width: parent.width
-                        text: root.manager ? root.manager.statusText : qsTr("Link unavailable")
-                        color: root.manager && root.manager.connected ? "#23835f" : "#536777"
-                        font.family: ScreenTools.normalFontFamily
-                        font.pointSize: ScreenTools.smallFontPointSize
-                        wrapMode: Text.Wrap
+                        spacing: root.unit * 0.35
+                        Rectangle {
+                            Layout.leftMargin: root.unit * 0.2
+                            implicitWidth: root.unit * 0.35
+                            implicitHeight: implicitWidth
+                            radius: width / 2
+                            color: root.manager && root.manager.connected ? "#187653"
+                                 : root.switching ? root.accent : "#8b9da9"
+                        }
+                        Text {
+                            objectName: "linkConnectionStatus"
+                            Layout.fillWidth: true
+                            Layout.minimumWidth: 0
+                            text: root.manager ? root.manager.statusText : qsTr("Link unavailable")
+                            color: root.manager && root.manager.connected ? "#187653" : root.secondaryInk
+                            font.family: ScreenTools.normalFontFamily
+                            font.pointSize: ScreenTools.smallFontPointSize
+                            wrapMode: Text.Wrap
+                        }
                     }
                 }
                 Column {
                     id: videoColumn
-                    width: settingsScroll.width
+                    width: settingsScroll.pageWidth
                     visible: root.selectedPage === 1
-                    spacing: root.inset
-                    Text {
-                        width: parent.width
-                        text: qsTr("RTSP URL 1")
-                        color: "#152733"
-                        font.family: ScreenTools.normalFontFamily
-                        font.pointSize: ScreenTools.smallFontPointSize
-                        font.weight: Font.Bold
-                    }
+                    spacing: root.unit * (root.compactHeight ? 0.15 : 0.3)
+                    bottomPadding: root.unit * 0.2
+                    UrlLabel { text: qsTr("RTSP URL 1") }
                     VideoUrlField {
                         id: primaryUrl
                         objectName: "primaryVideoUrlEditor"
                         fact: root.primaryVideoFact
                         Accessible.name: qsTr("RTSP URL 1")
                     }
-                    Text {
-                        width: parent.width
+                    UrlLabel {
+                        topPadding: root.compactHeight ? 0 : root.unit * 0.25
                         text: qsTr("RTSP URL 2")
-                        color: "#152733"
-                        font.family: ScreenTools.normalFontFamily
-                        font.pointSize: ScreenTools.smallFontPointSize
-                        font.weight: Font.Bold
                     }
                     VideoUrlField {
                         id: secondaryUrl

@@ -350,6 +350,10 @@ set_source_files_properties(
     PROPERTIES QT_RESOURCE_ALIAS CameraControlButton.qml
 )
 set_source_files_properties(
+    src/FlightDisplay/CameraControlHighlight.qml
+    PROPERTIES QT_RESOURCE_ALIAS CameraControlHighlight.qml
+)
+set_source_files_properties(
     src/FlightDisplay/CameraControlIcon.qml
     PROPERTIES QT_RESOURCE_ALIAS CameraControlIcon.qml
 )
@@ -371,6 +375,7 @@ qt_add_qml_module(CustomFlightDisplayModule
         src/FlightDisplay/FlightDisplayViewSecondaryVideo.qml
         src/FlightDisplay/CameraPayloadSelector.qml
         src/FlightDisplay/CameraControlButton.qml
+        src/FlightDisplay/CameraControlHighlight.qml
         src/FlightDisplay/CameraControlIcon.qml
         src/FlightDisplay/CameraControlToolTip.qml
         src/FlightDisplay/FlyViewLinkSettings.qml

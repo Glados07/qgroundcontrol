@@ -83,6 +83,7 @@ public:
 
     bool takePhoto();
     bool setRecording(bool recording);
+    bool switchView();
     bool setView(int viewType);
     bool autoFocus();
     bool setCameraParameter(const QString &key, const QVariant &value);
@@ -201,6 +202,7 @@ private:
     bool _recordingKnown = false;
     int _viewType = 4;
     bool _viewKnown = false;
+    int _viewRetryTarget = 0;
     int _photoCount = 0;
     int _discoveredPayloadAddress = -1;
     QString _lastError;

@@ -64,9 +64,9 @@ constexpr CameraParameter kCameraParameters[] = {
     {"iso",              "lr1_iso",                "value",          0, 34, "action", "lr1_iso"},
     {"whiteBalance",     "lr1_white_balance",      "value",          0, 14, "action", "lr1_white_balance"},
     {"focusMode",        "lr1_focus_mode",         "mode",           0, 4, nullptr, nullptr},
-    {"shutterSpeed",     "lr1_shutter_speed",      "shutter_speed",  0, std::numeric_limits<int>::max(), nullptr, nullptr},
+    {"shutterSpeed",     "lr1_shutter_speed",      "shutter_speed",  0, 0x36, nullptr, nullptr},
     {"focusValue",       "lr1_focus_value_set",    "value",          0, std::numeric_limits<int>::max(), nullptr, "lr1_focus_value_get"},
-    {"aperture",         "lr1_aperture",           "aperture_index", 0, std::numeric_limits<int>::max(), nullptr, nullptr},
+    {"aperture",         "lr1_aperture",           "aperture_index", 0, 0x16, nullptr, nullptr},
     {"imageQuality",     "lr1_image_quality",      "quality",        1, 4, nullptr, nullptr},
     {"imageSize",        "lr1_image_size",         "size",           0, 3, "operate", "lr1_image_size"},
     {"photoMode",        "lr1_photo_mode",         "mode",           0, 1, nullptr, nullptr},
@@ -239,6 +239,7 @@ RoukePayloadController::RoukePayloadController(QObject *parent)
         _onboardTimeSyncPort = kOnboardTimeSyncPort;
         _recordingKnown = false;
         _viewKnown = false;
+        _viewType = 4;
         // Retain last confirmed parameters across a liveness timeout. The
         // responding flag describes freshness; only a new endpoint clears them.
         _sdCardFreshnessTimer.stop();
@@ -403,6 +404,8 @@ void RoukePayloadController::_reset(bool preserveTimeSyncResults)
     _recording = false;
     _recordingKnown = false;
     _viewKnown = false;
+    _viewType = 4;
+    _viewRetryTarget = 0;
     _discoveredPayloadAddress = -1;
     _txStatus = {};
     _rxStatus = {};
@@ -481,6 +484,13 @@ void RoukePayloadController::_rememberUncertainRequest(const QString &command, c
     if (parameter && isParameterRead(*parameter, command, data)) {
         _possiblyDelayedReadCommands.insert(command);
     } else {
+        if (command == QStringLiteral("lr1_switch_view")) {
+            const int target = data.value(QStringLiteral("view_type")).toInt();
+            // An empty ACK is usable only when every outstanding request selects the same view.
+            if (!_uncertainCommands.contains(command)) _viewRetryTarget = target;
+            else if (_viewRetryTarget != target) _viewRetryTarget = 0;
+            _viewKnown = false;
+        }
         _uncertainCommands.insert(command);
     }
 }
@@ -675,7 +685,6 @@ bool RoukePayloadController::_writeCommand(const QString &command, const QJsonOb
                     _rememberUncertainRequest(command, data);
                 }
                 if (command == QStringLiteral("lr1_record")) _recordingKnown = false;
-                if (command == QStringLiteral("lr1_switch_view")) _viewKnown = false;
                 const auto *parameter = parameterForCommand(command);
                 if (!parameter || !isParameterRead(*parameter, command, data)) _invalidateParameter(command);
             }
@@ -952,6 +961,13 @@ void RoukePayloadController::_sendQueuedStop()
     if (!_recordingStopQueued) return;
     _recordingStopQueued = false;
     (void) setRecording(false);
+}
+
+bool RoukePayloadController::switchView()
+{
+    // Confirm LR1 on the first press. A timeout keeps the next press on the same target.
+    if (_viewRetryTarget) return setView(_viewRetryTarget);
+    return setView(_viewKnown && _viewType == 4 ? 5 : 4);
 }
 
 bool RoukePayloadController::setView(int viewType)
@@ -1726,6 +1742,13 @@ void RoukePayloadController::_handleFrame(const QJsonObject &object, uint16_t pa
     const auto *parameter = parameterForCommand(command);
     const bool parameterRead = parameter && isParameterRead(*parameter, command, _pendingData);
     const QJsonObject responseData = object.value(QStringLiteral("data")).toObject();
+    const bool viewCommand = command == QStringLiteral("lr1_switch_view");
+    if (viewCommand && accepted && responseData.contains(QStringLiteral("view_type"))
+        && responseData.value(QStringLiteral("view_type")) != _pendingData.value(QStringLiteral("view_type"))) {
+        ++_receiveDiagnostics.unmatchedCommandAcks;
+        emit stateChanged();
+        return;
+    }
     const bool mismatchedReadOperation = parameterRead && qstrcmp(parameter->key, "iso") == 0
         && responseData.contains(QStringLiteral("action"))
         && responseData.value(QStringLiteral("action")) != QJsonValue(0);
@@ -1776,12 +1799,14 @@ void RoukePayloadController::_handleFrame(const QJsonObject &object, uint16_t pa
     // ACK, so that case retains the existing endpoint-session protection.
     const bool sameDirectionStopRetry = recordingCommand && !recordingStart
         && !_recordingStartOutcomeUncertain;
+    const bool sameViewRetry = viewCommand && _viewRetryTarget != 0
+        && data.value(QStringLiteral("view_type")).toInt() == _viewRetryTarget;
     // A valid read result reports a value even after an earlier request timed
     // out. Without transaction IDs it cannot prove which request produced the
     // report or the outcome of any write. Retain the command's uncertainty for
     // future SET/action ACKs instead of permanently disabling all reads too.
     bool success = accepted && (!_uncertainCommands.contains(command)
-                                || sameDirectionStopRetry || validReadReport);
+                                || sameDirectionStopRetry || sameViewRetry || validReadReport);
     if (accepted && !success) {
         if (!parameterRead) _invalidateParameter(command);
         _lastError = tr("Rouke acknowledged %1 after an earlier timeout or partial send. Without a transaction ID, device state remains unknown until a new endpoint session.").arg(command);
@@ -1802,9 +1827,11 @@ void RoukePayloadController::_handleFrame(const QJsonObject &object, uint16_t pa
                 _recordingIntents.remove(_recordingEndpointKey());
                 _uncertainCommands.remove(command);
             }
-        } else if (command == QStringLiteral("lr1_switch_view")) {
+        } else if (viewCommand) {
             _viewType = data.value(QStringLiteral("view_type")).toInt();
             _viewKnown = true;
+            _viewRetryTarget = 0;
+            _uncertainCommands.remove(command);
         } else if (command == QStringLiteral("lr1_take_photo")) {
             ++_photoCount;
         } else if (command == QStringLiteral("lr1_focus")) {
@@ -1864,7 +1891,6 @@ void RoukePayloadController::_timeout()
     _pendingCommand.clear();
     _pendingData = {};
     if (command == QStringLiteral("lr1_record")) _recordingKnown = false;
-    if (command == QStringLiteral("lr1_switch_view")) _viewKnown = false;
     if (QString *status = _programCommandStatus(command)) *status = QStringLiteral("timeout");
     if (!parameterRead) _invalidateParameter(command);
     _finishParameterVerification(command, false);

@@ -160,8 +160,18 @@ Item {
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
                 flickableDirection: Flickable.VerticalFlick
-                interactive: contentHeight > height
-                QtControls.ScrollIndicator.vertical: QtControls.ScrollIndicator {}
+                // Layouts round the viewport to whole pixels at fractional font scales.
+                interactive: contentHeight > height + 1
+                QtControls.ScrollIndicator.vertical: QtControls.ScrollIndicator {
+                    active: privateCameraControlLayout.interactive
+                    visible: privateCameraControlLayout.interactive
+                    padding: 1
+                    contentItem: Rectangle {
+                        implicitWidth: 3
+                        radius: width / 2
+                        color: "#8299a6"
+                    }
+                }
                 WheelHandler {
                     target: null
                     acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
@@ -192,6 +202,7 @@ Item {
                         selectedCamera: root._selectedCamera
                         a8Online: Boolean(root._gimbalManager && root._gimbalManager.sdkResponding)
                         roukeOnline: Boolean(root._roukeManager && root._roukeManager.sdkResponding)
+                        roukePending: Boolean(root._roukeManager && root._roukeManager.pending)
                         onCameraSelected: function(cameraIndex) { root.selectCamera(cameraIndex) }
                     }
 
@@ -215,6 +226,9 @@ Item {
                             // Its teardown can still cancel A8 continuous zoom after the
                             // selected camera has already changed to Rouke.
                             const loadedCameraIndex = root._selectedCamera
+                            item.showConnectionStatus = Qt.binding(function() {
+                                return !(root._a8Enabled && root._roukeEnabled)
+                            })
                             if (loadedCameraIndex === 1) {
                                 item.settingsAnchorItem = privateCameraControlLayout
                                 item.settingsBoundsItem = typeof _cameraSettingsBounds !== "undefined"
@@ -234,48 +248,52 @@ Item {
                 }
             }
 
-            ColumnLayout {
+            Rectangle {
                 id: entryColumn
                 objectName: "cameraSettingsEntries"
+                readonly property real inset: ScreenTools.defaultFontPixelHeight * 0.18
                 Layout.alignment: Qt.AlignTop | Qt.AlignRight
-                spacing: ScreenTools.defaultFontPixelHeight * 0.35
+                Layout.minimumWidth: implicitWidth
+                Layout.minimumHeight: implicitHeight
+                implicitWidth: entryButtons.implicitWidth + 2 * inset
+                implicitHeight: entryButtons.implicitHeight
+                radius: ScreenTools.defaultFontPixelHeight * 0.6
+                color: "#b3f8fafb"
+                border.color: "#cbd6de"
 
-                CustomFlightDisplay.CameraControlButton {
-                    id: cameraPanelToggle
-                    objectName: "cameraPanelToggle"
-                    visible: root._usePrivateCameraControl
-                    Layout.alignment: Qt.AlignTop | Qt.AlignRight
-                    Layout.preferredWidth: implicitWidth
-                    Layout.preferredHeight: implicitHeight
-                    Layout.minimumWidth: implicitWidth
-                    Layout.minimumHeight: implicitHeight
-                    iconName: "camera"
-                    text: root._cameraControlsExpanded ? qsTr("Collapse camera controls") : qsTr("Expand camera controls")
-                    checked: root._cameraControlsExpanded
-                    onClicked: root._cameraControlsExpanded = !root._cameraControlsExpanded
-                    background: Rectangle {
-                        radius: ScreenTools.defaultFontPixelHeight * 0.4
-                        color: cameraPanelToggle.down ? "#c5e1e9" : "#ccf5f7fa"
-                        border.color: cameraPanelToggle.checked || cameraPanelToggle.visualFocus ? "#7dabb9" : "#cbd5df"
+                Column {
+                    id: entryButtons
+                    anchors.centerIn: parent
+                    CustomFlightDisplay.CameraControlButton {
+                        id: cameraPanelToggle
+                        objectName: "cameraPanelToggle"
+                        visible: root._usePrivateCameraControl
+                        height: implicitHeight + 2 * entryColumn.inset
+                        topInset: entryColumn.inset
+                        bottomInset: entryColumn.inset
+                        iconName: "camera"
+                        text: root._cameraControlsExpanded ? qsTr("Collapse camera controls") : qsTr("Expand camera controls")
+                        checked: root._cameraControlsExpanded
+                        onClicked: root._cameraControlsExpanded = !root._cameraControlsExpanded
                     }
-                }
-                CustomFlightDisplay.CameraControlButton {
-                    id: linkPanelToggle
-                    objectName: "linkPanelToggle"
-                    Layout.alignment: Qt.AlignTop | Qt.AlignRight
-                    Layout.preferredWidth: implicitWidth
-                    Layout.preferredHeight: implicitHeight
-                    Layout.minimumWidth: implicitWidth
-                    Layout.minimumHeight: implicitHeight
-                    iconName: "gear"
-                    text: root._linkSettingsExpanded ? qsTr("Collapse link settings") : qsTr("Expand link settings")
-                    checked: root._linkSettingsExpanded
-                    enabled: Boolean(root._linkController)
-                    onClicked: root.toggleLinkSettings()
-                    background: Rectangle {
-                        radius: ScreenTools.defaultFontPixelHeight * 0.4
-                        color: linkPanelToggle.down ? "#c5e1e9" : "#ccf5f7fa"
-                        border.color: linkPanelToggle.checked || linkPanelToggle.visualFocus ? "#7dabb9" : "#cbd5df"
+                    Rectangle {
+                        visible: cameraPanelToggle.visible
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        width: linkPanelToggle.width * 0.65
+                        height: 1
+                        color: "#d2dde2"
+                    }
+                    CustomFlightDisplay.CameraControlButton {
+                        id: linkPanelToggle
+                        objectName: "linkPanelToggle"
+                        height: implicitHeight + 2 * entryColumn.inset
+                        topInset: entryColumn.inset
+                        bottomInset: entryColumn.inset
+                        iconName: "gear"
+                        text: root._linkSettingsExpanded ? qsTr("Collapse link settings") : qsTr("Expand link settings")
+                        checked: root._linkSettingsExpanded
+                        enabled: Boolean(root._linkController)
+                        onClicked: root.toggleLinkSettings()
                     }
                 }
             }

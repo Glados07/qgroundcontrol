@@ -98,6 +98,7 @@ public:
     Q_INVOKABLE bool stopRecording();
     Q_INVOKABLE bool toggleRecording();
     Q_INVOKABLE bool toggleVideoRecording() { return toggleRecording(); }
+    Q_INVOKABLE bool switchView() { return _controller.switchView(); }
     Q_INVOKABLE bool setView(int viewType) { return _controller.setView(viewType); }
     Q_INVOKABLE bool autoFocus() { return _controller.autoFocus(); }
     Q_INVOKABLE bool setCameraParameter(const QString &key, const QVariant &value)

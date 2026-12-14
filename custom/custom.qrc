@@ -46,6 +46,7 @@
         <file alias="QGroundControl/FlightDisplay/GimbalCameraControl.qml">src/FlightDisplay/GimbalCameraControl.qml</file>
         <file alias="QGroundControl/FlightDisplay/CameraControlIcon.qml">src/FlightDisplay/CameraControlIcon.qml</file>
         <file alias="QGroundControl/FlightDisplay/CameraControlButton.qml">src/FlightDisplay/CameraControlButton.qml</file>
+        <file alias="QGroundControl/FlightDisplay/CameraControlHighlight.qml">src/FlightDisplay/CameraControlHighlight.qml</file>
         <file alias="QGroundControl/FlightDisplay/CameraControlToolTip.qml">src/FlightDisplay/CameraControlToolTip.qml</file>
         <file alias="QGroundControl/FlightDisplay/CameraControlFont.qml">src/FlightDisplay/CameraControlFont.qml</file>
         <file alias="QGroundControl/FlightDisplay/CameraStorageStatus.qml">src/FlightDisplay/CameraStorageStatus.qml</file>

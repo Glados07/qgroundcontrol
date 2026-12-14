@@ -15,13 +15,13 @@ QtControls.ToolTip {
     font.pointSize: ScreenTools.smallFontPointSize
     font.weight: Font.Medium
     background: Rectangle {
-        color: "#ffffff"
+        color: "#f8fafb"
         radius: ScreenTools.defaultFontPixelHeight * 0.35
-        border.color: "#cbd5df"
+        border.color: "#cbd6de"
     }
     contentItem: Text {
         text: root.text
-        color: "#152733"
+        color: "#1e303e"
         font: root.font
         wrapMode: Text.Wrap
     }

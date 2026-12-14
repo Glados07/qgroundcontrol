@@ -21,7 +21,7 @@ Canvas {
         c.scale(width / 24, height / 24)
         c.strokeStyle = color
         c.fillStyle = color
-        c.lineWidth = 1.7
+        c.lineWidth = 1.65
         c.lineCap = "round"
         c.lineJoin = "round"
         function path(points, close, fill) {
@@ -57,7 +57,7 @@ Canvas {
             c.moveTo(16,3.5); c.lineTo(18.5,3.5); c.quadraticCurveTo(20.5,3.5,20.5,5.5); c.lineTo(20.5,8)
             c.moveTo(3.5,16); c.lineTo(3.5,18.5); c.quadraticCurveTo(3.5,20.5,5.5,20.5); c.lineTo(8,20.5)
             c.moveTo(16,20.5); c.lineTo(18.5,20.5); c.quadraticCurveTo(20.5,20.5,20.5,18.5); c.lineTo(20.5,16); c.stroke()
-            roundedBox(8.5,8.5,7,7,1.5,false); break
+            circle(12,12,3.35,false); break
         case "center":
             circle(12,12,6.2,false); circle(12,12,1.5,true)
             path([[12,2.8],[12,5.8]],false,false); path([[12,18.2],[12,21.2]],false,false)
@@ -77,13 +77,24 @@ Canvas {
             path([[9,5.5],[9,9]],false,false); path([[12,5.5],[12,9]],false,false)
             roundedBox(8,13,8,5,1,false); break
         case "switch":
-            c.beginPath(); c.moveTo(4,9); c.lineTo(4,7.5); c.quadraticCurveTo(4,4.5,7,4.5); c.lineTo(19.5,4.5)
-            c.moveTo(20,15); c.lineTo(20,16.5); c.quadraticCurveTo(20,19.5,17,19.5); c.lineTo(4.5,19.5); c.stroke()
-            path([[16.5,1.8],[19.5,4.5],[16.5,7.2]],false,false)
-            path([[7.5,16.8],[4.5,19.5],[7.5,22.2]],false,false)
-            circle(12,12,3.2,false); break
+            c.beginPath(); c.arc(12,12,8.1,Math.PI*1.07,Math.PI*1.85); c.stroke()
+            c.beginPath(); c.arc(12,12,8.1,Math.PI*0.07,Math.PI*0.85); c.stroke()
+            path([[19.35,4.1],[19.35,8.4],[15.1,8.4]],false,false)
+            path([[4.65,19.9],[4.65,15.6],[8.9,15.6]],false,false)
+            circle(12,12,2.45,false); break
         case "clock":
             circle(12,12,8.5,false); path([[12,6.5],[12,12],[16,14.5]],false,false); break
+        case "manual":
+            c.beginPath()
+            c.moveTo(8.5,13); c.lineTo(8.5,4.2)
+            c.bezierCurveTo(8.5,1.8,12,1.8,12,4.2)
+            c.lineTo(12,10); c.lineTo(17.4,10.9)
+            c.quadraticCurveTo(20.5,11.5,20.1,14.5)
+            c.lineTo(19.2,19.4); c.quadraticCurveTo(18.9,21.2,17,21.2)
+            c.lineTo(10.9,21.2); c.quadraticCurveTo(9.6,21.2,8.6,20)
+            c.lineTo(4.1,14.5); c.bezierCurveTo(2.6,12.6,4.8,10.6,6.5,11.8)
+            c.closePath(); c.stroke()
+            break
         case "control":
             path([[12,8],[12,3.5]],false,false)
             path([[9.5,6],[12,3.5],[14.5,6]],false,false)
@@ -111,13 +122,17 @@ Canvas {
             circle(7,10,2.9,false); circle(17,14,2.9,false); break
         case "gear":
             c.beginPath()
-            for (let i = 0; i < 32; ++i) {
-                const a = i * Math.PI / 16 - Math.PI / 2
-                const r = i % 4 === 0 || i % 4 === 3 ? 8 : 10
-                const x = 12 + r * Math.cos(a), y = 12 + r * Math.sin(a)
-                if (i === 0) c.moveTo(x, y); else c.lineTo(x, y)
+            for (let i = 0; i < 6; ++i) {
+                const a = i * Math.PI / 3 - Math.PI / 2
+                const r = 9.6
+                const x = 12 + r * Math.cos(a - 0.15), y = 12 + r * Math.sin(a - 0.15)
+                if (!i) c.moveTo(x,y)
+                else c.lineTo(x,y)
+                c.arc(12,12,r,a - 0.15,a + 0.15)
+                c.lineTo(12 + 7.45 * Math.cos(a + 0.29),12 + 7.45 * Math.sin(a + 0.29))
+                c.arc(12,12,7.45,a + 0.29,a + Math.PI / 3 - 0.29)
             }
-            c.closePath(); c.stroke(); circle(12,12,3.3,false); break
+            c.closePath(); c.stroke(); circle(12,12,3.15,false); break
         case "communication":
             path([[12,11],[12,20]],false,false); path([[8,20],[16,20]],false,false)
             circle(12,8,1.5,true)

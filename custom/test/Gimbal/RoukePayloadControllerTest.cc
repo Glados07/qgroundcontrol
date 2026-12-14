@@ -3021,10 +3021,22 @@ private slots:
             << QJsonObject({{"mode", 4}});
         QTest::newRow("shutter-index") << QString("shutterSpeed") << 5 << QString("lr1_shutter_speed")
             << QJsonObject({{"shutter_speed", 5}});
+        QTest::newRow("shutter-4000") << QString("shutterSpeed") << 52 << QString("lr1_shutter_speed")
+            << QJsonObject({{"shutter_speed", 52}});
+        QTest::newRow("shutter-6000") << QString("shutterSpeed") << 53 << QString("lr1_shutter_speed")
+            << QJsonObject({{"shutter_speed", 53}});
+        QTest::newRow("shutter-8000") << QString("shutterSpeed") << 54 << QString("lr1_shutter_speed")
+            << QJsonObject({{"shutter_speed", 54}});
         QTest::newRow("focus-raw") << QString("focusValue") << 1200 << QString("lr1_focus_value_set")
             << QJsonObject({{"value", 1200}});
         QTest::newRow("aperture-index") << QString("aperture") << 3 << QString("lr1_aperture")
             << QJsonObject({{"aperture_index", 3}});
+        QTest::newRow("aperture-f1.8") << QString("aperture") << 0 << QString("lr1_aperture")
+            << QJsonObject({{"aperture_index", 0}});
+        QTest::newRow("aperture-f3.5") << QString("aperture") << 6 << QString("lr1_aperture")
+            << QJsonObject({{"aperture_index", 6}});
+        QTest::newRow("aperture-f22") << QString("aperture") << 22 << QString("lr1_aperture")
+            << QJsonObject({{"aperture_index", 22}});
         QTest::newRow("quality") << QString("imageQuality") << 4 << QString("lr1_image_quality")
             << QJsonObject({{"quality", 4}});
         QTest::newRow("size-zero-is-large") << QString("imageSize") << 0 << QString("lr1_image_size")
@@ -3493,7 +3505,8 @@ private slots:
             {"imageQuality", 0}, {"imageQuality", 5}, {"imageSize", 4}, {"triggerPhoto", 2},
             {"shootingDistance", 20}, // Removed parameter, including a previously valid value.
             {"distanceThreshold", 29}, {"distanceThreshold", 15001},
-            {"shutterSpeed", -1}, {"aperture", -1}, {"focusValue", -1},
+            {"shutterSpeed", -1}, {"shutterSpeed", 55}, {"shutterSpeed", 8000},
+            {"aperture", -1}, {"aperture", 23}, {"aperture", 3.5}, {"focusValue", -1},
             {"iso", 2.5}, {"iso", QString("2")}, {"iso", true}, {"missing", 0},
             {"aperture", 2147483648.0}, {"focusValue", std::numeric_limits<double>::infinity()},
         };
@@ -3503,6 +3516,7 @@ private slots:
         }
         QVERIFY(!controller.requestCameraParameter("photoMode"));
         QVERIFY(!controller.requestCameraParameter("triggerPhoto"));
+        QVERIFY(!controller.requestCameraParameter("shutterSpeed"));
         QVERIFY(!controller.requestCameraParameter("aperture"));
         QVERIFY(!controller.requestCameraParameter("missing"));
         QTest::qWait(30);
@@ -4543,6 +4557,55 @@ private slots:
         send(box, controller, ack("lr1_record"));
         QTest::qWait(30);
         QVERIFY(!box.hasPendingDatagrams());
+    }
+
+    void switchingViewRetriesOnlyTheUnconfirmedTarget()
+    {
+        QUdpSocket box;
+        QVERIFY(box.bind(QHostAddress(QHostAddress::LocalHost), quint16(0)));
+        RoukePayloadController controller;
+        controller.setConfiguration(true, "127.0.0.1", box.localPort(), 0, 7);
+        const auto expectTarget = [&](int target) {
+            const auto request = receiveRequest(box);
+            QCOMPARE(request.value("cmd").toString(), QString("lr1_switch_view"));
+            QCOMPARE(request.value("data").toObject().value("view_type").toInt(), target);
+        };
+
+        QVERIFY(controller.switchView());
+        expectTarget(4);
+        QVERIFY(!controller.viewKnown());
+        send(box, controller, ack("lr1_switch_view"));
+        QTRY_VERIFY(controller.viewKnown());
+        QCOMPARE(controller.viewType(), 4);
+
+        QVERIFY(controller.switchView());
+        expectTarget(5);
+        QTRY_VERIFY_WITH_TIMEOUT(!controller.pending(), 4500);
+        QVERIFY(!controller.viewKnown());
+        QCOMPARE(controller.viewType(), 4);
+        QVERIFY(!box.hasPendingDatagrams());
+
+        QVERIFY(controller.switchView());
+        expectTarget(5);
+        auto wrongView = ack("lr1_switch_view");
+        wrongView["data"] = QJsonObject{{"view_type", 4}};
+        send(box, controller, wrongView);
+        QTest::qWait(40);
+        QVERIFY(controller.pending());
+        QVERIFY(!controller.viewKnown());
+        send(box, controller, ack("lr1_switch_view"));
+        QTRY_VERIFY(!controller.pending());
+        QVERIFY(controller.viewKnown());
+        QCOMPARE(controller.viewType(), 5);
+        QVERIFY(controller.switchView());
+        expectTarget(4);
+        send(box, controller, ack("lr1_switch_view", 1));
+        QTRY_VERIFY(!controller.pending());
+        QCOMPARE(controller.viewType(), 5);
+        QVERIFY(controller.switchView());
+        expectTarget(4);
+        send(box, controller, ack("lr1_switch_view"));
+        QTRY_COMPARE(controller.viewType(), 4);
     }
 
     void endpointChangeAndDisableRetirePendingAcknowledgements()

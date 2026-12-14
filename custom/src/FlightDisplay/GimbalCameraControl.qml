@@ -26,6 +26,7 @@ Rectangle {
     property bool showActualZoom: false
 
     readonly property bool available: Boolean(manager && manager.enabled)
+    property bool showConnectionStatus: true
     readonly property bool online: Boolean(manager && manager.enabled && manager.sdkResponding)
     readonly property real actionSize: Math.max(ScreenTools.defaultFontPixelHeight * 2.35,
                                                 ScreenTools.isMobile ? ScreenTools.minTouchPixels : 0)
@@ -33,17 +34,16 @@ Rectangle {
                                                 ScreenTools.isMobile ? ScreenTools.minTouchPixels : 0)
     readonly property real panelPadding: ScreenTools.defaultFontPixelHeight * 0.22
     readonly property real itemSpacing: panelPadding
-    readonly property color accentColor: "#176b83"
-    readonly property color panelColor: "#ccf5f7fa"
-    readonly property color panelBorderColor: "#cbd5df"
-    readonly property color innerBorderColor: "#55ffffff"
+    readonly property color accentColor: "#334550"
+    readonly property color panelColor: "#b3f8fafb"
+    readonly property color panelBorderColor: "#cbd6de"
     readonly property color controlBorderColor: "transparent"
-    readonly property color popupColor: "#ccf5f7fa"
+    readonly property color popupColor: "#b3f8fafb"
     readonly property color buttonColor: "transparent"
     readonly property color buttonHoverColor: "transparent"
-    readonly property color buttonPressedColor: "#c5e1e9"
+    readonly property color buttonPressedColor: "#cdd5db"
     readonly property color iconColor: "#152733"
-    readonly property color hoveredIconColor: "#176b83"
+    readonly property color hoveredIconColor: "#44545f"
     readonly property color pressedIconColor: "#152733"
     readonly property real actionIconSize: ScreenTools.defaultFontPixelHeight * 1.2
     readonly property real modeIconSize: actionIconSize
@@ -71,7 +71,7 @@ Rectangle {
     implicitHeight: controlColumn.implicitHeight + panelPadding * 2
     width: implicitWidth
     height: implicitHeight
-    radius: ScreenTools.defaultFontPixelHeight * 0.55
+    radius: ScreenTools.defaultFontPixelHeight * 0.6
     color: panelColor
     border.color: panelBorderColor
     border.width: 1
@@ -171,24 +171,16 @@ Rectangle {
         onWheel: function(wheel) { wheel.accepted = false }
     }
 
+    // When both modules are enabled the selector carries the connection lights.
     Rectangle {
-        anchors.fill: parent
-        anchors.margins: 1
-        radius: Math.max(0, root.radius - 1)
-        color: "transparent"
-        border.color: root.innerBorderColor
-        border.width: 1
-    }
-
-    // 常驻控制栏的SDK状态提示：离线时状态点灰显，但控制栏不会从布局中消失。
-    Rectangle {
+        visible: root.showConnectionStatus
         anchors.top: parent.top
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.topMargin: root.panelPadding * 0.35
         width: Math.max(5, root.actionSize * 0.12)
         height: width
         radius: width / 2
-        color: root.online ? root.accentColor : "#8795a3"
+        color: root.online ? "#187653" : "#8795a3"
         border.width: 0
         z: 2
     }
@@ -311,15 +303,6 @@ Rectangle {
             color: root.popupColor
             border.color: root.videoModePending ? "#96621d" : root.panelBorderColor
             border.width: 1
-
-            Rectangle {
-                anchors.fill: parent
-                anchors.margins: 1
-                radius: Math.max(0, parent.radius - 1)
-                color: "transparent"
-                border.color: root.innerBorderColor
-                border.width: 1
-            }
         }
 
         contentItem: Column {
@@ -460,7 +443,7 @@ Rectangle {
             Layout.leftMargin: root.itemSpacing
             Layout.rightMargin: root.itemSpacing
             Layout.alignment: Qt.AlignHCenter
-            color: "#dce3ea"
+            color: "#cbd6de"
         }
 
         Rectangle {
@@ -526,7 +509,7 @@ Rectangle {
                 radius: width / 2
                 color: !root.online ? "#8795a3" : root.videoModePending
                        ? "#96621d"
-                       : (root.videoModeKnown ? root.accentColor : "#8795a3")
+                       : (root.videoModeKnown ? "#187653" : "#8795a3")
                 border.color: "#ffffff"
                 border.width: 1
             }

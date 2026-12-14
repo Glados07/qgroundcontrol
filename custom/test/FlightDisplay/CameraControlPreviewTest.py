@@ -445,6 +445,22 @@ Rectangle {
             assert item is not None, property_name
         return item
 
+    def assert_panel_background(surface):
+        assert abs(surface.property("color").alphaF() - 0.70) < 0.005, "Panel background uses 70% opacity"
+        assert surface.opacity() == 1, "Text and icons must remain fully opaque"
+
+    def assert_selection_outline(button, *, profile=False):
+        background = button.property("background")
+        selected = button.property("selected" if profile else "checked")
+        assert background.property("selected") == selected, button.objectName()
+        result = QQmlExpression(view.engine().rootContext(), background, "border.width").evaluate()
+        stroke = result[0] if isinstance(result, tuple) else result
+        assert (stroke >= 2) == selected, (button.objectName(), stroke, selected)
+        if selected:
+            fill = background.property("color")
+            assert fill.lightnessF() > 0.8 and fill.alphaF() > 0.9, (button.objectName(), fill.name())
+            assert icon_of(button).property("color").lightnessF() < 0.5, button.objectName()
+
     def assert_equal_panel_widths(record_name):
         selector = ancestor_with_property(named("selectA8"), "selectedCamera")
         panel = ancestor_with_property(named(record_name), "recordingSeconds")
@@ -452,11 +468,15 @@ Rectangle {
         assert abs(selector.mapToScene(QPointF()).x() - panel.mapToScene(QPointF()).x()) <= 1
         # The former rail was 134 px at the fixture's 20 px base font.
         assert panel.width() < 134 * style.scale_value, "Lower action panel should be narrower"
-        for surface in (selector, panel):
-            assert abs(surface.property("color").alphaF() - 0.8) < 0.01, "Only the panel background is translucent"
-            assert surface.opacity() == 1, "Text and icons must remain fully opaque"
+        for key in ("cameraPanelToggle", "linkPanelToggle", "selectA8", "selectRouke"):
+            assert_selection_outline(named(key))
+        for surface in (named("cameraSettingsEntries"), selector, panel):
+            assert_panel_background(surface)
 
     def assert_settings_anchor(popup):
+        assert_panel_background(popup.property("background"))
+        assert_selection_outline(named("cameraTab"))
+        assert_selection_outline(named("settingsButton"))
         viewport = named("cameraColumnScroll")
         panel = ancestor_with_property(named("settingsButton"), "settingsOpen")
         assert panel.property("settingsAnchorItem") == viewport, (
@@ -568,6 +588,9 @@ Rectangle {
     assert column.property("_linkSettingsExpanded") and not column.property("_cameraControlsExpanded")
     link_popup = named("linkSettingsPopup")
     assert link_popup.property("visible") and link_popup.property("selectedPage") == 0
+    assert_panel_background(link_popup.property("background"))
+    assert_selection_outline(named("communicationLinkButton"))
+    assert_selection_outline(named("videoLinkButton"))
     assert host.findChild(QObject, "linkControlPanel") is None
     assert abs(column.width() - collapsed_width) <= 1, "Only the popup expands, not an intermediate rail"
     assert link_popup.property("primaryVideoFact") == core.primaryVideoFact
@@ -604,6 +627,8 @@ Rectangle {
     core.links.finish("cellular")
     QTest.qWait(80)
     assert named("cellularLinkProfile").property("selected")
+    assert_selection_outline(named("cellularLinkProfile"), profile=True)
+    assert_selection_outline(named("localLinkProfile"), profile=True)
     click("videoLinkButton")
     assert link_popup.property("visible") and link_popup.property("selectedPage") == 1
     primary_editor = named("primaryVideoUrlEditor")
@@ -665,7 +690,9 @@ Rectangle {
     click("localLinkProfile")
     assert core.links.actions == ["cellular", "local"]
     core.links.finish("local")
-    QTest.qWait(80)
+    QTest.qWait(100)
+    assert_selection_outline(named("localLinkProfile"), profile=True)
+    assert_selection_outline(named("cellularLinkProfile"), profile=True)
     assert core.primaryVideoFact.rawValue == "rtsp://192.168.144.25:8554/main.264"
     assert core.secondaryVideoFact.rawValue == secondary_before_switch
     click("videoLinkButton")
@@ -842,13 +869,20 @@ Rectangle {
         payload.finish_recording_stop()
         QMetaObject.invokeMethod(popup, "close", Qt.DirectConnection)
         QTest.qWait(180)
+        before_switch = list(payload.actions)
         click("viewButton")
-        assert named("viewMenu").property("visible")
+        assert payload.actions == before_switch + [5]
+        assert named("viewButton").property("caption") == "LR1"
         click("cameraPanelToggle")
-        assert not named("viewMenu").property("visible")
         assert not column.property("_cameraControlsExpanded")
+        payload.update(pending=False, viewKnown=True, viewType=5)
         click("cameraPanelToggle")
         QTest.qWait(180)
+        assert named("viewButton").property("caption") == "OV"
+        click("viewButton")
+        assert payload.actions == before_switch + [5, 4]
+        payload.update(pending=False, viewType=4)
+        assert named("viewButton").property("caption") == "LR1"
         click("settingsButton")
         select_main("video1")
         assert column.property("_selectedCamera") == 0
@@ -1044,10 +1078,11 @@ Rectangle {
         assert record_icon.property("kind") == "record" and record_icon.property("color") == resting_record_color
         previous_actions = list(payload.actions)
         click("viewButton")
-        capture("03-rouke-lens-menu")
-        click("view_5")
         assert payload.actions == previous_actions + [5]
-        payload.update(viewKnown=True, viewType=5)
+        assert named("viewButton").property("caption") == "LR1"
+        payload.update(pending=False, viewKnown=True, viewType=5)
+        assert named("viewButton").property("caption") == "OV"
+        capture("03-rouke-ov")
         # The same production column and camera selector remain visible next to
         # the expanded settings; there is no fabricated navigation in this host.
         host.setProperty("settingsStage", True)
@@ -1339,8 +1374,9 @@ Rectangle {
                 manager.update(controlAvailable=True, sdkResponding=True)
                 click_mobile(selector)
                 recording_status_geometry(manager, record_name)
-            # Mode selection highlights both the pictogram and its caption,
-            # retaining a transparent resting background.
+            center = named("centerButton")
+            assert not center.property("caption") and center.property("text"), "Center has an icon and an accessible name"
+            # Only the confirmed capture mode gets the persistent outline.
             for mode in (1, 0):
                 payload.update(cameraParameters={"photoMode": mode, "triggerPhoto": mode})
                 QTest.mouseMove(view, QPoint(8, view.height() - 8))
@@ -1351,14 +1387,17 @@ Rectangle {
                     button = named(name)
                     caption = next(child for child in ui.descendants(button)
                                    if child.property("text") == button.property("caption") and child.isVisible())
-                    assert button.property("background").property("color").alphaF() == 0
-                    assert caption.property("color").name() == ("#176b83" if button.property("checked") else "#3d5262"), "Confirmed mode highlights its caption"
-                    assert icon_of(button).property("color").name() == ("#176b83" if button.property("checked") else "#152733")
+                    assert_selection_outline(button)
+                    assert button.property("checked") == (name == ("tofPhotoModeButton" if mode else "manualPhotoModeButton"))
+                    if not button.property("checked"):
+                        assert button.property("background").property("color").alphaF() == 0
+                    assert caption.property("color").name() == ("#14232e" if button.property("checked") else "#3d5262"), "Confirmed mode highlights its caption"
+                    assert icon_of(button).property("color").name() == ("#14232e" if button.property("checked") else "#152733")
                     reveal(button)
         view.setSource(QUrl())
         QTest.qWait(60)
         rouke.assert_no_qml_warnings(warnings)
-        print("PASS: both camera rails idle/pending/recording/failure/stop geometry, readable status, SD movement without overlap, compact idle return, recording STOP reachability and compass/scroll bounds; mode divider without heading, transparent selection background and selected icon/caption highlight; no QML warnings")
+        print("PASS: both camera rails idle/pending/recording/failure/stop geometry, readable status, SD movement without overlap, compact idle return, recording STOP reachability and compass/scroll bounds; mode divider without heading, light selected background with a distinct outline and dark icon/caption; no QML warnings")
         view.close()
         return
 

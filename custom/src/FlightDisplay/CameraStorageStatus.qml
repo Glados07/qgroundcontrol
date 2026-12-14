@@ -10,13 +10,22 @@ Item {
     property bool known: false
     property bool inserted: false
     readonly property bool available: known && inserted
-    readonly property color statusColor: available ? "#23835f" : "#c73d4d"
+    readonly property color statusColor: available ? "#187653" : "#c73d4d"
     readonly property string statusText: !known ? qsTr("SD card status unknown")
                                                : inserted ? qsTr("SD card inserted") : qsTr("SD card not inserted")
     implicitWidth: contents.implicitWidth
     implicitHeight: Math.max(ScreenTools.defaultFontPixelHeight * 1.25, contents.implicitHeight)
     Accessible.role: Accessible.StaticText
     Accessible.name: statusText
+
+    component StatusRule: Rectangle {
+        anchors.verticalCenter: parent.verticalCenter
+        width: Math.max(0, (root.width - contents.width) * 0.5 - ScreenTools.defaultFontPixelHeight * 0.55)
+        height: 1
+        color: "#c7d3db"
+    }
+    StatusRule { anchors.left: parent.left; anchors.leftMargin: ScreenTools.defaultFontPixelHeight * 0.2 }
+    StatusRule { anchors.right: parent.right; anchors.rightMargin: ScreenTools.defaultFontPixelHeight * 0.2 }
 
     Row {
         id: contents
