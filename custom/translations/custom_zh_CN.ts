@@ -89,52 +89,72 @@
 <context>
     <name>ProximityRadarIndicator</name>
     <message>
-        <location filename="../src/UI/toolbar/ProximityRadarIndicator.qml" line="38"/>
+        <location filename="../src/UI/toolbar/ProximityRadarIndicator.qml" line="45"/>
         <source>Forward</source>
         <translation>前方</translation>
     </message>
     <message>
-        <location filename="../src/UI/toolbar/ProximityRadarIndicator.qml" line="39"/>
+        <location filename="../src/UI/toolbar/ProximityRadarIndicator.qml" line="45"/>
+        <source>F</source>
+        <translation>前</translation>
+    </message>
+    <message>
+        <location filename="../src/UI/toolbar/ProximityRadarIndicator.qml" line="46"/>
         <source>Forward/Right</source>
         <translation>右前方</translation>
     </message>
     <message>
-        <location filename="../src/UI/toolbar/ProximityRadarIndicator.qml" line="40"/>
+        <location filename="../src/UI/toolbar/ProximityRadarIndicator.qml" line="47"/>
         <source>Right</source>
         <translation>右侧</translation>
     </message>
     <message>
-        <location filename="../src/UI/toolbar/ProximityRadarIndicator.qml" line="41"/>
+        <location filename="../src/UI/toolbar/ProximityRadarIndicator.qml" line="47"/>
+        <source>R</source>
+        <translation>右</translation>
+    </message>
+    <message>
+        <location filename="../src/UI/toolbar/ProximityRadarIndicator.qml" line="48"/>
         <source>Rear/Right</source>
         <translation>右后方</translation>
     </message>
     <message>
-        <location filename="../src/UI/toolbar/ProximityRadarIndicator.qml" line="42"/>
+        <location filename="../src/UI/toolbar/ProximityRadarIndicator.qml" line="49"/>
         <source>Rear</source>
         <translation>后方</translation>
     </message>
     <message>
-        <location filename="../src/UI/toolbar/ProximityRadarIndicator.qml" line="43"/>
+        <location filename="../src/UI/toolbar/ProximityRadarIndicator.qml" line="49"/>
+        <source>B</source>
+        <translation>后</translation>
+    </message>
+    <message>
+        <location filename="../src/UI/toolbar/ProximityRadarIndicator.qml" line="50"/>
         <source>Rear/Left</source>
         <translation>左后方</translation>
     </message>
     <message>
-        <location filename="../src/UI/toolbar/ProximityRadarIndicator.qml" line="44"/>
+        <location filename="../src/UI/toolbar/ProximityRadarIndicator.qml" line="51"/>
         <source>Left</source>
         <translation>左侧</translation>
     </message>
     <message>
-        <location filename="../src/UI/toolbar/ProximityRadarIndicator.qml" line="45"/>
+        <location filename="../src/UI/toolbar/ProximityRadarIndicator.qml" line="51"/>
+        <source>L</source>
+        <translation>左</translation>
+    </message>
+    <message>
+        <location filename="../src/UI/toolbar/ProximityRadarIndicator.qml" line="52"/>
         <source>Forward/Left</source>
         <translation>左前方</translation>
     </message>
     <message>
-        <location filename="../src/UI/toolbar/ProximityRadarIndicator.qml" line="46"/>
+        <location filename="../src/UI/toolbar/ProximityRadarIndicator.qml" line="53"/>
         <source>Up</source>
         <translation>上方</translation>
     </message>
     <message>
-        <location filename="../src/UI/toolbar/ProximityRadarIndicator.qml" line="47"/>
+        <location filename="../src/UI/toolbar/ProximityRadarIndicator.qml" line="54"/>
         <source>Down</source>
         <translation>下方</translation>
     </message>
@@ -142,22 +162,22 @@
 <context>
     <name>ProximityRadarIndicatorPage</name>
     <message>
-        <location filename="../src/QmlControls/ProximityRadarIndicatorPage.qml" line="30"/>
+        <location filename="../src/QmlControls/ProximityRadarIndicatorPage.qml" line="37"/>
         <source>Alert Settings</source>
         <translation>警报设置</translation>
     </message>
     <message>
-        <location filename="../src/QmlControls/ProximityRadarIndicatorPage.qml" line="36"/>
+        <location filename="../src/QmlControls/ProximityRadarIndicatorPage.qml" line="43"/>
         <source>Alert Distance</source>
         <translation>警报触发距离</translation>
     </message>
     <message>
-        <location filename="../src/QmlControls/ProximityRadarIndicatorPage.qml" line="43"/>
+        <location filename="../src/QmlControls/ProximityRadarIndicatorPage.qml" line="50"/>
         <source>Proximity Radar</source>
         <translation>近距雷达</translation>
     </message>
     <message>
-        <location filename="../src/QmlControls/ProximityRadarIndicatorPage.qml" line="65"/>
+        <location filename="../src/QmlControls/ProximityRadarIndicatorPage.qml" line="72"/>
         <source>%1 Radar</source>
         <translation>%1雷达</translation>
     </message>

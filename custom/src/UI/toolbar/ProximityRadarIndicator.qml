@@ -11,8 +11,7 @@ import QtQuick
 
 import QGroundControl
 import QGroundControl.Controls
-import QGroundControl.MultiVehicleManager
-import QGroundControl.Palette
+import QGroundControl.ScreenTools
 
 import Custom.Widgets
 
@@ -21,12 +20,13 @@ Item {
 
     anchors.top:    parent.top
     anchors.bottom: parent.bottom
-    width:          radarIcon.width * 1.1
+    width:          distanceGrid.implicitWidth
 
-    readonly property int  _blinkFadeDuration:   400
-    readonly property real _blinkMinimumOpacity: 0.25
+    property bool showIndicator: !!radarModel.activeVehicle && !radarModel.activeVehicle.isOfflineEditingVehicle
 
-    property bool showIndicator: radarModel.telemetryAvailable
+    Accessible.role: Accessible.Button
+    Accessible.name: radarModel.toolbarEntries.map(entry => entry.direction + " " + radarModel.distanceText(entry.fact, true)).join(", ")
+    Accessible.onPressAction: mainWindow.showIndicatorDrawer(indicatorPage, control)
 
     QtObject {
         id: radarModel
@@ -36,89 +36,102 @@ Item {
         readonly property real alertDistanceMeters:  alertDistanceFact && isFinite(Number(alertDistanceFact.rawValue))
                                                      ? Number(alertDistanceFact.rawValue)
                                                      : 5.0
-        readonly property var  activeVehicle:         QGroundControl.multiVehicleManager.activeVehicle
+        readonly property var  activeVehicle:         QGroundControl.multiVehicleManager.activeVehicleAvailable
+                                                      ? QGroundControl.multiVehicleManager.activeVehicle : null
         readonly property var  distanceSensors:       activeVehicle ? activeVehicle.distanceSensors : null
+        readonly property var  freshness:             activeVehicle?.autopilotPlugin?.proximityRadarFreshness
+        readonly property var  directions:            freshness ? freshness.directions : ({})
         readonly property var  entries:              distanceSensors ? [
-            { fact: distanceSensors.rotationNone,     direction: qsTr("Forward") },
+            { fact: distanceSensors.rotationNone,     direction: qsTr("Forward"), label: qsTr("F"), position: 0 },
             { fact: distanceSensors.rotationYaw45,    direction: qsTr("Forward/Right") },
-            { fact: distanceSensors.rotationYaw90,    direction: qsTr("Right") },
+            { fact: distanceSensors.rotationYaw90,    direction: qsTr("Right"),   label: qsTr("R"), position: 3 },
             { fact: distanceSensors.rotationYaw135,   direction: qsTr("Rear/Right") },
-            { fact: distanceSensors.rotationYaw180,   direction: qsTr("Rear") },
+            { fact: distanceSensors.rotationYaw180,   direction: qsTr("Rear"),    label: qsTr("B"), position: 2 },
             { fact: distanceSensors.rotationYaw225,   direction: qsTr("Rear/Left") },
-            { fact: distanceSensors.rotationYaw270,   direction: qsTr("Left") },
+            { fact: distanceSensors.rotationYaw270,   direction: qsTr("Left"),    label: qsTr("L"), position: 1 },
             { fact: distanceSensors.rotationYaw315,   direction: qsTr("Forward/Left") },
             { fact: distanceSensors.rotationPitch90,  direction: qsTr("Up") },
             { fact: distanceSensors.rotationPitch270, direction: qsTr("Down") }
         ] : []
-        readonly property bool telemetryAvailable: _hasTelemetry()
-        readonly property bool proximityAlert:     _hasProximityAlert()
+        readonly property var toolbarEntries: entries.filter(entry => entry.label).sort((a, b) => a.position - b.position)
 
         function factAvailable(fact) {
-            return fact && isFinite(Number(fact.rawValue))
+            return !!fact && directions[fact.name] === true && Number.isFinite(fact.rawValue)
         }
 
         function factInAlert(fact) {
-            return factAvailable(fact) && Number(fact.rawValue) < alertDistanceMeters
+            return factAvailable(fact) && fact !== distanceSensors.rotationPitch270 && fact.rawValue < alertDistanceMeters
         }
 
-        function _hasTelemetry() {
-            for (let i = 0; i < entries.length; i++) {
-                if (factAvailable(entries[i].fact)) {
-                    return true
-                }
-            }
-            return false
-        }
-
-        function _hasProximityAlert() {
-            for (let i = 0; i < entries.length; i++) {
-                if (factInAlert(entries[i].fact)) {
-                    return true
-                }
-            }
-            return false
+        function distanceText(fact, withUnits) {
+            return factAvailable(fact) ? fact.valueString + (withUnits ? " " + fact.units : "") : "—"
         }
     }
 
-    QGCColoredImage {
-        id: radarIcon
+    TextMetrics {
+        id: distanceMetrics
+        font.family:    ScreenTools.normalFontFamily
+        font.pointSize: ScreenTools.smallFontPointSize
+        text: radarModel.distanceSensors?.rotationNone.units === "ft" ? "8888.88" : "888.88"
+    }
 
-        anchors.top:        parent.top
-        anchors.bottom:     parent.bottom
-        width:              height
-        sourceSize.height:  height
-        source:             "/InstrumentValueIcons/radar.svg"
-        fillMode:           Image.PreserveAspectFit
-        color:              radarModel.proximityAlert ? qgcPal.colorRed : qgcPal.buttonText
+    Grid {
+        id: distanceGrid
+        anchors.centerIn: parent
+        columns:          2
+        columnSpacing:    ScreenTools.defaultFontPixelWidth
 
-        SequentialAnimation on opacity {
-            running: radarModel.proximityAlert
-            loops:   Animation.Infinite
+        Repeater {
+            model: radarModel.toolbarEntries
 
-            NumberAnimation {
-                from:     1.0
-                to:       control._blinkMinimumOpacity
-                duration: control._blinkFadeDuration
-            }
+            delegate: Item {
+                id: cell
+                required property var modelData
+                readonly property bool alert: radarModel.factInAlert(modelData.fact)
+                readonly property color textColor: alert ? QGroundControl.globalPalette.colorRed : QGroundControl.globalPalette.text
 
-            NumberAnimation {
-                from:     control._blinkMinimumOpacity
-                to:       1.0
-                duration: control._blinkFadeDuration
-            }
+                width:  ScreenTools.smallFontPixelHeight + ScreenTools.defaultFontPixelWidth / 2 + Math.ceil(distanceMetrics.advanceWidth)
+                height: Math.max(direction.implicitHeight, distance.implicitHeight)
 
-            onRunningChanged: {
-                if (!running) {
-                    radarIcon.opacity = 1.0
+                Rectangle {
+                    anchors.fill: parent
+                    visible:      cell.alert
+                    color:        QGroundControl.globalPalette.colorRed
+
+                    SequentialAnimation on opacity {
+                        running: cell.alert
+                        loops:   Animation.Infinite
+                        NumberAnimation { from: 0.05; to: 0.25; duration: 400 }
+                        NumberAnimation { from: 0.25; to: 0.05; duration: 400 }
+                    }
+                }
+
+                QGCLabel {
+                    id: direction
+                    anchors.verticalCenter: parent.verticalCenter
+                    font:  distanceMetrics.font
+                    text:  cell.modelData.label
+                    color: cell.textColor
+                }
+
+                QGCLabel {
+                    id: distance
+                    anchors.right:    parent.right
+                    anchors.baseline: direction.baseline
+                    font:  distanceMetrics.font
+                    text:  radarModel.distanceText(cell.modelData.fact, false)
+                    color: radarModel.factAvailable(cell.modelData.fact) ? cell.textColor : QGroundControl.globalPalette.colorGrey
                 }
             }
         }
     }
 
     MouseArea {
-        anchors.fill: parent
-        enabled:      control.showIndicator
-        onClicked:    mainWindow.showIndicatorDrawer(indicatorPage, control)
+        anchors.centerIn: parent
+        width:            parent.width
+        height:           Math.max(parent.height, ScreenTools.defaultFontPixelHeight * 2.2)
+        enabled:          control.showIndicator
+        onClicked:        mainWindow.showIndicatorDrawer(indicatorPage, control)
     }
 
     Component {

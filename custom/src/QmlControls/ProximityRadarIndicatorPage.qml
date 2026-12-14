@@ -22,6 +22,13 @@ ToolIndicatorPage {
 
     required property var radarData
 
+    Connections {
+        target: root.radarData
+        function onActiveVehicleChanged() {
+            if (root.drawer) root.drawer.close()
+        }
+    }
+
     contentComponent: Component {
         ColumnLayout {
             spacing: ScreenTools.defaultFontPixelHeight / 2
@@ -57,7 +64,7 @@ ToolIndicatorPage {
                         readonly property bool  proximityAlert: root.radarData.factInAlert(fact)
                         readonly property color textColor:       proximityAlert ? QGroundControl.globalPalette.colorRed : QGroundControl.globalPalette.text
 
-                        visible: root.radarData.factAvailable(fact)
+                        visible: !!modelData.label || (fact && root.radarData.directions[fact.name] !== undefined)
                         spacing: ScreenTools.defaultFontPixelWidth * 2
 
                         QGCLabel {
@@ -67,8 +74,8 @@ ToolIndicatorPage {
                         }
 
                         QGCLabel {
-                            text:  radarRow.fact ? radarRow.fact.valueString + " " + radarRow.fact.units : ""
-                            color: radarRow.textColor
+                            text:  root.radarData.distanceText(radarRow.fact, true)
+                            color: root.radarData.factAvailable(radarRow.fact) ? radarRow.textColor : QGroundControl.globalPalette.colorGrey
                         }
                     }
                 }

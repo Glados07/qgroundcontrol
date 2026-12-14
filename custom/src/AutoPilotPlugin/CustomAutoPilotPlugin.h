@@ -17,6 +17,7 @@ class Vehicle;
 class CustomAutoPilotPlugin : public PX4AutoPilotPlugin
 {
     Q_OBJECT
+    Q_PROPERTY(QObject *proximityRadarFreshness MEMBER _proximityRadarFreshness CONSTANT)
 
 public:
     CustomAutoPilotPlugin(Vehicle *vehicle, QObject *parent);
@@ -27,5 +28,6 @@ private slots:
     void _advancedChanged(bool advanced);
 
 private:
+    QObject *const _proximityRadarFreshness;
     QVariantList _components;
 };

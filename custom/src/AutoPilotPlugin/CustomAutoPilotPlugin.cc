@@ -11,11 +11,13 @@
 
 #include "Actuators.h"
 #include "ParameterManager.h"
+#include "ProximityRadarFreshness.h"
 #include "QGCCorePlugin.h"
 #include "Vehicle.h"
 
 CustomAutoPilotPlugin::CustomAutoPilotPlugin(Vehicle *vehicle, QObject *parent)
     : PX4AutoPilotPlugin(vehicle, parent)
+    , _proximityRadarFreshness(new ProximityRadarFreshness(vehicle, this))
 {
     // 高级模式切换后重新生成设置页列表，使页面显隐立即生效。
     connect(QGCCorePlugin::instance(), &QGCCorePlugin::showAdvancedUIChanged,

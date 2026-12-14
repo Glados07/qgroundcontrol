@@ -89,52 +89,72 @@
 <context>
     <name>ProximityRadarIndicator</name>
     <message>
-        <location filename="../src/UI/toolbar/ProximityRadarIndicator.qml" line="38"/>
+        <location filename="../src/UI/toolbar/ProximityRadarIndicator.qml" line="45"/>
         <source>Forward</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/UI/toolbar/ProximityRadarIndicator.qml" line="39"/>
-        <source>Forward/Right</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../src/UI/toolbar/ProximityRadarIndicator.qml" line="40"/>
-        <source>Right</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../src/UI/toolbar/ProximityRadarIndicator.qml" line="41"/>
-        <source>Rear/Right</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../src/UI/toolbar/ProximityRadarIndicator.qml" line="42"/>
-        <source>Rear</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../src/UI/toolbar/ProximityRadarIndicator.qml" line="43"/>
-        <source>Rear/Left</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../src/UI/toolbar/ProximityRadarIndicator.qml" line="44"/>
-        <source>Left</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <location filename="../src/UI/toolbar/ProximityRadarIndicator.qml" line="45"/>
-        <source>Forward/Left</source>
+        <source>F</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../src/UI/toolbar/ProximityRadarIndicator.qml" line="46"/>
-        <source>Up</source>
+        <source>Forward/Right</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../src/UI/toolbar/ProximityRadarIndicator.qml" line="47"/>
+        <source>Right</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/UI/toolbar/ProximityRadarIndicator.qml" line="47"/>
+        <source>R</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/UI/toolbar/ProximityRadarIndicator.qml" line="48"/>
+        <source>Rear/Right</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/UI/toolbar/ProximityRadarIndicator.qml" line="49"/>
+        <source>Rear</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/UI/toolbar/ProximityRadarIndicator.qml" line="49"/>
+        <source>B</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/UI/toolbar/ProximityRadarIndicator.qml" line="50"/>
+        <source>Rear/Left</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/UI/toolbar/ProximityRadarIndicator.qml" line="51"/>
+        <source>Left</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/UI/toolbar/ProximityRadarIndicator.qml" line="51"/>
+        <source>L</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/UI/toolbar/ProximityRadarIndicator.qml" line="52"/>
+        <source>Forward/Left</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/UI/toolbar/ProximityRadarIndicator.qml" line="53"/>
+        <source>Up</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/UI/toolbar/ProximityRadarIndicator.qml" line="54"/>
         <source>Down</source>
         <translation type="unfinished"></translation>
     </message>
@@ -142,22 +162,22 @@
 <context>
     <name>ProximityRadarIndicatorPage</name>
     <message>
-        <location filename="../src/QmlControls/ProximityRadarIndicatorPage.qml" line="30"/>
+        <location filename="../src/QmlControls/ProximityRadarIndicatorPage.qml" line="37"/>
         <source>Alert Settings</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/QmlControls/ProximityRadarIndicatorPage.qml" line="36"/>
+        <location filename="../src/QmlControls/ProximityRadarIndicatorPage.qml" line="43"/>
         <source>Alert Distance</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/QmlControls/ProximityRadarIndicatorPage.qml" line="43"/>
+        <location filename="../src/QmlControls/ProximityRadarIndicatorPage.qml" line="50"/>
         <source>Proximity Radar</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/QmlControls/ProximityRadarIndicatorPage.qml" line="65"/>
+        <location filename="../src/QmlControls/ProximityRadarIndicatorPage.qml" line="72"/>
         <source>%1 Radar</source>
         <translation type="unfinished"></translation>
     </message>
