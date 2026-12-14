@@ -14,12 +14,22 @@ ToolIndicatorPage {
     readonly property var batteryModel: indicator.batteryModel
     readonly property var manager: indicator.manager
     readonly property var vehicle: batteryModel.vehicle
-    readonly property real columnWidth: ScreenTools.defaultFontPixelWidth * 44
-    readonly property real gap: ScreenTools.defaultFontPixelWidth
+    // 只在 100% 时按 ScreenTools 的规则取整，避免相邻缩放档位共用同一栏宽。
+    readonly property real uiScale: ScreenTools.defaultFontPointSize / ScreenTools.platformFontPointSize
+    readonly property real scaledUnit: Math.round(baseMetrics.advanceWidth / 2) * 2 * uiScale
+    readonly property real columnWidth: Math.round(scaledUnit * 44)
+    readonly property real gap: Math.round(scaledUnit)
     readonly property int _commandOff: 0
     readonly property int _commandOn: 1
     readonly property int _commandEmergencyStop: 2
     property var _confirmationDialog: null
+
+    TextMetrics {
+        id: baseMetrics
+        font.family: ScreenTools.normalFontFamily
+        font.pointSize: ScreenTools.platformFontPointSize
+        text: "X"
+    }
 
     // 顺序对应协议 FUEL_CELL_DEVICE_STATE 的 0～13，不能用控制指令代替实际状态。
     readonly property var _fcsStates: [
@@ -432,6 +442,8 @@ ToolIndicatorPage {
                 QGCButton {
                     Layout.fillWidth: true
                     text: qsTr("FCS Emergency Stop")
+                    leftPadding: root.gap / 2
+                    rightPadding: leftPadding
                     enabled: fuelCellPane.manager.canEmergencyStop
                     backgroundColor: enabled ? QGroundControl.globalPalette.colorRed
                                              : QGroundControl.globalPalette.button
