@@ -31,7 +31,7 @@
 |  | &emsp;[3.3.3 SIYI 帧与命令](#a8-protocol) | 按帧头、长度、命令字和 CRC16 校验报文，解析相机状态、倍率及拍摄反馈。 |
 |  | &emsp;[3.3.4 步进与连续变倍](#a8-zoom) | 按压不足 420 ms 时步进变倍，长按连续变倍，松手后停止并回读实际倍率。 |
 |  | &emsp;[3.3.5 拍照、录像与 SD 卡](#a8-capture) | 分别统计设备拍照与本地截图，使用同一按钮启停录像，依据状态回报更新 SD 卡指示和计时。 |
-|  | &emsp;[3.3.6 CH7～CH10 遥控](#a8-rc-channels) | CH7 偏航或 CH8 俯仰输入将下一次 CH10 动作设为回中。CH9 控制变倍，CH10 交替执行回中和俯视 90°。 |
+|  | &emsp;[3.3.6 CH7～CH10 遥控](#a8-rc-channels) | CH7 偏航或 CH8 俯仰输入将下一次 CH10 动作设为回中。CH9 控制变倍。CH10 通过 MAVLink 交替请求回中和俯视 90°，每次启动动作时通过 SIYI SDK 将 A8 Mini 设为 1.0×。 |
 |  | &emsp;[3.3.7 A8 控制源码](#a8-source-files) | 定位相机控制栏、SIYI 协议收发、倍率计算、通道判定与 CH10 动作处理代码。 |
 | **载荷控制** | **[3.4 Rouke 相机与三轴云台](#rouke)** | 通过机载电脑转发相机与云台命令，管理参数读写、TOF 拍照和双设备校时。 |
 |  | &emsp;[3.4.1 视频与控制链路](#rouke-links) | Video 2 从载荷拉取 RTSP 视频，控制命令和设备回执经机载电脑转发。 |
@@ -57,7 +57,7 @@
 | **云台姿态** | **[3.6 云台控制权与偏航模式](#gimbal)** | 管理当前 MAVLink 云台的主控制权、回中和俯视动作，显示实际偏航模式。 |
 |  | &emsp;[3.6.1 目标云台选择](#gimbal-target) | 顶部云台栏跟随活动飞行器的当前云台，Rouke 的回中按钮和 CH14 走载荷控制链路。 |
 |  | &emsp;[3.6.2 控制权与命令参数](#gimbal-ownership) | 申请或释放主控制权，按回中、俯视、收起或模式切换动作设置命令参数。 |
-|  | &emsp;[3.6.3 回中与俯视流程](#gimbal-actions) | CH10 和顶部按钮共用姿态控制流程，依次处理控制权接管、按需预激活和动作确认。 |
+|  | &emsp;[3.6.3 回中与俯视流程](#gimbal-actions) | CH10 和顶部 Center 按钮共用 MAVLink 姿态控制流程，依次处理控制权接管、按需预激活和动作确认。CH10 另行触发 1.0× 变倍。 |
 |  | &emsp;[3.6.4 模式反馈与时效](#gimbal-feedback) | A8 通过 SIYI 查询模式，其他云台匹配姿态消息。模式样本超过 3.5 秒后显示未知。 |
 |  | &emsp;[3.6.5 偏航锁定与跟随](#gimbal-mode) | 发送 Lock 或 Follow 请求，接收命令应答，再回读云台当前的偏航模式。 |
 |  | &emsp;[3.6.6 云台控制源码](#gimbal-source-files) | 定位顶部云台控件、姿态动作协调器、模式控制器和原生 MAVLink 云台接口。 |
@@ -554,7 +554,7 @@ Balsam 依次从 `QGC_VIEWER3D_BALSAM`、应用目录、Qt Kit 的 `bin` 目录�
 
 #### 3.3.1 相机栏与 Video 1
 
-A8 固定使用 Video 1。右侧相机栏通过 SIYI UDP 控制变倍、拍照和录像，设备 SD 状态来自相机回复。[本地照片和录像](#media)取自 Video 1，不随 PIP 位置改变。顶部云台栏和 CH10 操作[活动 MAVLink 云台](#gimbal)，目标由飞行器和云台的选择决定。
+A8 固定使用 Video 1。右侧相机栏通过 SIYI UDP 控制变倍、拍照和录像，设备 SD 状态来自相机回复。[本地照片和录像](#media)取自 Video 1，不随 PIP 位置改变。顶部云台栏和 CH10 的姿态命令发给[当前飞行器的活动 MAVLink 云台](#gimbal)。CH10 同时通过 SIYI SDK 将 A8 Mini 镜头设为 1.0×。
 
 | 功能层 | 实现对象 | 输入、处理和输出 |
 |---|---|---|
@@ -585,7 +585,9 @@ A8 Mini 操作区上排为放大和缩小，下一行显示倍率，下排为拍
 
 **SDK 在线。** `_settingsChanged()` 设置端点并启动查询。`_pollSdk()` 每 2 s 查询卡录参数、最大倍率和相机状态，空闲时补查当前倍率。发出状态查询后等待 1500 ms，任一通过业务校验的 `packetReceived` 都可结束等待并置 `sdkResponding=true`。超时则标记离线，重置倍率能力和相机状态。
 
-**变倍解锁。** 即使 SDK 在线，Video 1 尚未解码或卡录模式未知时仍无法变倍。`zoomControlsUnlocked` 要求 `enabled && videoStreamAvailable && maximumZoomKnown`，触控还要检查 `sdkResponding` 和该方向是否有可用档位。发出变倍命令前必须已有可用的倍率参考值。
+**触控与 CH9 变倍。** `zoomControlsUnlocked` 要求 `enabled && videoStreamAvailable && maximumZoomKnown`。程序按当前倍率和步长计算下一档，触控还检查 `sdkResponding` 和该方向是否有可用档位。
+
+**CH10 固定倍率。** A8 Mini 各卡录模式的最低倍率均为 1.0×。启用 A8 Mini 控制后，[CH10 回中与俯视](#a8-rc-channels)直接指定该倍率，无需等待 Video 1 解码、卡录模式或起始倍率回读。
 
 | 数据 | 接收条件 | 用途 |
 |---|---|---|
@@ -613,7 +615,7 @@ A8 Mini 操作区上排为放大和缩小，下一行显示倍率，下排为拍
 | 功能 | CMD | 请求 DATA | 回复处理与业务结果 |
 |---|---|---|---|
 | 连续变倍 | `0x05` | int8，−1 缩小、0 停止、+1 放大 | 应答倍率按小端 uint16 除以 10 解码，合法回复刷新在线状态 |
-| 绝对倍率 | `0x0F` | 整数位、十分位各 1 字节，如 5.5x → `05 05` | 即使设备返回否定应答，仍通过 `0x18` 核实实际倍率 |
+| 绝对倍率 | `0x0F` | 整数位、十分位各 1 字节。CH10 的 1.0× 为 `01 00`，5.5× 为 `05 05` | `0x0F` 应答表示受理结果，`0x18` 回读实际倍率 |
 | 最大倍率 | `0x16` | 空 | 解析设备倍率上限，用于能力交叉确认 |
 | 当前倍率 | `0x18` | 空 | 优先按整数/十分位编码解析，兼容小端 uint16/10 的有效返回值，如 `0A 00` → 1.0x |
 | 卡录参数 | `0x20` | `00`，streamType=0 | 获取编码类型、宽高、码率 kbps、帧率，宽高进入倍率和本地照片尺寸策略 |
@@ -664,7 +666,7 @@ A8 Mini 操作区上排为放大和缩小，下一行显示倍率，下排为拍
 
 <a id="a8-rc-channels"></a>
 
-#### 3.3.6 CH7、CH8 手动姿态检测，CH9 变倍与 CH10 回中／俯视
+#### 3.3.6 CH7、CH8 手动姿态检测，CH9 变倍与 CH10 回中／俯视联动 1.0×
 
 `UniRcChannelController::_handleChannelPacket()` 从 [UniRC SDK](#unirc) 的 `0x42` 帧读取 CH7～CH10。请求推送频率为 20 Hz，每帧有 16 个有符号 16 位整数。下表均为 SDK 原始值，区间包含两端。
 
@@ -673,9 +675,9 @@ A8 Mini 操作区上排为放大和缩小，下一行显示倍率，下排为拍
 | CH7／6 | yaw 偏转检测，900～2100 | 900～1399 手动偏转 | 1400～1600 中位，中心 1500 | 1601～2100 手动偏转 | 两侧均将 CH10 下一动作设为回中 |
 | CH8／7 | pitch 俯仰检测，900～2100 | 900～1399 手动俯仰 | 1400～1600 中位，中心 1500 | 1601～2100 手动俯仰 | 两侧均将 CH10 下一动作设为回中 |
 | CH9／8 | 镜头变倍，900～2100 | 900～1474 缩小（−1） | 1475～1525 中位（0） | 1526～2100 放大（+1） | 先回中位解锁，`uniRcZoomDirectionReversed=false`，设为 true 后交换两侧方向 |
-| CH10／9 | 回中或俯视 90°，900～2100 | 900～1250 松开 | 1251～1749 保持按键状态 | 1750～2100 按下 | 先松开，再按下时触发一次，初始动作为回中 |
+| CH10／9 | 回中或俯视 90°，900～2100 | 900～1250 松开 | 1251～1749 保持按键状态 | 1750～2100 按下 | 先松开，再按下时触发一次。首次回中，每次新动作同时将倍率设为 1.0× |
 
-**同一帧的处理顺序。** CH9、CH10 必须同时有效。先检查 CH7、CH8，再处理 CH9，最后处理 CH10 按下沿。CH7、CH8 只检测手动操作，不在此处生成轴速度。任一轴有效且偏离中位时，每帧调用一次 `noteManualAttitudeInput()`，即使两轴同时偏离也只调用一次。越界的轴不参与检测。若同帧还按下 CH10，协调器空闲时请求回中。
+**同一帧的处理顺序。** CH9、CH10 均有效时，先检查 CH7、CH8。任一有效轴偏离中位时，每帧调用一次 `noteManualAttitudeInput()`，将下一动作设为回中。随后处理 CH10 按下沿。若协调器启动新动作，本帧优先执行 1.0× 变倍。其余帧按 CH9 的方向处理。
 
 **CH9 变倍。** `_applyZoomDirection()` 按方向变化调度变倍。默认配置且有足够倍率余量时，`1500 → 1700 → 1500` 表示解锁、放大、停止。反向后相同输入改为缩小。修改方向会停止当前遥控变倍，CH9 重新等待中位，CH10 重新等待松开。
 
@@ -686,7 +688,18 @@ A8 Mini 操作区上排为放大和缩小，下一行显示倍率，下排为拍
 | 回到中位或直接换向 | 清除已接受的方向。仍在连续运动时先调用 `stopUniRcZoom()`，换向时再启动新方向。遥控连续运动期间触控不能接管 |
 | 350 ms 未收到有效帧，或 CH9、CH10 任一越界 | 取消当前遥控变倍，CH9 重新等待中位，CH10 重新等待松开。Rouke 继续按 CH11～CH14 的值独立判定 |
 
-**CH10 动作交替。** `1200 → 1800 → 1800` 只触发一次 `requestNextCh10Action()`。再次触发须先回到松开区。`Ch10GimbalActionState` 保存下一动作及版本号 `revision`，每次显式更新都增加版本号，即便下一动作仍为回中。协调器保存请求时的版本，只有最终姿态命令被接受且版本仍匹配，才按下表交替。
+**CH10 姿态与 1.0× 变倍联动。** `1200 → 1800 → 1800` 只触发一次 `requestNextCh10Action()`。协调器接受新请求后，QGC 在同一帧启动两条控制流程。
+
+| CH10 动作 | MAVLink 姿态控制 | SIYI SDK 镜头控制 |
+|---|---|---|
+| 回中 | `_sendFinalCenter()` 调用 `centerGimbal()`，最终执行 `sendPitchBodyYaw(0, 0)`。俯仰 0°，相对机体偏航 0° | `resetZoomForCh10()` 发送一次绝对变倍 `0x0F`，数据 `01 00`，目标 1.0× |
+| 垂直俯视 90° | `_sendPitch90()` 调用 `sendPitchBodyYaw(-90, 0)`。俯仰 −90°，相对机体偏航 0° | `resetZoomForCh10()` 发送一次绝对变倍 `0x0F`，数据 `01 00`，目标 1.0× |
+
+**发送时序。** 姿态控制先申请云台主控制权，确认持权后再通过 `COMMAND_LONG`（ID 76）发送 `MAV_CMD_DO_GIMBAL_MANAGER_PITCHYAW`（命令编号 1000）。变倍在申请控制权时即发往 A8 Mini，默认端点为 `192.168.144.25:37260`。约 350 ms 后用 `0x18` 查询实际倍率。视频中断或卡录参数过期时，CH10 的倍率回读继续进行。姿态应答独立决定下一次按键的动作。
+
+**变倍优先级。** 正在连续变倍时，先向启动变倍的端点发送 `0x05`、数据 `00` 停止运动，完成停止补发后再设为 1.0×。若已有绝对倍率目标等待确认，新目标替换旧目标。CH9 仍偏离中位时，拨轮须先回到 1475～1525，再次拨动才恢复变倍。
+
+**CH10 动作交替。** 再次触发须先松开按钮，并等当前姿态请求结束。`Ch10GimbalActionState` 保存下一动作及版本号 `revision`。协调器在请求开始时记录版本，最终姿态命令的 `COMMAND_ACK`（ID 77）返回成功且版本仍匹配时，按下表交替。
 
 | 事件 | 下次 CH10 动作 |
 |---|---|
@@ -713,6 +726,7 @@ A8 Mini 操作区上排为放大和缩小，下一行显示倍率，下排为拍
 | SIYI 帧及 UDP 收发 | [SiyiProtocol.cc](custom/src/Gimbal/SiyiProtocol.cc)、[SiyiSdk.cc](custom/src/Gimbal/SiyiSdk.cc) |
 | CH7～CH10 区间、判定顺序与输入超时 | [UniRcChannelPolicy.h](custom/src/Android/UniRcChannelPolicy.h)、[UniRcChannelPolicy.cc](custom/src/Android/UniRcChannelPolicy.cc)、[UniRcChannelController.cc](custom/src/Android/UniRcChannelController.cc) |
 | CH10 下一动作与回执版本 | [Ch10GimbalActionState.h](custom/src/Gimbal/Ch10GimbalActionState.h)、[GimbalCenterCoordinator.cc](custom/src/Gimbal/GimbalCenterCoordinator.cc) |
+| CH10 姿态与倍率联动 | [GimbalController.cc](src/Gimbal/GimbalController.cc) 的 `centerGimbal()`、`sendPitchBodyYaw()` 发送姿态命令。[GimbalControlManager.cc](custom/src/Gimbal/GimbalControlManager.cc) 的 `resetZoomForCh10()` 设置 1.0×，`_handleCurrentZoom()` 核对实测倍率 |
 | 视频对象与业务对象绑定 | [CustomPlugin.cc](custom/src/CustomPlugin.cc) 中的 `_ensureGimbalControlManager()`、`createVideoSink()` |
 
 ---
@@ -1266,7 +1280,8 @@ F0 E0 | JSON长度 LE16 | UTF-8 JSON | 00 | F1 E1
 | 操作 | 命令名称与编号 | `param1`～`param6` |
 |---|---|---|
 | 申请或释放主控制权 | `MAV_CMD_DO_GIMBAL_MANAGER_CONFIGURE`（命令编号 1001） | 申请时 1、2 为 QGC SYSID、COMPID，释放时均为 −3。3、4 均为 −1，保留副控制者。5、6 为 NaN |
-| 回中或俯视 | `MAV_CMD_DO_GIMBAL_MANAGER_PITCHYAW`（命令编号 1000） | 1 为 pitch，回中 0°、俯视 −90°。2 为机体相对 yaw 0°。3、4 为 NaN。5 组合 `ROLL_LOCK`、`PITCH_LOCK`、`YAW_IN_VEHICLE_FRAME`。6 为 0 |
+| 回中 | `MAV_CMD_DO_GIMBAL_MANAGER_PITCHYAW`（命令编号 1000） | 1 为俯仰 0°，2 为机体相对偏航 0°。3、4 为 NaN。5 组合 `ROLL_LOCK`、`PITCH_LOCK`、`YAW_IN_VEHICLE_FRAME`。6 为 0 |
+| 垂直俯视 90° | `MAV_CMD_DO_GIMBAL_MANAGER_PITCHYAW`（命令编号 1000） | 1 为俯仰 −90°，2 为机体相对偏航 0°。3、4 为 NaN。5 组合 `ROLL_LOCK`、`PITCH_LOCK`、`YAW_IN_VEHICLE_FRAME`。6 为 0 |
 | Lock／Follow | `MAV_CMD_DO_GIMBAL_MANAGER_PITCHYAW`（命令编号 1000） | 1、2 为 NaN，3、4 均为 0。5 包含 `ROLL_LOCK`、`PITCH_LOCK`，Lock 另置 `YAW_LOCK`。6 为 0 |
 | Retract | `MAV_CMD_DO_GIMBAL_MANAGER_PITCHYAW`（命令编号 1000） | 1、2 为当前俯仰角和机体相对偏航角。3、4 为 NaN。5 为 `GIMBAL_DEVICE_FLAGS_RETRACT`。6 为 0 |
 
@@ -1274,7 +1289,7 @@ F0 E0 | JSON长度 LE16 | UTF-8 JSON | 00 | F1 E1
 
 #### 3.6.3 共享姿态请求的接管、预激活与确认
 
-`_beginRequest()` 保存飞行器、云台控制器、活动云台、管理组件、动作、请求序号及 CH10 动作版本。忙碌时同一目标的相同动作复用当前请求，其他动作不排队。
+`_beginRequest()` 保存飞行器、云台控制器、活动云台、管理组件、动作、请求序号及 CH10 动作版本。顶部 Center 可以复用进行中的回中请求。CH10 仅在协调器空闲时启动新请求，并同步触发 [A8 Mini 1.0× 变倍](#a8-rc-channels)。持续按住、忙碌期间重复按下及回中预激活均不会追加变倍指令。
 
 <a href="docs/assets/custom-development/diagrams/13-gimbal-ownership-center.svg"><img src="docs/assets/custom-development/diagrams/13-gimbal-ownership-center.svg" alt="共享云台姿态控制事务" width="50%" /></a>
 
@@ -1407,8 +1422,8 @@ F0 E0 | JSON长度 LE16 | UTF-8 JSON | 00 | F1 E1
 | CH6／5 | 4G 飞控输入 | `[900,2100]`，无本地动作阈值，方向由飞控映射决定 | `chan6_raw` 原值转发 |
 | CH7／6 | A8 偏航检测 | `[900,1399]`、`[1601,2100]` 均为手动偏转，`[1400,1600]` 为中位 | 两侧均将 CH10 下一动作置为回中，QGC 不据此计算偏航速度 |
 | CH8／7 | A8 俯仰检测 | `[900,1399]`、`[1601,2100]` 均为手动俯仰，`[1400,1600]` 为中位 | 两侧均将 CH10 下一动作置为回中，QGC 不据此计算俯仰速度 |
-| CH9／8 | A8 变倍 | `[900,1474]` 缩小（−1），`[1475,1525]` 停止（0），`[1526,2100]` 放大（+1） | 先回中位再启动。`uniRcZoomDirectionReversed=true` 交换放大和缩小方向 |
-| CH10／9 | 活动云台回中／俯视 | `[900,1250]` 松开，`[1251,1749]` 保持原状态，`[1750,2100]` 按下 | 先松开，每次按下沿请求一次回中或俯视。目标俯仰分别为 0°、−90°，相对机体偏航均为 0° |
+| CH9／8 | A8 变倍 | `[900,1474]` 缩小（−1），`[1475,1525]` 停止（0），`[1526,2100]` 放大（+1） | 先回中位再启动。CH10 触发 1.0× 时若拨轮仍偏转，回到中位后重新解锁。`uniRcZoomDirectionReversed=true` 交换放大和缩小方向 |
+| CH10／9 | A8 回中／俯视与 1.0× 变倍 | `[900,1250]` 松开，`[1251,1749]` 保持原状态，`[1750,2100]` 按下 | 松开后按下，MAVLink 交替请求俯仰 0°、−90°，机体相对偏航均为 0°。每次新动作同时通过 SIYI `0x0F` 将镜头设为 1.0× |
 | CH11／10 | Rouke 偏航速度 | `[900,1399]` 负，`[1400,1600]` 为 0，`[1601,2100]` 正。行程限制在 1050～1950 | `yaw_speed`，`roukeYawSpeedLimit` 默认 350（10 档），`roukeYawReversed=true` 反向 |
 | CH12／11 | Rouke 俯仰速度 | `[900,1399]` 负，`[1400,1600]` 为 0，`[1601,2100]` 正。行程限制在 1050～1950 | `pitch_speed`，`roukePitchSpeedLimit` 默认 105（3 档），`roukePitchReversed=true` 反向 |
 | CH13／12 | Rouke 横滚速度 | `[900,1399]` 正，`[1400,1600]` 为 0，`[1601,2100]` 负。行程限制在 1050～1950 | `roll_speed`，`roukeRollSpeedLimit` 默认 350（10 档），代码固定反向 |

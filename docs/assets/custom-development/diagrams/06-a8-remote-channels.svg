@@ -76,6 +76,12 @@
 <polygon fill="#171717" stroke="#171717" points="604.93,-373.83 603,-368.33 601.08,-373.83 604.93,-373.83" />
 </g>
 
+<g id="edge12" class="edge">
+<title>Action-&gt;A8</title>
+<path fill="none" stroke="#171717" d="M369,-215.6 V-313 H483.8" />
+<polygon fill="#171717" stroke="#171717" points="483.8,-314.93 489.3,-313 483.8,-311.08 483.8,-314.93" />
+</g>
+
 <g id="edge9" class="edge">
 <title>Action-&gt;MAV</title>
 <path fill="none" stroke="#171717" d="M387.15,-183C387.15,-183 407.76,-183 407.76,-183" />
@@ -155,8 +161,8 @@
 <polygon fill="#111111" stroke="#111111" points="490.5,-333 490.5,-333 747.5,-333 747.5,-333 490.5,-333" />
 <polygon fill="none" stroke="#111111" points="490.5,-286.8 490.5,-367.2 747.5,-367.2 747.5,-286.8 490.5,-286.8" />
 <text xml:space="preserve" text-anchor="middle" x="619" y="-345.8" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="104.25" lengthAdjust="spacingAndGlyphs">执行 SIYI 变倍</text>
-<text xml:space="preserve" text-anchor="middle" x="619" y="-313" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="232.992" lengthAdjust="spacingAndGlyphs">GimbalControlManager → SIYI 0x05 /</text>
-<text xml:space="preserve" text-anchor="middle" x="619" y="-297.4" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="71.75" lengthAdjust="spacingAndGlyphs">0x0F / 0x18</text>
+<text xml:space="preserve" text-anchor="middle" x="619" y="-313" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="126" lengthAdjust="spacingAndGlyphs">CH9 连续变倍 0x05</text>
+<text xml:space="preserve" text-anchor="middle" x="619" y="-297.4" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="208" lengthAdjust="spacingAndGlyphs">CH10 设为 1.0× 0x0F，回读 0x18</text>
 </g>
 
 <g id="node8" class="node">
@@ -173,7 +179,7 @@
 <polygon fill="white" stroke="none" points="414.5,-150.8 414.5,-215.6 645.5,-215.6 645.5,-150.8 414.5,-150.8" />
 <polygon fill="#111111" stroke="#111111" points="414.5,-181.4 414.5,-181.4 645.5,-181.4 645.5,-181.4 414.5,-181.4" />
 <polygon fill="none" stroke="#111111" points="414.5,-150.8 414.5,-215.6 645.5,-215.6 645.5,-150.8 414.5,-150.8" />
-<text xml:space="preserve" text-anchor="middle" x="530" y="-194.2" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="144" lengthAdjust="spacingAndGlyphs">接管并发送目标姿态</text>
+<text xml:space="preserve" text-anchor="middle" x="530" y="-194.2" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="144" lengthAdjust="spacingAndGlyphs">MAVLink 姿态控制</text>
 <text xml:space="preserve" text-anchor="middle" x="530" y="-161.4" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="207" lengthAdjust="spacingAndGlyphs">申请控制权 1001 → 目标姿态 1000</text>
 </g>
 

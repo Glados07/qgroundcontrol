@@ -60,7 +60,8 @@ bool GimbalCenterCoordinator::requestCenter()
 
 bool GimbalCenterCoordinator::requestNextCh10Action()
 {
-    return _beginRequest(_ch10ActionState.nextAction());
+    // Each accepted button edge starts one posture request and one zoom reset.
+    return !_busy && _beginRequest(_ch10ActionState.nextAction());
 }
 
 void GimbalCenterCoordinator::noteRecenterCommandDispatched()

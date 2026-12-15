@@ -83,6 +83,7 @@ private slots:
         MultiVehicleManager::instance()->setActiveVehicle(&vehicle);
         GimbalCenterCoordinator coordinator;
         QVERIFY(coordinator.requestNextCh10Action());
+        QVERIFY(!coordinator.requestNextCh10Action());
         QCoreApplication::processEvents();
         QCOMPARE(vehicle.controller.acquireCount, 1);
         QVERIFY(vehicle.controller.pitches.isEmpty());
@@ -121,7 +122,7 @@ private slots:
         QTRY_COMPARE(vehicle.controller.pitches.size(), 1);
         QCOMPARE(vehicle.controller.pitches.last(), -90.0f);
         QVERIFY(coordinator.busy());
-        coordinator.requestNextCh10Action();
+        QVERIFY(!coordinator.requestNextCh10Action());
         QCOMPARE(vehicle.controller.pitches.size(), 1);
         vehicle.ack(1000, result, failure);
         QVERIFY(!coordinator.busy());

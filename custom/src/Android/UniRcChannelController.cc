@@ -901,17 +901,24 @@ void UniRcChannelController::_handleChannelPacket(
         _gimbalCenterCoordinator->noteManualAttitudeInput();
     }
 
-    // CH9 remains an independent SIYI zoom path and never changes CH10 state.
-    _applyZoomDirection(result.zoomDirection,
-                        result.zoomDirectionChanged);
-    if (result.ch10Pressed && _gimbalCenterCoordinator) {
+    if (result.ch10Pressed) {
         qCInfo(UniRcChannelLog)
             << "UniRC CH10 pressed" << "CH7" << channel7 << "CH8" << channel8
             << "CH9" << channel9 << "CH10" << channel10
             << "manualAttitudeInput" << result.manualAttitudeInputDetected
             << "gimbalActionBusy" << _gimbalCenterCoordinator->busy();
-        _gimbalCenterCoordinator->requestNextCh10Action();
+        // A new CH10 request takes priority over this frame's CH9 input.
+        if (_gimbalCenterCoordinator->requestNextCh10Action()) {
+            _channelPolicy.noteCh10ZoomReset();
+            _acceptedZoomDirection = 0;
+            _zoomStartRetryElapsed.invalidate();
+            if (!_gimbalControlManager->resetZoomForCh10()) {
+                qCWarning(UniRcChannelLog) << "CH10 A8 Mini 1.0x zoom reset not sent";
+            }
+            return;
+        }
     }
+    _applyZoomDirection(result.zoomDirection, result.zoomDirectionChanged);
 }
 
 void UniRcChannelController::_applyZoomDirection(int direction,
