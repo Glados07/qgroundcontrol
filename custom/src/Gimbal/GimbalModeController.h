@@ -63,6 +63,7 @@ private:
     bool _connected() const;
     bool _isProductA8Route() const;
     bool _canQueryA8() const;
+    bool _sampleFresh(qint64 now) const;
     static void _disconnect(QList<QMetaObject::Connection> &connections);
 
     QPointer<GimbalControlManager> _camera;

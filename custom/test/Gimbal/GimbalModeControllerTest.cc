@@ -1,3 +1,4 @@
+#include "A8MiniSdkPollPolicy.h"
 #include "GimbalModeController.h"
 #include "TestDoubles.h"
 #include <QtTest/QTest>
@@ -21,6 +22,52 @@ class GimbalModeControllerTest : public QObject {
 private slots:
     void init() { MultiVehicleManager::instance()->vehicles()->setCount(1); }
     void cleanup() { MultiVehicleManager::instance()->setActiveVehicle(nullptr); }
+
+    void a8DiscoveryAndReconnectAreOwnedByCameraManager()
+    {
+        Vehicle vehicle;
+        MultiVehicleManager::instance()->setActiveVehicle(&vehicle);
+        GimbalControlManager camera;
+        camera.setSdkResponding(false);
+        GimbalModeController mode(&camera);
+        attitude(vehicle, true);
+        QCOMPARE(camera.queries, 0);
+        QVERIFY(!mode.requestYawLock(true, mode.sessionRevision()));
+        QCOMPARE(vehicle.sentCount, uint(0));
+
+        camera.setSdkResponding(true);
+        QCOMPARE(camera.queries, 1);
+        const auto first = camera.lastRequest;
+        camera.setSdkResponding(false);
+        attitude(vehicle, true);
+        QCOMPARE(camera.queries, 1);
+        camera.setSdkResponding(true);
+        QCOMPARE(camera.queries, 2);
+        emit camera.gimbalModeReceived(first, 0);
+        QVERIFY(!mode.known());
+        emit camera.gimbalModeReceived(camera.lastRequest, 0);
+        QVERIFY(mode.yawLocked());
+
+        const auto clickSession = mode.sessionRevision();
+        QVERIFY(mode.requestYawLock(false, clickSession));
+        camera.setSdkResponding(false);
+        QVERIFY(!mode.known());
+        QVERIFY(!mode.commandPending());
+        vehicle.ack();
+        QCOMPARE(camera.modeWrites, 0);
+        camera.setSdkResponding(true);
+        QCOMPARE(camera.queries, 3);
+        QVERIFY(!mode.requestYawLock(true, clickSession));
+
+        // A failed UDP write can report disconnection before the call returns.
+        QSignalSpy failures(&mode, &GimbalModeController::commandFailed);
+        camera.writeSucceeds = false;
+        camera.onModeWrite = [&camera]() { camera.setSdkResponding(false); };
+        QVERIFY(mode.requestYawLock(true, mode.sessionRevision()));
+        vehicle.ack();
+        QVERIFY(!mode.commandPending());
+        QCOMPARE(failures.count(), 1);
+    }
 
     void reconnectKeepsPhysicalLockNotDefaultFalse()
     {
@@ -109,9 +156,20 @@ private slots:
         QTRY_VERIFY(camera.queries > 0);
         emit camera.gimbalModeReceived(camera.lastRequest, 0);
         QVERIFY(mode.known());
-        QTRY_VERIFY_WITH_TIMEOUT(!mode.known(), 4500);
+        constexpr int oldPollWindow = 2500;
+        constexpr int pollWait = A8MiniSdkPollPolicy::ModePollMs - oldPollWindow + 1000;
+        constexpr int expiryWait = A8MiniSdkPollPolicy::ModeTimeoutMs - A8MiniSdkPollPolicy::ModePollMs + 1000;
+        QTest::qWait(oldPollWindow);
+        QCOMPARE(camera.queries, 1);
+        QTRY_COMPARE_WITH_TIMEOUT(camera.queries, 2, pollWait);
+        QVERIFY(mode.known());
+        auto *gimbal = vehicle.gimbalController()->activeGimbal();
+        gimbal->setYawLock(false);
+        QVERIFY(gimbal->yawLock());
+        QTRY_VERIFY_WITH_TIMEOUT(!mode.known(), expiryWait);
         attitude(vehicle, false);
         QVERIFY(!mode.known());
+        QTRY_COMPARE_WITH_TIMEOUT(camera.queries, 3, A8MiniSdkPollPolicy::ModePollMs);
         emit camera.gimbalModeReceived(camera.lastRequest, 0);
         QVERIFY(mode.yawLocked());
         camera.setEnabled(false);
@@ -155,6 +213,14 @@ private slots:
         QCOMPARE(vehicle.lastCommand, MAV_CMD_REQUEST_MESSAGE);
         QCOMPARE(vehicle.lastParam, float(MAVLINK_MSG_ID_GIMBAL_DEVICE_ATTITUDE_STATUS));
         attitude(vehicle, true, 100, 155);
+        QVERIFY(mode.yawLocked());
+        const auto session = mode.sessionRevision();
+        camera.setSdkResponding(false);
+        emit camera.gimbalModeEndpointChanged();
+        camera.setEnabled(false);
+        camera.setEnabled(true);
+        camera.setSdkResponding(true);
+        QCOMPARE(mode.sessionRevision(), session);
         QVERIFY(mode.yawLocked());
         attitude(vehicle, false, 99, 155);
         QVERIFY(mode.yawLocked());
@@ -235,7 +301,7 @@ private slots:
         QTRY_VERIFY(camera.queries > 0);
         emit camera.gimbalModeReceived(camera.lastRequest, 0);
         const auto clickSession = mode.sessionRevision();
-        QTRY_VERIFY_WITH_TIMEOUT(!mode.known(), 4500);
+        QTRY_VERIFY_WITH_TIMEOUT(!mode.known(), A8MiniSdkPollPolicy::ModeTimeoutMs + 1000);
         QCOMPARE(mode.sessionRevision(), clickSession); // expiry is not reconnection
         QVERIFY(mode.requestYawLock(false, clickSession)); // saved Follow click, not another toggle
         vehicle.ack();
@@ -321,11 +387,15 @@ private slots:
         QVERIFY(mode.requestYawLock(false, mode.sessionRevision()));
         vehicle.ack();
         const auto old = camera.lastRequest;
-        QTRY_VERIFY(camera.lastRequest != old);
+        attitude(vehicle, false);
+        QCOMPARE(camera.lastRequest, old);
+        QTRY_VERIFY_WITH_TIMEOUT(camera.lastRequest != old, 1500);
+        const auto firstCheck = camera.lastRequest;
         emit camera.gimbalModeReceived(camera.lastRequest, 0);
         QVERIFY(mode.commandPending());
         QVERIFY(mode.yawLocked());
         QVERIFY(!vehicle.gimbalController()->activeGimbal()->yawLock());
+        QTRY_VERIFY_WITH_TIMEOUT(camera.lastRequest != firstCheck, 3000);
         QTRY_VERIFY_WITH_TIMEOUT(!mode.commandPending(), 6000);
         QCOMPARE(errors.count(), 2);
         QCOMPARE(camera.modeWrites, 2); // no automatic write retry

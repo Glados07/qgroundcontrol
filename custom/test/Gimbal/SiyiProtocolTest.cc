@@ -4,6 +4,7 @@
  *
  ****************************************************************************/
 
+#include "A8MiniSdkPollPolicy.h"
 #include "A8MiniZoomPolicy.h"
 #include "SiyiProtocol.h"
 
@@ -16,6 +17,9 @@ class SiyiProtocolTest : public QObject
     Q_OBJECT
 
 private slots:
+    void sdkDiscoveryAndRestart();
+    void sdkModeStatusSuppressesDuplicateProbes();
+    void sdkRetriesOnlyMissingValues();
     void manualZoomPackets();
     void absoluteZoomPackets();
     void cameraEncodingParameterPackets();
@@ -44,6 +48,75 @@ private slots:
     void exactTargetFeedbackOnly();
     void targetTrackerRecovery();
 };
+
+void SiyiProtocolTest::sdkDiscoveryAndRestart()
+{
+    A8MiniSdkPollPolicy policy;
+    auto p = policy.poll(0, false, false, false);
+    QVERIFY(p.status && !p.recording && !p.maximum && !p.zoom);
+    QCOMPARE(p.nextDelayMs, 2000);
+    QVERIFY(!policy.poll(1999, false, false, false).status);
+    QVERIFY(policy.poll(2000, false, false, false).status);
+
+    policy.statusReceived(2100);
+    p = policy.poll(2100, false, false, false);
+    QVERIFY(!p.status && p.recording && p.maximum && !p.zoom);
+    p = policy.poll(4100, true, true, false);
+    QVERIFY(!p.status && !p.recording && !p.maximum && !p.zoom);
+    QCOMPARE(p.nextDelayMs, 3000);
+    p = policy.poll(7100, true, true, false);
+    QVERIFY(p.status && !p.recording && !p.maximum && !p.zoom);
+    QCOMPARE(p.nextDelayMs, 1500);
+    QVERIFY(policy.poll(8600, true, true, false).status);
+    QVERIFY(!policy.expired(10099));
+    QVERIFY(policy.expired(10100));
+
+    policy.reset();
+    QVERIFY(!policy.online());
+    p = policy.poll(10100, false, false, false);
+    QVERIFY(p.status && !p.recording && !p.maximum);
+    policy.statusReceived(10200);
+    p = policy.poll(10200, false, false, false);
+    QVERIFY(!p.status && p.recording && p.maximum);
+}
+
+void SiyiProtocolTest::sdkModeStatusSuppressesDuplicateProbes()
+{
+    A8MiniSdkPollPolicy policy;
+    policy.statusReceived(0);
+    policy.poll(0, false, false, false);
+    for (int n = 1; n <= 15; ++n) {
+        const int now = n * A8MiniSdkPollPolicy::ModePollMs;
+        policy.statusReceived(now);
+        const auto p = policy.poll(now + 1000, true, true, false);
+        QVERIFY(!p.status && !p.recording && !p.maximum && !p.zoom);
+        QCOMPARE(p.nextDelayMs, 4000);
+    }
+    QVERIFY(policy.poll(65000, true, true, false).status);
+    policy.statusReceived(66000);
+    QVERIFY(!policy.poll(66500, true, true, false).status);
+    QVERIFY(!policy.expired(68000));
+}
+
+void SiyiProtocolTest::sdkRetriesOnlyMissingValues()
+{
+    A8MiniSdkPollPolicy policy;
+    policy.statusReceived(0);
+    policy.poll(0, false, false, false);
+    auto p = policy.poll(2000, true, false, false);
+    QVERIFY(!p.recording && p.maximum && !p.zoom);
+    p = policy.poll(4000, true, false, true);
+    QVERIFY(!p.recording && p.maximum && p.zoom);
+    for (int t = 6000; t < 34000; t += 2000) {
+        policy.statusReceived(t);
+        p = policy.poll(t, true, false, false);
+        QVERIFY(!p.recording && !p.maximum && !p.zoom);
+    }
+    p = policy.poll(34000, true, false, false);
+    QVERIFY(!p.recording && p.maximum && !p.zoom);
+    p = policy.poll(35000, false, true, false);
+    QVERIFY(p.recording && !p.maximum && !p.zoom);
+}
 
 void SiyiProtocolTest::manualZoomPackets()
 {

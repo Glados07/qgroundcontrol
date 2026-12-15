@@ -29,7 +29,7 @@ public:
     bool requestCurrentZoom();
     bool requestRecordingStreamParameters();
     bool requestCameraSystemStatus();
-    // Separate, correlated read-only query; ordinary camera polling stays unchanged.
+    // A private return port correlates mode replies with their request.
     bool requestGimbalMode(quint64 requestId);
     void cancelGimbalModeRequest();
     bool setGimbalYawLock(bool locked);
@@ -38,6 +38,7 @@ public:
 
 signals:
     void gimbalModeReceived(quint64 requestId, quint8 mode);
+    void modeCameraStatusReceived(quint8 recordingStatus);
     void manualZoomReceived(double zoomLevel);
     void absoluteZoomFeedbackReceived(bool accepted);
     void maximumZoomReceived(double zoomLevel);
@@ -73,4 +74,5 @@ private:
     QPointer<QUdpSocket> _modeSocket;
     quint64 _modeRequestId = 0;
     QElapsedTimer _modeRequestAge;
+    bool _modeStatusCurrent = false;
 };

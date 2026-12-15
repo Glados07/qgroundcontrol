@@ -4,6 +4,7 @@
  ****************************************************************************/
 #include "GimbalModeController.h"
 
+#include "A8MiniSdkPollPolicy.h"
 #include "Fact.h"
 #include "Gimbal.h"
 #include "GimbalController.h"
@@ -19,7 +20,7 @@
 Q_LOGGING_CATEGORY(GimbalModeLog, "qgc.custom.gimbal.mode")
 
 namespace {
-constexpr qint64 kModeTimeoutMs = 3500;
+constexpr qint64 kMavlinkModeTimeoutMs = 3500;
 constexpr qint64 kQueryIntervalMs = 2000;
 constexpr qint64 kCommandAckTimeoutMs = 5000;
 constexpr qint64 kCommandFeedbackTimeoutMs = 5000;
@@ -35,10 +36,16 @@ GimbalModeController::GimbalModeController(GimbalControlManager *camera, QObject
     if (_camera) {
         connect(_camera, &GimbalControlManager::gimbalModeReceived,
                 this, &GimbalModeController::_handleSdkMode);
-        connect(_camera, &GimbalControlManager::gimbalModeEndpointChanged,
-                this, &GimbalModeController::_reset);
-        connect(_camera, &GimbalControlManager::enabledChanged,
-                this, &GimbalModeController::_reset);
+        const auto resetA8 = [this]() {
+            if (_isProductA8Route()) _reset();
+        };
+        connect(_camera, &GimbalControlManager::gimbalModeEndpointChanged, this, resetA8);
+        connect(_camera, &GimbalControlManager::enabledChanged, this, resetA8);
+        connect(_camera, &GimbalControlManager::sdkRespondingChanged, this, [this]() {
+            // The camera manager owns discovery. Start or cancel the isolated
+            // mode query as soon as the current A8 session changes.
+            if (_isProductA8Route()) _poll();
+        });
     }
     auto *manager = MultiVehicleManager::instance();
     connect(manager, &MultiVehicleManager::activeVehicleChanged,
@@ -174,9 +181,15 @@ bool GimbalModeController::_canQueryA8() const
 {
     // There is only one configured A8 SDK endpoint. Never bind it by recency
     // to an arbitrary vehicle or to one of several MAVLink gimbals.
-    return _connected() && _isProductA8Route() && _camera && _camera->enabled()
+    return _connected() && _isProductA8Route() && _camera && _camera->enabled() && _camera->sdkResponding()
         && MultiVehicleManager::instance()->vehicles()->count() == 1
         && _controller->gimbals()->count() == 1;
+}
+
+bool GimbalModeController::_sampleFresh(qint64 now) const
+{
+    const auto timeout = _isProductA8Route() ? A8MiniSdkPollPolicy::ModeTimeoutMs : kMavlinkModeTimeoutMs;
+    return _sampleAt >= 0 && now - _sampleAt <= timeout;
 }
 
 void GimbalModeController::_poll()
@@ -206,8 +219,10 @@ void GimbalModeController::_poll()
             _publish(Unknown, "A8 endpoint unavailable or ambiguous route");
             return;
         }
+        const auto interval = _commandPhase == AwaitingFeedback
+            ? kQueryIntervalMs : A8MiniSdkPollPolicy::ModePollMs;
         if (_commandPhase != AwaitingAck && now >= _queryNotBefore
-            && now - _lastQueryAt >= kQueryIntervalMs) {
+            && now - _lastQueryAt >= interval) {
             if (_requestPending) {
                 qCDebug(GimbalModeLog) << "Gimbal mode query has no valid reply"
                                      << "request" << _requestId;
@@ -227,7 +242,7 @@ void GimbalModeController::_poll()
                                 MAV_CMD_REQUEST_MESSAGE, false,
                                 MAVLINK_MSG_ID_GIMBAL_DEVICE_ATTITUDE_STATUS);
     }
-    _publish(_sampleAt >= 0 && now - _sampleAt <= kModeTimeoutMs ? _sampleMode : Unknown,
+    _publish(_sampleFresh(now) ? _sampleMode : Unknown,
              _isProductA8Route() ? "SIYI 0x0A" : "MAVLink 285");
 }
 
@@ -317,7 +332,7 @@ void GimbalModeController::_publish(Mode mode, const char *source)
 
 void GimbalModeController::_applyToNative()
 {
-    const bool fresh = known() && _sampleAt >= 0 && _clock.elapsed() - _sampleAt <= kModeTimeoutMs;
+    const bool fresh = known() && _sampleFresh(_clock.elapsed());
     // While a user command is in flight, old actual-state feedback must not
     // put native rate commands back into the previous mode. UI still uses
     // only confirmed feedback, never this desired-mode latch.
@@ -427,6 +442,8 @@ void GimbalModeController::_handleCommandResult(int vehicleId, int component, in
     // request and only AFTER the owning manager accepts that same mode.
     if (_isProductA8Route()) {
         const bool sent = _camera->setGimbalYawLock(_targetLocked);
+        // A synchronous UDP error can already have ended the A8 session.
+        if (_commandPhase != AwaitingAck) return;
         qCInfo(GimbalModeLog) << "Gimbal mode A8 command" << "function" << (_targetLocked ? 3 : 4)
                              << "sent" << sent;
         if (!sent) {
