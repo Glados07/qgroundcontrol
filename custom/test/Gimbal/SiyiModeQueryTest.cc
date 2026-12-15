@@ -135,7 +135,24 @@ private slots:
         QCOMPARE(spy.count(), 0);
     }
 
-    void zeroSequenceModeReplyDoesNotChangeCameraPolling()
+    void sharedStatusDoesNotConfirmRecordingToggle()
+    {
+        QUdpSocket server;
+        QVERIFY(server.bind(QHostAddress(QHostAddress::LocalHost), 0));
+        SiyiSdk sdk;
+        sdk.setEndpoint("127.0.0.1", server.localPort());
+        QSignalSpy modes(&sdk, &SiyiSdk::gimbalModeReceived);
+        QSignalSpy statuses(&sdk, &SiyiSdk::modeCameraStatusReceived);
+        QVERIFY(sdk.requestGimbalMode(1));
+        QTRY_VERIFY(server.hasPendingDatagrams());
+        const auto request = server.receiveDatagram();
+        QVERIFY(sdk.toggleVideoRecording());
+        server.writeDatagram(reply(0, 1), request.senderAddress(), request.senderPort());
+        QTRY_COMPARE(modes.count(), 1);
+        QCOMPARE(statuses.count(), 0);
+    }
+
+    void zeroSequenceModeReplySharesStatusOnSeparateSignal()
     {
         QUdpSocket server;
         QVERIFY(server.bind(QHostAddress(QHostAddress::LocalHost), 0));
@@ -143,6 +160,7 @@ private slots:
         sdk.setEndpoint("127.0.0.1", server.localPort());
         QSignalSpy modeSpy(&sdk, &SiyiSdk::gimbalModeReceived);
         QSignalSpy cameraSpy(&sdk, &SiyiSdk::cameraSystemStatusReceived);
+        QSignalSpy sharedStatus(&sdk, &SiyiSdk::modeCameraStatusReceived);
         QVERIFY(sdk.requestGimbalMode(9));
         QTRY_VERIFY(server.hasPendingDatagrams());
         const auto modeRequest = server.receiveDatagram();
@@ -151,11 +169,14 @@ private slots:
         QCOMPARE(modeSpy.at(0).at(0).toULongLong(), quint64(9));
         QCOMPARE(modeSpy.at(0).at(1).toUInt(), uint(1));
         QCOMPARE(cameraSpy.count(), 0);
+        QCOMPARE(sharedStatus.count(), 1);
+        QCOMPARE(sharedStatus.first().first().toUInt(), uint(0));
         QVERIFY(sdk.requestCameraSystemStatus());
         QTRY_VERIFY(server.hasPendingDatagrams());
         const auto cameraRequest = server.receiveDatagram();
         server.writeDatagram(reply(0, 0), cameraRequest.senderAddress(), cameraRequest.senderPort());
         QTRY_COMPARE(cameraSpy.count(), 1);
+        QCOMPARE(sharedStatus.count(), 1);
         QCOMPARE(modeSpy.count(), 1);
     }
 };

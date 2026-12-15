@@ -126,6 +126,7 @@ bool SiyiSdk::requestGimbalMode(quint64 requestId)
     _modeSocket = socket;
     _modeRequestId = requestId;
     _modeRequestAge.start();
+    _modeStatusCurrent = true;
     connect(socket, &QUdpSocket::readyRead, this, [this, socket]() {
         if (_modeSocket != socket || !_modeRequestAge.isValid()) {
             return;
@@ -150,7 +151,11 @@ bool SiyiSdk::requestGimbalMode(quint64 requestId)
                     && packet.command == SiyiProtocol::CommandCameraSystemInfo
                     && SiyiProtocol::parseCameraSystemStatusPayload(packet.payload, &status)) {
                     const quint64 id = _modeRequestId;
+                    const bool shareStatus = _modeStatusCurrent;
                     cancelGimbalModeRequest();
+                    if (shareStatus) {
+                        emit modeCameraStatusReceived(status.recordingStatus);
+                    }
                     emit gimbalModeReceived(id, status.gimbalMotionMode);
                     return;
                 }
@@ -173,7 +178,6 @@ void SiyiSdk::cancelGimbalModeRequest()
         socket->disconnect(this);
         // Reserve the old port beyond both the query and mode lifetimes so
         // delayed UDP replies cannot hit an immediately reused local port.
-        // At the 2-second polling rate this is a small, bounded quarantine.
         connect(socket, &QUdpSocket::readyRead, socket, [socket]() {
             while (socket->hasPendingDatagrams()) {
                 socket->readDatagram(nullptr, 0);
@@ -190,6 +194,8 @@ bool SiyiSdk::takePhoto()
 
 bool SiyiSdk::toggleVideoRecording()
 {
+    // A mode reply already on its way describes the pre-toggle state.
+    _modeStatusCurrent = false;
     return _sendPacket(SiyiProtocol::toggleVideoRecordingPacket());
 }
 
@@ -258,6 +264,7 @@ void SiyiSdk::_dispatchAck(quint8 command, const QByteArray& payload)
     } else if (command == SiyiProtocol::CommandCameraSystemInfo) {
         SiyiProtocol::CameraSystemStatus status;
         if (SiyiProtocol::parseCameraSystemStatusPayload(payload, &status)) {
+            _modeStatusCurrent = false;
             emit packetReceived();
             emit cameraSystemStatusReceived(status.hdrStatus,
                                             status.recordingStatus,

@@ -130,14 +130,22 @@ class GimbalControlManager : public QObject {
 public:
     bool enabled() const { return _enabled; }
     void setEnabled(bool enabled) { _enabled = enabled; emit enabledChanged(); }
+    bool sdkResponding() const { return _sdkResponding; }
+    void setSdkResponding(bool responding) {
+        if (_sdkResponding == responding) return;
+        _sdkResponding = responding;
+        emit sdkRespondingChanged();
+    }
     bool requestGimbalMode(quint64 requestId) { lastRequest = requestId; ++queries; return true; }
     void cancelGimbalModeRequest() { ++cancels; }
     bool setGimbalYawLock(bool locked) {
         ++modeWrites;
         lastTargetLocked = locked;
+        if (onModeWrite) onModeWrite();
         if (writeSucceeds && applyModeWrite) physicalMode = locked ? 0 : 1;
         return writeSucceeds;
     }
+    std::function<void()> onModeWrite;
     int modeWrites = 0;
     quint8 physicalMode = 0;
     bool lastTargetLocked = true, writeSucceeds = true, applyModeWrite = true;
@@ -145,8 +153,10 @@ public:
     int queries = 0, cancels = 0;
 signals:
     void enabledChanged();
+    void sdkRespondingChanged();
     void gimbalModeEndpointChanged();
     void gimbalModeReceived(quint64 requestId, quint8 mode);
 private:
     bool _enabled = true;
+    bool _sdkResponding = true;
 };

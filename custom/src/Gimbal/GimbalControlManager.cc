@@ -428,25 +428,15 @@ GimbalControlManager::GimbalControlManager(GimbalControlSettings* settings, QObj
     connect(_sdk, &SiyiSdk::gimbalModeReceived, this, &GimbalControlManager::gimbalModeReceived);
     _sdk->setZoomRange(kMinZoom, kProtocolMaxZoom);
 
-    _sdkResponseTimer.setSingleShot(true);
-    // 倍率和相机状态每 2 秒轮询一次；响应超时必须短于轮询周期。
-    _sdkResponseTimer.setInterval(1500);
-    // Other SDK traffic must not keep an old storage observation alive.
-    _sdCardStatusTimer.setSingleShot(true);
-    _sdCardStatusTimer.setInterval(5000);
-    connect(&_sdCardStatusTimer, &QTimer::timeout, this, [this]() {
-        _setSdCardStatus(false, false);
-    });
+    _sdkClock.start();
+    _sdkPollTimer.setSingleShot(true);
+    _sdkPollTimer.setTimerType(Qt::PreciseTimer);
     _zoomOperationTimer.setSingleShot(true);
     // 这是完整缩放操作的截止时间，不是单个UDP查询的超时。绝对缩放可能
     // 需要数秒才能到达目标，不能在中途清除pending并把1.8x等过程值当结果。
     _zoomOperationTimer.setInterval(10000);
     _zoomQueryTimeoutTimer.setSingleShot(true);
     _zoomQueryTimeoutTimer.setInterval(kDefaultZoomQueryTimeoutMs);
-    _sdkPollTimer.setInterval(2000);
-    _recordingCapabilityTimeoutTimer.setSingleShot(true);
-    _recordingCapabilityTimeoutTimer.setInterval(
-        kRecordingCapabilityTimeoutMs);
     _continuousZoomWatchdog.setSingleShot(true);
     // Held zoom uses one native 0x05 run. Sixty seconds is only a guard for a
     // lost release/cancel event and always sends a real stop when it expires.
@@ -481,42 +471,26 @@ GimbalControlManager::GimbalControlManager(GimbalControlSettings* settings, QObj
             &SiyiSdk::absoluteZoomFeedbackReceived,
             this,
             &GimbalControlManager::_handleAbsoluteZoomFeedback);
-    connect(_sdk,
-            &SiyiSdk::manualZoomReceived,
-            this,
-            &GimbalControlManager::_handleManualZoomFeedback);
     connect(_sdk, &SiyiSdk::maximumZoomReceived, this, &GimbalControlManager::_handleMaximumZoom);
     connect(_sdk,
             &SiyiSdk::recordingStreamParametersReceived,
             this,
             &GimbalControlManager::_handleRecordingStreamParameters);
     connect(_sdk, &SiyiSdk::currentZoomReceived, this, &GimbalControlManager::_handleCurrentZoom);
-    connect(_sdk, &SiyiSdk::cameraSystemStatusReceived, this, &GimbalControlManager::_handleCameraSystemStatus);
-    connect(_sdk, &SiyiSdk::functionFeedbackReceived, this, &GimbalControlManager::_handleFunctionFeedback);
-    connect(_sdk, &SiyiSdk::packetReceived, this, [this]() {
-        // 设置关闭后仍可能收到关闭前请求的迟到UDP回包，不能让它重新点亮在线状态。
-        if (!enabled()) {
-            return;
-        }
-        const bool wasResponding = _sdkResponding;
-        _sdkResponseTimer.stop();
-        _setSdkResponding(true);
-        if (!wasResponding) {
-            _setLastError(QString());
-        }
+    connect(_sdk, &SiyiSdk::cameraSystemStatusReceived, this, [this](quint8, quint8 recordingStatus) {
+        _handleCameraSystemStatus(recordingStatus, false);
     });
+    connect(_sdk, &SiyiSdk::modeCameraStatusReceived, this, [this](quint8 recordingStatus) {
+        _handleCameraSystemStatus(recordingStatus, true);
+    });
+    connect(_sdk, &SiyiSdk::functionFeedbackReceived, this, &GimbalControlManager::_handleFunctionFeedback);
     connect(_sdk, &SiyiSdk::communicationError, this, &GimbalControlManager::_handleCommunicationError);
-    connect(&_sdkResponseTimer, &QTimer::timeout, this, &GimbalControlManager::_markSdkNotResponding);
     connect(&_zoomOperationTimer, &QTimer::timeout, this, &GimbalControlManager::_markZoomStatusUnknown);
     connect(&_zoomQueryTimeoutTimer,
             &QTimer::timeout,
             this,
             &GimbalControlManager::_handleZoomQueryTimeout);
     connect(&_sdkPollTimer, &QTimer::timeout, this, &GimbalControlManager::_pollSdk);
-    connect(&_recordingCapabilityTimeoutTimer,
-            &QTimer::timeout,
-            this,
-            &GimbalControlManager::_expireRecordingResolutionCapability);
     connect(&_zoomSyncTimer, &QTimer::timeout, this, &GimbalControlManager::_requestZoomAfterSettle);
     connect(&_pulledVideoFallbackTimer,
             &QTimer::timeout,
@@ -599,7 +573,6 @@ GimbalControlManager::GimbalControlManager(GimbalControlSettings* settings, QObj
     _lastEnabled = enabled();
     _configureSdkEndpoint();
     if (_lastEnabled) {
-        _sdkPollTimer.start();
         _pollSdk();
     }
 
@@ -1202,7 +1175,6 @@ bool GimbalControlManager::_startZoomWithPressDuration(
     _setContinuousZoomState(true, normalizedDirection);
     _continuousZoomWatchdog.start();
     _continuousZoomStepTimer.start(kManualZoomPollIntervalMs);
-    _sdkResponseTimer.start();
     emit zoomAvailabilityChanged();
     _setLastError(QString());
     qCInfo(GimbalControlLog)
@@ -1291,7 +1263,6 @@ bool GimbalControlManager::requestCameraStatus()
     }
 
     _configureSdkEndpoint();
-    _sdkResponseTimer.start();
     return _sdk->requestCameraSystemStatus();
 }
 
@@ -1348,7 +1319,7 @@ void GimbalControlManager::_settingsChanged()
     _photoFeedbackTimer.stop();
     _photoCommandPending = false;
     _finishRecordingCommand();
-    _sdkResponseTimer.stop();
+    _sdkPoll.reset();
     _sdkPollTimer.stop();
     _setSdkResponding(false);
     _setZoomStatusKnown(false);
@@ -1380,7 +1351,6 @@ void GimbalControlManager::_settingsChanged()
     }
 
     if (nowEnabled) {
-        _sdkPollTimer.start();
         _pollSdk();
         _reconcileCameraRecordingIntent();
     }
@@ -1430,23 +1400,6 @@ void GimbalControlManager::_handleZoomStepChanged()
     _scheduleZoomSync();
 }
 
-void GimbalControlManager::_handleManualZoomFeedback(double zoomLevel)
-{
-    if (!enabled()
-        || !qIsFinite(zoomLevel)
-        || zoomLevel < kMinZoom
-        || zoomLevel > kProtocolMaxZoom) {
-        return;
-    }
-
-    _sdkResponseTimer.stop();
-    _setSdkResponding(true);
-
-    // 0x05 has a fixed sequence and its ACK contains only a raw zoom value.
-    // A late start/stop ACK cannot be assigned to the current gesture, so it is
-    // heartbeat evidence only. Only a solicited 0x18 response may drive state.
-}
-
 void GimbalControlManager::_handleAbsoluteZoomFeedback(bool accepted)
 {
     if (!enabled() || !_absoluteZoomPending || accepted) {
@@ -1466,7 +1419,7 @@ void GimbalControlManager::_handleAbsoluteZoomFeedback(bool accepted)
 
 void GimbalControlManager::_handleMaximumZoom(double maximumZoom)
 {
-    if (!enabled()
+    if (!enabled() || !_sdkPoll.online()
         || !qIsFinite(maximumZoom)
         || maximumZoom < kMinZoom
         || maximumZoom > kProtocolMaxZoom) {
@@ -1505,7 +1458,7 @@ void GimbalControlManager::_handleRecordingStreamParameters(
     quint16 bitrateKbps,
     quint8 frameRate)
 {
-    if (!enabled()) {
+    if (!enabled() || !_sdkPoll.online()) {
         return;
     }
 
@@ -1523,7 +1476,7 @@ void GimbalControlManager::_handleRecordingStreamParameters(
         if (_continuousZoomActive) {
             _stopContinuousZoom(false);
         }
-        _resetMaximumZoomCapability();
+        _resetRecordingZoomCapability();
         return;
     }
 
@@ -1536,7 +1489,6 @@ void GimbalControlManager::_handleRecordingStreamParameters(
     _recordingVideoSize = recordingSize;
     _recordingResolutionMaximumZoom = maximumZoom;
     _lastRejectedRecordingVideoSize = QSize();
-    _recordingCapabilityTimeoutTimer.start();
     if (capabilityChanged
         && _deviceMaximumZoomKnown
         && qAbs(_deviceMaximumZoom - maximumZoom)
@@ -1560,40 +1512,6 @@ void GimbalControlManager::_handleRecordingStreamParameters(
             << (_deviceMaximumZoomKnown ? _deviceMaximumZoom : -1.0)
             << "effective terminal maximum" << _maximumZoom;
     }
-}
-
-void GimbalControlManager::_expireRecordingResolutionCapability()
-{
-    if (!enabled() || !_recordingResolutionConfirmed) {
-        return;
-    }
-
-    qCWarning(GimbalControlLog)
-        << "SIYI recording-stream parameters timed out; invalidating zoom capability";
-    if (_ch10ZoomPending()) {
-        // The 1x target remains valid while the recording limit is unknown.
-        _resetMaximumZoomCapability();
-        return;
-    }
-    if (_continuousZoomActive) {
-        _stopContinuousZoom(false);
-    }
-    _cancelManualZoomFinalize();
-    _zoomSyncTimer.stop();
-    _zoomOperationTimer.stop();
-    _cancelOutstandingZoomQuery();
-    _zoomResponseBlocked = false;
-    _absoluteZoomPending = false;
-    _absoluteZoomTracker.clear();
-    _latestActualZoomKnown = false;
-    _alignmentAttemptCount = 0;
-    _clearAutomaticAlignmentSuppression();
-    _suppressIdleAlignmentUntilExplicitZoom = false;
-    _requestedZoom = _currentZoom;
-    _resetMaximumZoomCapability();
-    _setZoomStatusKnown(false);
-    _setLastError(
-        tr("Timed out waiting for the SIYI recording-stream resolution."));
 }
 
 void GimbalControlManager::_handlePulledVideoSize()
@@ -2254,7 +2172,6 @@ void GimbalControlManager::_invalidatePulledVideoResolutionCapability(
     _stopContinuousZoom(false);
     _nativeHoldFeedbackLogPending = false;
     _cancelManualZoomFinalize();
-    _sdkResponseTimer.stop();
     _zoomSyncTimer.stop();
     _zoomOperationTimer.stop();
     _cancelOutstandingZoomQuery();
@@ -2308,7 +2225,6 @@ void GimbalControlManager::_applyMaximumZoomCapability(double maximumZoom)
     // 绝对目标规划参考；显示仍只发布合法目标，不发布中间原始采样。
     _stopContinuousZoom(false);
     _cancelManualZoomFinalize();
-    _sdkResponseTimer.stop();
     _zoomSyncTimer.stop();
     _zoomOperationTimer.stop();
     _cancelOutstandingZoomQuery();
@@ -2331,7 +2247,7 @@ void GimbalControlManager::_applyMaximumZoomCapability(double maximumZoom)
 void GimbalControlManager::_refreshMaximumZoomCapability()
 {
     if (!_recordingResolutionConfirmed) {
-        _resetMaximumZoomCapability();
+        _resetRecordingZoomCapability();
         return;
     }
 
@@ -2422,8 +2338,6 @@ void GimbalControlManager::_handleCurrentZoom(double zoomLevel)
         return;
     }
     _cancelOutstandingZoomQuery();
-    _sdkResponseTimer.stop();
-    _setSdkResponding(true);
     if (!qIsFinite(zoomLevel)
         || zoomLevel < kMinZoom
         || zoomLevel > kProtocolMaxZoom) {
@@ -2721,24 +2635,33 @@ void GimbalControlManager::_handleCurrentZoom(double zoomLevel)
     _finalizeConfirmedZoom(zoomLevel);
 }
 
-void GimbalControlManager::_handleCameraSystemStatus(quint8 hdrStatus,
-                                                     quint8 recordingStatus,
-                                                     quint8 gimbalMotionMode,
-                                                     quint8 gimbalMountingDirection,
-                                                     quint8 videoOutputStatus,
-                                                     quint8 zoomLinkage)
+void GimbalControlManager::_handleCameraSystemStatus(quint8 recordingStatus, bool fromModeQuery)
 {
-    if (!enabled()) {
+    if (!enabled() || recordingStatus > 3) {
         return;
     }
 
-    Q_UNUSED(hdrStatus);
-    // Ordinary camera polling cannot confirm a new gimbal session. Isolated
-    // read-only mode queries use SiyiSdk::gimbalModeReceived instead.
-    Q_UNUSED(gimbalMotionMode);
-    Q_UNUSED(gimbalMountingDirection);
-    Q_UNUSED(videoOutputStatus);
-    Q_UNUSED(zoomLinkage);
+    const qint64 now = _sdkClock.elapsed();
+    if (_sdkPoll.expired(now)) {
+        _handleCommunicationError(tr("No response from the SIYI SDK endpoint."));
+    }
+    if (fromModeQuery && !_sdkPoll.online()) {
+        return;
+    }
+    const bool firstStatus = !_sdkPoll.online();
+    _sdkPoll.statusReceived(now);
+    if (firstStatus) {
+        _setLastError(QString());
+        _setSdkResponding(true);
+        qCInfo(GimbalControlLog) << "A8 Mini SDK online; requesting recording parameters and zoom limit";
+        _pollSdk();
+        if (!_sdkPoll.online()) return; // A synchronous UDP write error closed this session.
+    }
+    // A mode query may predate the recording toggle. Only the ordinary
+    // camera socket can confirm a pending recording command.
+    if (fromModeQuery && _recordingCommandPending) {
+        return;
+    }
 
     // Keep storage presence separate from the recording bool. Status 2 is an
     // explicit no-card report; 1 confirms active card recording. A stopped
@@ -2862,7 +2785,7 @@ void GimbalControlManager::_handleCommunicationError(const QString& message)
         _stopContinuousZoom(false);
     }
     _cancelManualZoomFinalize();
-    _sdkResponseTimer.stop();
+    _continuousZoomWatchdog.stop();
     _zoomSyncTimer.stop();
     _zoomOperationTimer.stop();
     _cancelOutstandingZoomQuery();
@@ -2886,86 +2809,18 @@ void GimbalControlManager::_handleCommunicationError(const QString& message)
         }
     }
     _finishRecordingCommand();
+    cancelGimbalModeRequest();
+    _sdkPoll.reset();
+    _latestActualZoomKnown = false;
     _setSdkResponding(false);
-    if (enabled()
-        && _videoStreamAvailable
-        && _maximumZoomKnown
-        && _zoomStatusKnown
-        && A8MiniZoomPolicy::isAlignedZoom(_currentZoom,
-                                            zoomStep(),
-                                            kMinZoom,
-                                            _maximumZoom)) {
-        // SDK reachability is diagnostic and may briefly flap while the
-        // decoded-video session remains healthy. Keep the last published legal
-        // target visible and usable; no old movement is replayed.
-        _requestedZoom = _currentZoom;
-        _setZoomValueUncertain(false);
-        emit zoomAvailabilityChanged();
-    } else {
-        _setZoomStatusKnown(false);
-    }
+    _setZoomStatusKnown(false);
     _setCameraStatusKnown(false);
     _setRecording(false);
     _setLastError(message);
     _notifyRecordingSessionStateChanged();
-}
-
-void GimbalControlManager::_markSdkNotResponding()
-{
-    const bool manualStopMayBeUnconfirmed =
-        !_manualZoomSessionHost.isEmpty()
-        && _manualZoomSessionPort != 0
-        && _manualZoomStopRetryAttemptsRemaining > 0;
-    const bool zoomMovementMayBeUnconfirmed = _continuousZoomActive
-        || _manualZoomFinalizePending
-        || _absoluteZoomPending
-        || manualStopMayBeUnconfirmed;
-    if (_continuousZoomActive) {
-        _stopContinuousZoom(false);
+    if (enabled()) {
+        _sdkPollTimer.start(A8MiniSdkPollPolicy::DiscoveryMs);
     }
-    _cancelManualZoomFinalize();
-    _continuousZoomWatchdog.stop();
-    _zoomSyncTimer.stop();
-    _zoomOperationTimer.stop();
-    _cancelOutstandingZoomQuery();
-    _zoomResponseBlocked = false;
-    _absoluteZoomPending = false;
-    _absoluteZoomTracker.clear();
-    _alignmentAttemptCount = 0;
-    _clearStableZoomConfirmation();
-    if (zoomMovementMayBeUnconfirmed) {
-        _suppressIdleAlignmentUntilExplicitZoom = true;
-    }
-    _resetMaximumZoomCapability();
-    _photoFeedbackTimer.stop();
-    _photoCommandPending = false;
-    if (_cameraRecordingIntentValid) {
-        if (_cameraRecordingIntentTarget) {
-            _cameraRecordingStartBlocked = true;
-        } else {
-            _cameraRecordingStopBlocked = true;
-        }
-    }
-    _finishRecordingCommand();
-    _setSdkResponding(false);
-    if (enabled()
-        && _videoStreamAvailable
-        && _maximumZoomKnown
-        && _zoomStatusKnown
-        && A8MiniZoomPolicy::isAlignedZoom(_currentZoom,
-                                            zoomStep(),
-                                            kMinZoom,
-                                            _maximumZoom)) {
-        _requestedZoom = _currentZoom;
-        _setZoomValueUncertain(false);
-        emit zoomAvailabilityChanged();
-    } else {
-        _setZoomStatusKnown(false);
-    }
-    _setCameraStatusKnown(false);
-    _setRecording(false);
-    _setLastError(tr("No response from the SIYI SDK endpoint."));
-    _notifyRecordingSessionStateChanged();
 }
 
 void GimbalControlManager::_pollSdk()
@@ -2974,35 +2829,28 @@ void GimbalControlManager::_pollSdk()
         return;
     }
 
-    // Signals are the primary path. This retry also covers a receiver which had
-    // already published its negotiated size before this manager was initialized.
+    const qint64 now = _sdkClock.elapsed();
+    if (_sdkPoll.expired(now)) {
+        qCInfo(GimbalControlLog) << "A8 Mini SDK status timeout; restarting discovery";
+        _handleCommunicationError(tr("No response from the SIYI SDK endpoint."));
+    }
+
     _tryConfirmPulledVideoResolution();
     _schedulePulledVideoResolutionFallback();
 
-    // The recording stream (0x20, stream type 0) owns the mode-to-limit
-    // mapping. 0x16 is polled alongside it as a device-side safety cross-check.
-    // Replies may be coalesced into one UDP datagram; SiyiSdk splits and
-    // validates every frame before dispatching it.
-    _configureSdkEndpoint();
-    (void) _sdk->requestRecordingStreamParameters();
-    (void) _sdk->requestMaximumZoom();
-
-    // 有绝对目标、稳定值确认或长按重复步骤时，由专用同步定时器串行查询。
-    const bool shouldRequestZoom = _maximumZoomKnown
-        && !_continuousZoomActive
-        && !_manualZoomFinalizePending
-        && !_absoluteZoomPending
-        && !_stableZoomConfirmationPending
-        && !_zoomResponseBlocked
-        && !_zoomQueryOutstanding;
-    if (shouldRequestZoom && !_sendCurrentZoomQuery(true)) {
-        return;
-    }
-
-    _configureSdkEndpoint();
-    const bool cameraStatusRequestSent = _sdk->requestCameraSystemStatus();
-    if (cameraStatusRequestSent && !_sdkResponseTimer.isActive()) {
-        _sdkResponseTimer.start();
+    // Active gestures and absolute targets own their own 0x18 readback.
+    const bool needZoom = _maximumZoomKnown && !_zoomStatusKnown
+        && !_continuousZoomActive && !_manualZoomFinalizePending
+        && !_absoluteZoomPending && !_stableZoomConfirmationPending
+        && !_zoomResponseBlocked && !_zoomQueryOutstanding;
+    const auto requests = _sdkPoll.poll(now, _recordingResolutionConfirmed,
+                                        _deviceMaximumZoomKnown, needZoom);
+    _sdkPollTimer.start(requests.nextDelayMs);
+    if (requests.status && !_sdk->requestCameraSystemStatus()) return;
+    if (requests.recording && !_sdk->requestRecordingStreamParameters()) return;
+    if (requests.maximum && !_sdk->requestMaximumZoom()) return;
+    if (requests.zoom) {
+        (void) _sendCurrentZoomQuery(true);
     }
 }
 
@@ -3088,7 +2936,6 @@ void GimbalControlManager::_handleZoomQueryTimeout()
             || !_zoomStatusKnown)) {
         // 单个UDP查询丢失后先经过隔离窗口再重试，始终只有一个0x18查询在途。
         // 活动缩放由10秒整体deadline兜底，给下一次查询保留完整在线响应窗口。
-        _sdkResponseTimer.start();
         _scheduleZoomSync();
     } else {
         // 普通空闲轮询丢一包不推翻上一次已确认倍率。
@@ -3296,9 +3143,6 @@ bool GimbalControlManager::_sendCurrentZoomQuery(bool startOperationDeadline)
     if (startOperationDeadline) {
         _zoomOperationTimer.start();
     }
-    if (!_sdkResponseTimer.isActive()) {
-        _sdkResponseTimer.start();
-    }
     return true;
 }
 
@@ -3406,7 +3250,6 @@ bool GimbalControlManager::_sendAbsoluteZoomTarget(double zoomLevel,
     if (!_zoomOperationTimer.isActive()) {
         _zoomOperationTimer.start();
     }
-    _sdkResponseTimer.start();
     _scheduleZoomSync();
     return true;
 }
@@ -3808,15 +3651,17 @@ void GimbalControlManager::_finalizeConfirmedZoom(double zoomLevel)
 
 void GimbalControlManager::_resetMaximumZoomCapability()
 {
-    // Neither a pulled-video size nor a stale device maximum may substitute
-    // for the recording-stream resolution. A fresh 0x20 reply is required
-    // before zoom controls can be unlocked again.
-    _recordingCapabilityTimeoutTimer.stop();
+    _deviceMaximumZoomKnown = false;
+    _deviceMaximumZoom = kProtocolMaxZoom;
+    _resetRecordingZoomCapability();
+}
+
+void GimbalControlManager::_resetRecordingZoomCapability()
+{
+    // A valid 0x16 remains useful while waiting for a supported 0x20 mode.
     _recordingResolutionConfirmed = false;
     _recordingVideoSize = QSize();
     _recordingResolutionMaximumZoom = kDefaultMaxZoom;
-    _deviceMaximumZoomKnown = false;
-    _deviceMaximumZoom = kProtocolMaxZoom;
     _nativeHoldTargetLatched = false;
     _nativeHoldFeedbackLogPending = false;
     _clearAutomaticAlignmentSuppression();
@@ -3937,8 +3782,6 @@ void GimbalControlManager::_setCameraStatusKnown(bool known)
 void GimbalControlManager::_setSdCardStatus(bool known, bool inserted)
 {
     inserted = known && inserted;
-    if (known) _sdCardStatusTimer.start();
-    else _sdCardStatusTimer.stop();
     if (_sdCardStatusKnown == known && _sdCardInserted == inserted) return;
     _sdCardStatusKnown = known;
     _sdCardInserted = inserted;
@@ -4627,14 +4470,7 @@ void GimbalControlManager::_notifyRecordingSessionStateChanged()
 
 void GimbalControlManager::_syncCameraStatus()
 {
-    if (!enabled() || !_sdk) {
-        return;
-    }
-
-    _configureSdkEndpoint();
-    if (_sdk->requestCameraSystemStatus()) {
-        _sdkResponseTimer.start();
-    }
+    (void) requestCameraStatus();
 }
 
 void GimbalControlManager::_setLastError(const QString& message)

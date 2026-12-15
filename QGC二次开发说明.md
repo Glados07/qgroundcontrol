@@ -27,7 +27,7 @@
 |  | &emsp;[3.2.6 视频链路源码](#video-source-files) | 定位双路接收器、Android 解码适配器、断流恢复策略和 PIP 布局文件。 |
 | **相机控制** | **[3.3 SIYI A8 Mini](#a8)** | 通过 SIYI SDK 控制变倍、拍照和录像，结合遥控通道操作云台与镜头。 |
 |  | &emsp;[3.3.1 相机栏与视频源](#a8-controls) | 相机栏通过 UDP 发送设备命令，调用 Video 1 完成本地截图和录制。 |
-|  | &emsp;[3.3.2 在线与变倍条件](#a8-connection) | 每 2 秒轮询 SDK，等待有效回复 1.5 秒。根据解码状态和 SD 卡录像分辨率确定变倍条件与倍率上限。 |
+|  | &emsp;[3.3.2 在线检测与倍率上限](#a8-connection) | 用 `0x0A` 应答判断在线，连接后读取卡录参数和最大倍率。连续 8 秒没有有效状态应答时重新探测。 |
 |  | &emsp;[3.3.3 SIYI 帧与命令](#a8-protocol) | 按帧头、长度、命令字和 CRC16 校验报文，解析相机状态、倍率及拍摄反馈。 |
 |  | &emsp;[3.3.4 步进与连续变倍](#a8-zoom) | 按压不足 420 ms 时步进变倍，长按连续变倍，松手后停止并回读实际倍率。 |
 |  | &emsp;[3.3.5 拍照、录像与 SD 卡](#a8-capture) | 分别统计设备拍照与本地截图，使用同一按钮启停录像，依据状态回报更新 SD 卡指示和计时。 |
@@ -58,7 +58,7 @@
 |  | &emsp;[3.6.1 目标云台选择](#gimbal-target) | 顶部云台栏跟随活动飞行器的当前云台，Rouke 的回中按钮和 CH14 走载荷控制链路。 |
 |  | &emsp;[3.6.2 控制权与命令参数](#gimbal-ownership) | 申请或释放主控制权，按回中、俯视、收起或模式切换动作设置命令参数。 |
 |  | &emsp;[3.6.3 回中与俯视流程](#gimbal-actions) | CH10 和顶部 Center 按钮共用 MAVLink 姿态控制流程，依次处理控制权接管、按需预激活和动作确认。CH10 另行触发 1.0× 变倍。 |
-|  | &emsp;[3.6.4 模式反馈与时效](#gimbal-feedback) | A8 通过 SIYI 查询模式，其他云台匹配姿态消息。模式样本超过 3.5 秒后显示未知。 |
+|  | &emsp;[3.6.4 模式反馈与时效](#gimbal-feedback) | A8 通过 SIYI 查询运动模式，样本有效期为 6 秒。其他云台使用 MAVLink 姿态消息，样本有效期为 3.5 秒。 |
 |  | &emsp;[3.6.5 偏航锁定与跟随](#gimbal-mode) | 发送 Lock 或 Follow 请求，接收命令应答，再回读云台当前的偏航模式。 |
 |  | &emsp;[3.6.6 云台控制源码](#gimbal-source-files) | 定位顶部云台控件、姿态动作协调器、模式控制器和原生 MAVLink 云台接口。 |
 | **遥控输入** | **[3.7 UniRC 遥控与图传](#unirc)** | Android 端通过 UniRC SDK 获取 16 路遥控输入，分发控制动作并监测图传质量。 |
@@ -244,7 +244,7 @@ custom/
 | 界面或业务状态 | 判定依据 | 对应模块 |
 |---|---|---|
 | 视频可布局、已出画 | `hasVideo` 决定是否创建视频窗。`sinkFrameReceived` 表示解码帧已到显示端 | [双视频和 PIP](#video) |
-| A8 SDK 在线 | 设备返回有效的 SIYI SDK 响应。变倍操作还检查视频会话和倍率能力 | [A8 控制](#a8) |
+| A8 SDK 在线 | 最近 8 s 内收到有效的 SIYI `0x0A` 相机状态应答。触控与 CH9 变倍还检查视频会话和倍率上限 | [A8 控制](#a8-connection) |
 | Rouke 可发送、载荷有响应 | `controlAvailable` 表示 UDP 套接字与目标配置可用。来自 `psdk` 的有效业务帧刷新载荷响应计时器 | [Rouke 控制和校时](#rouke) |
 | 遥控通道有效 | `0x42` 报文提供通道样本，各动作策略按通道范围和样本时效判定 | [UniRC 通道](#unirc) |
 | 4G 飞控控制就绪 | 当前链路的飞控心跳、目标系统和组件号、活动 `Vehicle` 的链路归属共同确定发送对象 | [链路切换](#comms) |
@@ -569,7 +569,7 @@ A8 Mini 操作区上排为放大和缩小，下一行显示倍率，下排为拍
 
 <a id="a8-connection"></a>
 
-#### 3.3.2 连接设置与变倍条件
+#### 3.3.2 连接设置、在线检测与倍率上限
 
 “应用设置 → 飞行视图”中的云台相机设置使用 `GimbalControl` 组。A8 的开关、地址、端口和 CH9 方向位于 SIYI A8 Mini 分组。两路共用的本地保存开关位于“应用设置 → 视频”。
 
@@ -582,7 +582,16 @@ A8 Mini 操作区上排为放大和缩小，下一行显示倍率，下排为拍
 | `uniRcZoomDirectionReversed` | bool，false | true / false | 反转 CH9 放大/缩小方向，触控按钮保持原方向 |
 | `localMediaStorageEnabled` | bool，true | true / false | A8、Rouke 共用的本地媒体支路开关 |
 
-**SDK 在线。** `_settingsChanged()` 设置端点并启动查询。`_pollSdk()` 每 2 s 查询卡录参数、最大倍率和相机状态，空闲时补查当前倍率。发出状态查询后等待 1500 ms，任一通过业务校验的 `packetReceived` 都可结束等待并置 `sdkResponding=true`。超时则标记离线，重置倍率能力和相机状态。
+**在线检测。** A8 Mini 的 `0x00` 心跳用于 TCP。QGC 通过 UDP 连接相机，用 `0x0A` 相机状态应答判断 SDK 是否在线。应答通过协议校验，且 `recordingStatus` 为 0～3 时，`GimbalControlManager` 更新最近一次有效应答时间。无卡和视频数据丢失也是有效的设备状态。
+
+| 阶段 | 触发条件 | QGC 处理 |
+|---|---|---|
+| 发现相机 | 启动时 A8 已启用，或运行中启用 A8、更改 SDK 地址或端口 | 普通 UDP 套接字立即发送 `0x0A`，等待期间每 2 s 再查询一次。控制栏保持灰色 |
+| 首次连接 | 普通 UDP 套接字收到第一条有效 `0x0A` 应答 | 设置 `sdkResponding=true`，点亮 A8 在线指示并更新录像和 SD 状态。立即读取卡录参数 `0x20` 与最大倍率 `0x16` |
+| 维持在线 | 已连接，持续收到状态应答 | 复用[云台模式查询](#gimbal-feedback)的 `0x0A` 应答。距上次有效应答满 5 s 时，普通 UDP 套接字补发一次 `0x0A`。再等 1.5 s 仍无应答时重试一次 |
+| 失联与重连 | 距上次有效应答满 8 s | 设置 `sdkResponding=false`，控制栏变灰，清除当前连接的卡录参数、倍率及设备状态。立即恢复每 2 s 探测，收到有效应答后重新初始化 |
+
+**参数补查。** `0x20` 和 `0x16` 分别计时。每项首次发送后，若仍缺有效值，每 2 s 补查一次，累计发送 3 次后改为每 30 s 补查。收到有效值即停止该项查询，缓存保留至本次连接结束。例如已收到卡录分辨率而缺少最大倍率时，程序按卡录模式上限计算档位，只补查 `0x16`。
 
 **触控与 CH9 变倍。** `zoomControlsUnlocked` 要求 `enabled && videoStreamAvailable && maximumZoomKnown`。程序按当前倍率和步长计算下一档，触控还检查 `sdkResponding` 和该方向是否有可用档位。
 
@@ -591,7 +600,7 @@ A8 Mini 操作区上排为放大和缩小，下一行显示倍率，下排为拍
 | 数据 | 接收条件 | 用途 |
 |---|---|---|
 | Video 1 拉流尺寸 | 当前解码会话为 1920×1080 或 1280×720。优先取协商尺寸，备用的 VideoManager 尺寸须稳定 1000 ms | 确认视频可用，停止解码后重新检查 |
-| 卡录参数 `0x20` | `streamType=0`，宽高须命中下表。4500 ms 未刷新或收到未知分辨率时失效 | 确定卡录模式上限 |
+| 卡录参数 `0x20` | `streamType=0`，宽高须命中下表 | 确定卡录模式上限。分辨率未知时等待有效参数，暂停触控和 CH9 变倍 |
 | 设备最大倍率 `0x16` | 1.0～6.0x | 如有有效值，取它与模式上限中的较小值 |
 
 | 卡录分辨率（宽×高） | 模式上限 | 步长为 1.0x 且设备未进一步限幅时的目标 |
@@ -613,12 +622,12 @@ A8 Mini 操作区上排为放大和缩小，下一行显示倍率，下排为拍
 
 | 功能 | CMD | 请求 DATA | 回复处理与业务结果 |
 |---|---|---|---|
-| 连续变倍 | `0x05` | int8，−1 缩小、0 停止、+1 放大 | 应答倍率按小端 uint16 除以 10 解码，合法回复刷新在线状态 |
+| 连续变倍 | `0x05` | int8，−1 缩小、0 停止、+1 放大 | 应答倍率按小端 uint16 除以 10 解码，停止后由 `0x18` 回读实际倍率 |
 | 绝对倍率 | `0x0F` | 整数位、十分位各 1 字节。CH10 的 1.0× 为 `01 00`，5.5× 为 `05 05` | `0x0F` 应答表示受理结果，`0x18` 回读实际倍率 |
 | 最大倍率 | `0x16` | 空 | 解析设备倍率上限，用于能力交叉确认 |
 | 当前倍率 | `0x18` | 空 | 优先按整数/十分位编码解析，兼容小端 uint16/10 的有效返回值，如 `0A 00` → 1.0x |
 | 卡录参数 | `0x20` | `00`，streamType=0 | 获取编码类型、宽高、码率 kbps、帧率，宽高进入倍率和本地照片尺寸策略 |
-| 相机状态 | `0x0A` | 空 | 更新录像、SD、运动模式等状态 |
+| 相机状态 | `0x0A` | 空 | 更新在线、录像和 SD 状态。模式查询专用端口同时读取云台运动模式 |
 | 设备拍照 | `0x0C` | `00` | `0x0B` infoType=0 确认拍照成功，1 表示失败 |
 | 设备录像切换 | `0x0C` | `02` | 通过随后 `0x0A` 的 `recordingStatus` 确认启停，`0x0B` infoType=4 表示录像失败 |
 | 显式运动模式 | `0x0C` | `03`=Lock，`04`=Follow | 使用专用 `0x0A` 模式查询形成回读闭环，见 [3.6](#gimbal) |
@@ -626,6 +635,8 @@ A8 Mini 操作区上排为放大和缩小，下一行显示倍率，下排为拍
 <a id="a8-zoom"></a>
 
 #### 3.3.4 短按步进、长按连续变倍与倍率回读
+
+**倍率初始化。** 确定倍率上限后，程序通过 `0x18` 读取镜头的实际倍率，作为下一次变倍的起点。参考值确认后停止空闲查询。变倍操作结束、倍率上限变化或视频恢复后缺少参考值时，程序重新回读。
 
 **短按。** 在按钮内释放且按压不足 420 ms 时，`zoomIn()/zoomOut()` 调用 `_sendZoomStep()`。合法档位从 1.0x 按 `zoomStep` 递增，最后一档包含精确上限。以 1080P 卡录、上限 5.5x、步长 1.0x 为例，5.0x 放大一档到 5.5x，反向一步回到 5.0x。前一目标还在等待确认时，连续点击从该目标继续计算。
 
@@ -647,7 +658,9 @@ A8 Mini 操作区上排为放大和缩小，下一行显示倍率，下排为拍
 
 **拍照。** 按钮要求 `enabled && sdkResponding`。`takePhoto()` 在本地保存开启时尝试抓图，设备端同一时间只等待一条拍照命令，限时 2 s。收到匹配的成功反馈后增加设备照片计数。本地写入成功另计，两种计数变化都能触发拍照提示。
 
-**录像。** `0x0C=02` 每次切换设备录像状态。Manager 记录期望的开始或停止状态，发出切换命令 400 ms 后读取 `0x0A`，在 2500 ms 内核对 `recordingStatus`。SD 指示有效期为 5 s，超时恢复为未确认。只有 `sdCardStatusKnown && sdCardInserted` 成立才显示绿点。
+**录像。** `0x0C=02` 每次切换设备录像状态。Manager 记录期望的开始或停止状态，发出切换命令 400 ms 后通过普通 UDP 套接字查询 `0x0A`，在 2500 ms 内核对 `recordingStatus`。录像命令由该套接字的应答确认。
+
+**SD 指示。** 程序按下表从 `0x0A` 应答读取 SD 状态，设备失联时清除。等待录像命令确认期间，SD 指示只取普通 UDP 套接字的回包。只有 `sdCardStatusKnown && sdCardInserted` 成立才显示绿点。
 
 | `recordingStatus` | 录像解释 | SD 指示状态 |
 |---|---|---|
@@ -694,7 +707,7 @@ A8 Mini 操作区上排为放大和缩小，下一行显示倍率，下排为拍
 | 回中 | `_sendFinalCenter()` 调用 `centerGimbal()`，最终执行 `sendPitchBodyYaw(0, 0)`。俯仰 0°，相对机体偏航 0° | `resetZoomForCh10()` 发送一次绝对变倍 `0x0F`，数据 `01 00`，目标 1.0× |
 | 垂直俯视 90° | `_sendPitch90()` 调用 `sendPitchBodyYaw(-90, 0)`。俯仰 −90°，相对机体偏航 0° | `resetZoomForCh10()` 发送一次绝对变倍 `0x0F`，数据 `01 00`，目标 1.0× |
 
-**发送时序。** 姿态控制先申请云台主控制权，确认持权后再通过 `COMMAND_LONG`（ID 76）发送 `MAV_CMD_DO_GIMBAL_MANAGER_PITCHYAW`（命令编号 1000）。变倍在申请控制权时即发往 A8 Mini，默认端点为 `192.168.144.25:37260`。约 350 ms 后用 `0x18` 查询实际倍率。视频中断或卡录参数过期时，CH10 的倍率回读继续进行。姿态应答独立决定下一次按键的动作。
+**发送时序。** 姿态控制先申请云台主控制权，确认持权后再通过 `COMMAND_LONG`（ID 76）发送 `MAV_CMD_DO_GIMBAL_MANAGER_PITCHYAW`（命令编号 1000）。变倍在申请控制权时即发往 A8 Mini，默认端点为 `192.168.144.25:37260`。约 350 ms 后用 `0x18` 查询实际倍率。SDK 在线时，视频中断或卡录模式未知仍可回读 CH10 的固定倍率。姿态应答独立决定下一次按键的动作。
 
 **变倍优先级。** 正在连续变倍时，先向启动变倍的端点发送 `0x05`、数据 `00` 停止运动，完成停止补发后再设为 1.0×。若已有绝对倍率目标等待确认，新目标替换旧目标。CH9 仍偏离中位时，拨轮须先回到 1475～1525，再次拨动才恢复变倍。
 
@@ -720,7 +733,8 @@ A8 Mini 操作区上排为放大和缩小，下一行显示倍率，下排为拍
 |---|---|
 | Fact 键、默认值和可调范围 | [GimbalControl.SettingsGroup.json](custom/src/Gimbal/GimbalControl.SettingsGroup.json)、[GimbalControlSettings.cc](custom/src/Gimbal/GimbalControlSettings.cc) |
 | 触控手势与一级栏 | [GimbalZoomControl.qml](custom/src/FlightDisplay/GimbalZoomControl.qml)、[GimbalCameraControl.qml](custom/src/FlightDisplay/GimbalCameraControl.qml)、[FlyViewTopRightColumnLayout.qml](custom/src/FlightDisplay/FlyViewTopRightColumnLayout.qml) |
-| 在线、能力与动作编排 | [GimbalControlManager.cc](custom/src/Gimbal/GimbalControlManager.cc) 中的 `_pollSdk()`、`_sendZoomStep()`、`_startZoomWithPressDuration()`、`_handleCurrentZoom()` |
+| 在线检测与参数补查 | [A8MiniSdkPollPolicy.h](custom/src/Gimbal/A8MiniSdkPollPolicy.h) 计算查询项、下次查询时间及失联期限。[GimbalControlManager.cc](custom/src/Gimbal/GimbalControlManager.cc) 的 `_pollSdk()` 发出请求，`_handleCameraSystemStatus()` 处理状态应答 |
+| 变倍操作与实际倍率回读 | [GimbalControlManager.cc](custom/src/Gimbal/GimbalControlManager.cc) 中的 `_sendZoomStep()`、`_startZoomWithPressDuration()`、`_handleCurrentZoom()` |
 | 倍率计算与合法档位 | [A8MiniZoomPolicy.cc](custom/src/Gimbal/A8MiniZoomPolicy.cc)、[ZoomStepPolicy.cc](custom/src/Gimbal/ZoomStepPolicy.cc) |
 | SIYI 帧及 UDP 收发 | [SiyiProtocol.cc](custom/src/Gimbal/SiyiProtocol.cc)、[SiyiSdk.cc](custom/src/Gimbal/SiyiSdk.cc) |
 | CH7～CH10 区间、判定顺序与输入超时 | [UniRcChannelPolicy.h](custom/src/Android/UniRcChannelPolicy.h)、[UniRcChannelPolicy.cc](custom/src/Android/UniRcChannelPolicy.cc)、[UniRcChannelController.cc](custom/src/Android/UniRcChannelController.cc) |
@@ -1307,15 +1321,17 @@ F0 E0 | JSON长度 LE16 | UTF-8 JSON | 00 | F1 E1
 
 #### 3.6.4 A8 与其他云台的模式反馈
 
-`GimbalModeController` 每 250 ms 检查连接、命令和样本时效。模式样本有效期为 3500 ms，超时显示 `Unknown`。切换活动目标或反馈路径时，`_reset()` 递增 `sessionRevision`，清除样本并结束原命令。
+`GimbalModeController` 每 250 ms 检查连接、命令和样本时效。A8 模式样本有效期为 6 s，其他云台为 3.5 s，超时显示 `Unknown`。切换活动目标或反馈路径时，`_reset()` 递增 `sessionRevision`，清除样本并结束原命令。
 
 | 设备与匹配条件 | 模式来源 |
 |---|---|
-| A8，飞行器组件为 1、管理组件为 1、device ID 为 154 | SIYI `0x0A` 运动模式，0 为 Locked、1 为 Follow、2 为 Fpv。须飞行器连接正常、A8 已启用，且仅有一架飞行器和一个云台。条件不满足时显示 Unknown |
+| A8，飞行器组件为 1、管理组件为 1、device ID 为 154 | SIYI `0x0A` 运动模式，0 为 Locked、1 为 Follow、2 为 Fpv。须飞行器连接正常、A8 已启用且 SDK 在线，并且只有一架飞行器和一个云台。条件不满足时显示 Unknown |
 | 其他集成云台，device ID 为 1～6 | `GIMBAL_DEVICE_ATTITUDE_STATUS`（ID 285）须来自活动系统的管理组件，消息内设备 ID 与目标一致。按 `YAW_LOCK` 位区分 Locked 和 Follow |
 | 其他独立云台，device ID 大于 6 | `GIMBAL_DEVICE_ATTITUDE_STATUS`（ID 285）须来自活动系统，来源组件等于 device ID，消息内设备 ID 为 0。按 `YAW_LOCK` 位区分 Locked 和 Follow |
 
-**A8 查询。** 常规间隔为 2 s，等待模式命令回执时暂停。每次 `requestGimbalMode(requestId)` 使用独立 UDP 本地端口，只接收 1500 ms 内来自配置 IP 和端口的有效 `0x0A` 应答，按 `requestId` 匹配查询。普通相机状态轮询使用另一套接字。A8 的 MAVLink 姿态标志只用于检查反馈冲突。
+**A8 查询。** 常规查询间隔为 4 s，等待模式命令回执时暂停。每次 `requestGimbalMode(requestId)` 使用独立 UDP 本地端口，只接收 1500 ms 内来自配置 IP 和端口的有效 `0x0A` 应答，按 `requestId` 匹配查询。A8 的 MAVLink 姿态标志只用于检查反馈冲突。
+
+**状态复用。** `SiyiSdk` 将模式应答中的 `recordingStatus` 交给[相机在线检测](#a8-connection)，同时刷新录像与 SD 状态。如果查询发出后已收到普通套接字的相机状态，或已发送录像切换命令，本次模式回包只用于更新运动模式。
 
 **其他云台。** 模式未知或等待反馈时，控制器每隔至少 2 s 通过 `COMMAND_LONG`（ID 76）发送 `MAV_CMD_REQUEST_MESSAGE`（命令编号 512），`param1=285`。集成云台向管理组件请求，独立云台向设备组件请求。前后两条消息的 `time_boot_ms` 均非零时，丢弃时间戳重复或倒退不超过 1 s 的样本。
 
@@ -1330,7 +1346,7 @@ F0 E0 | JSON长度 LE16 | UTF-8 JSON | 00 | F1 E1
 | 阶段 | 成功条件与时限 |
 |---|---|
 | `AwaitingAck` | 最多等 5 s。`MAV_RESULT_IN_PROGRESS` 继续等待。管理组件接受命令且仍持权时，A8 另发 SIYI `0x0C`，功能码 `03` 为 Lock、`04` 为 Follow |
-| `AwaitingFeedback` | 进入本阶段后限时 5 s。经过 400 ms 稳定期后，新样本与目标模式一致且 QGC 仍持权，才确认成功 |
+| `AwaitingFeedback` | 进入本阶段后限时 5 s。经过 400 ms 稳定期后，A8 立即查询 `0x0A`，等待期间每 2 s 重查。新样本与目标模式一致且 QGC 仍持权时确认成功 |
 | `Idle` | 清除等待标志。拒绝、发送失败、失权、超时、切换目标或被其他操作取消时，`commandFailed` 通知界面 |
 
 原生 `yawLock` 在等待期间可暂存目标，顶部标签显示已确认的模式。姿态角与世界方位角的换算见 [3.8 双罗盘](#compass)。
@@ -2216,7 +2232,7 @@ cmake --build build/Desktop_Qt_6_8_3-Debug --config Debug --target check_rouke_p
 | 模块 | 构建目标或脚本 | 验证内容 |
 |---|---|---|
 | Rouke | `check_rouke_payload`、`check_rouke_protocol` | 前者覆盖 ID 53022 编解码、分片重组、LR1／OV 视角切换与超时重试、相机参数与 TOF、三轴速度、CH14 回中、OSDK／PSDK 校时。后者只运行内层协议测试 |
-| A8 SDK | `check_siyi_protocol` | SIYI 帧与 CRC、编码参数、倍率上限、步进和目标确认 |
+| A8 SDK | `check_siyi_protocol` | SIYI 帧与 CRC、状态探测与重连、参数补查间隔、编码参数、倍率上限、步进和目标确认 |
 | 本地媒体 | `check_gimbal_media_session_policy`、`check_gimbal_photo_capture_policy` | 接收器归属、媒体会话、照片来源与结束条件 |
 | 云台姿态 | `check_gimbal_center_coordinator`、`check_gimbal_mode_sync` | 控制权、CH10 动作、模式事务和回读 |
 | 姿态遥测 | `check_gimbal_heading_telemetry`、`check_gimbal_azimuth_policy`、`check_gimbal_azimuth_provider` | 参考系转换、方位角计算和数据有效期 |

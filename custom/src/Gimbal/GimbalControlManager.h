@@ -7,6 +7,7 @@
 
 #pragma once
 
+#include "A8MiniSdkPollPolicy.h"
 #include "A8MiniZoomPolicy.h"
 
 #include <QtCore/QElapsedTimer>
@@ -176,7 +177,6 @@ signals:
 private slots:
     void _settingsChanged();
     void _handleZoomStepChanged();
-    void _handleManualZoomFeedback(double zoomLevel);
     void _handleAbsoluteZoomFeedback(bool accepted);
     void _handleMaximumZoom(double maximumZoom);
     void _handleRecordingStreamParameters(quint8 videoEncodingType,
@@ -185,7 +185,6 @@ private slots:
                                           quint16 bitrateKbps,
                                           quint8 frameRate);
     void _handleCurrentZoom(double zoomLevel);
-    void _expireRecordingResolutionCapability();
     void _handlePulledVideoSize();
     void _handleVideoDecodingChanged();
     void _handleVideoStreamingChanged();
@@ -193,15 +192,9 @@ private slots:
     void _handleLocalMediaStorageEnabledChanged();
     void _handleLocalRecordingStartTimeout();
     void _handleLocalRecordingStopTimeout();
-    void _handleCameraSystemStatus(quint8 hdrStatus,
-                                   quint8 recordingStatus,
-                                   quint8 gimbalMotionMode,
-                                   quint8 gimbalMountingDirection,
-                                   quint8 videoOutputStatus,
-                                   quint8 zoomLinkage);
+    void _handleCameraSystemStatus(quint8 recordingStatus, bool fromModeQuery);
     void _handleFunctionFeedback(quint8 infoType);
     void _handleCommunicationError(const QString& message);
-    void _markSdkNotResponding();
     void _markZoomStatusUnknown();
     void _handleZoomQueryTimeout();
     void _pollSdk();
@@ -264,6 +257,7 @@ private:
     void _beginStableZoomConfirmation(bool normalizeToStepGrid, int direction);
     void _finalizeConfirmedZoom(double zoomLevel);
     void _resetMaximumZoomCapability();
+    void _resetRecordingZoomCapability();
     void _refreshMaximumZoomCapability();
     void _tryConfirmPulledVideoResolution();
     void _schedulePulledVideoResolutionFallback();
@@ -314,7 +308,6 @@ private:
     static constexpr int kManualZoomQueryTimeoutMs = 250;
     static constexpr int kManualZoomStopQueryDelayMs = 350;
     static constexpr int kManualZoomStopRetryMs = 80;
-    static constexpr int kRecordingCapabilityTimeoutMs = 4500;
     static constexpr int kManualZoomFinalizeTimeoutMs = 1000;
     static constexpr int kManualZoomFinalConfirmationCount = 2;
     static constexpr int kManualZoomStopMaximumRetryAttempts = 2;
@@ -322,12 +315,11 @@ private:
     GimbalControlSettings* _settings = nullptr;
     SiyiSdk* _sdk = nullptr;
     VideoManager* _videoManager = nullptr;
-    QTimer _sdkResponseTimer;
-    QTimer _sdCardStatusTimer;
+    QElapsedTimer _sdkClock;
+    A8MiniSdkPollPolicy _sdkPoll;
     QTimer _zoomOperationTimer;
     QTimer _zoomQueryTimeoutTimer;
     QTimer _sdkPollTimer;
-    QTimer _recordingCapabilityTimeoutTimer;
     QTimer _continuousZoomWatchdog;
     QTimer _continuousZoomStepTimer;
     QTimer _manualZoomStopRetryTimer;
