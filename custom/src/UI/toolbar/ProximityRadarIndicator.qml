@@ -25,7 +25,7 @@ Item {
     property bool showIndicator: !!radarModel.activeVehicle && !radarModel.activeVehicle.isOfflineEditingVehicle
 
     Accessible.role: Accessible.Button
-    Accessible.name: radarModel.toolbarEntries.map(entry => entry.direction + " " + radarModel.distanceText(entry.fact, true)).join(", ")
+    Accessible.name: radarModel.toolbarEntries.map(entry => entry.direction + " " + radarModel.toolbarDistanceText(entry.fact, true)).join(", ")
     Accessible.onPressAction: mainWindow.showIndicatorDrawer(indicatorPage, control)
 
     QtObject {
@@ -42,16 +42,16 @@ Item {
         readonly property var  freshness:             activeVehicle?.autopilotPlugin?.proximityRadarFreshness
         readonly property var  directions:            freshness ? freshness.directions : ({})
         readonly property var  entries:              distanceSensors ? [
-            { fact: distanceSensors.rotationNone,     direction: qsTr("Forward"), label: qsTr("F"), position: 0 },
+            { fact: distanceSensors.rotationNone,     direction: qsTr("Forward"), label: qsTr("F"), position: 0, fixedInDetails: true },
             { fact: distanceSensors.rotationYaw45,    direction: qsTr("Forward/Right") },
-            { fact: distanceSensors.rotationYaw90,    direction: qsTr("Right"),   label: qsTr("R"), position: 3 },
+            { fact: distanceSensors.rotationYaw90,    direction: qsTr("Right"),   label: qsTr("R"), position: 3, fixedInDetails: true },
             { fact: distanceSensors.rotationYaw135,   direction: qsTr("Rear/Right") },
-            { fact: distanceSensors.rotationYaw180,   direction: qsTr("Rear"),    label: qsTr("B"), position: 2 },
+            { fact: distanceSensors.rotationYaw180,   direction: qsTr("Rear"),    fixedInDetails: true },
             { fact: distanceSensors.rotationYaw225,   direction: qsTr("Rear/Left") },
-            { fact: distanceSensors.rotationYaw270,   direction: qsTr("Left"),    label: qsTr("L"), position: 1 },
+            { fact: distanceSensors.rotationYaw270,   direction: qsTr("Left"),    label: qsTr("L"), position: 2, fixedInDetails: true },
             { fact: distanceSensors.rotationYaw315,   direction: qsTr("Forward/Left") },
             { fact: distanceSensors.rotationPitch90,  direction: qsTr("Up") },
-            { fact: distanceSensors.rotationPitch270, direction: qsTr("Down") }
+            { fact: distanceSensors.rotationPitch270, direction: qsTr("Down"),    label: qsTr("D"), position: 1 }
         ] : []
         readonly property var toolbarEntries: entries.filter(entry => entry.label).sort((a, b) => a.position - b.position)
 
@@ -63,23 +63,29 @@ Item {
             return factAvailable(fact) && fact !== distanceSensors.rotationPitch270 && fact.rawValue < alertDistanceMeters
         }
 
-        function distanceText(fact, withUnits) {
-            return factAvailable(fact) ? fact.valueString + (withUnits ? " " + fact.units : "") : "—"
+        function toolbarDistanceText(fact, withUnits) {
+            return factAvailable(fact) ? fact.value.toFixed(0) + (withUnits ? " " + fact.units : "") : "—"
         }
     }
 
-    TextMetrics {
+    FontMetrics {
         id: distanceMetrics
         font.family:    ScreenTools.normalFontFamily
         font.pointSize: ScreenTools.smallFontPointSize
-        text: radarModel.distanceSensors?.rotationNone.units === "ft" ? "8888.88" : "888.88"
+
+        readonly property real cellWidth: {
+            const labelWidths = radarModel.toolbarEntries.map(entry => distanceMetrics.advanceWidth(entry.label))
+            const valueWidth = advanceWidth(radarModel.distanceSensors?.rotationNone.units === "ft" ? "8888" : "888")
+            const gap = Math.max(2, Math.round(averageCharacterWidth / 3))
+            return Math.ceil(Math.max(0, ...labelWidths) + valueWidth) + gap
+        }
     }
 
     Grid {
         id: distanceGrid
         anchors.centerIn: parent
         columns:          2
-        columnSpacing:    ScreenTools.defaultFontPixelWidth
+        columnSpacing:    Math.floor(distanceMetrics.averageCharacterWidth)
 
         Repeater {
             model: radarModel.toolbarEntries
@@ -90,7 +96,7 @@ Item {
                 readonly property bool alert: radarModel.factInAlert(modelData.fact)
                 readonly property color textColor: alert ? QGroundControl.globalPalette.colorRed : QGroundControl.globalPalette.text
 
-                width:  ScreenTools.smallFontPixelHeight + ScreenTools.defaultFontPixelWidth / 2 + Math.ceil(distanceMetrics.advanceWidth)
+                width:  distanceMetrics.cellWidth
                 height: Math.max(direction.implicitHeight, distance.implicitHeight)
 
                 Rectangle {
@@ -119,7 +125,7 @@ Item {
                     anchors.right:    parent.right
                     anchors.baseline: direction.baseline
                     font:  distanceMetrics.font
-                    text:  radarModel.distanceText(cell.modelData.fact, false)
+                    text:  radarModel.toolbarDistanceText(cell.modelData.fact, false)
                     color: radarModel.factAvailable(cell.modelData.fact) ? cell.textColor : QGroundControl.globalPalette.colorGrey
                 }
             }

@@ -124,11 +124,6 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/UI/toolbar/ProximityRadarIndicator.qml" line="49"/>
-        <source>B</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <location filename="../src/UI/toolbar/ProximityRadarIndicator.qml" line="50"/>
         <source>Rear/Left</source>
         <translation type="unfinished"></translation>
@@ -156,6 +151,11 @@
     <message>
         <location filename="../src/UI/toolbar/ProximityRadarIndicator.qml" line="54"/>
         <source>Down</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/UI/toolbar/ProximityRadarIndicator.qml" line="54"/>
+        <source>D</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

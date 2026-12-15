@@ -124,11 +124,6 @@
         <translation>后方</translation>
     </message>
     <message>
-        <location filename="../src/UI/toolbar/ProximityRadarIndicator.qml" line="49"/>
-        <source>B</source>
-        <translation>后</translation>
-    </message>
-    <message>
         <location filename="../src/UI/toolbar/ProximityRadarIndicator.qml" line="50"/>
         <source>Rear/Left</source>
         <translation>左后方</translation>
@@ -157,6 +152,11 @@
         <location filename="../src/UI/toolbar/ProximityRadarIndicator.qml" line="54"/>
         <source>Down</source>
         <translation>下方</translation>
+    </message>
+    <message>
+        <location filename="../src/UI/toolbar/ProximityRadarIndicator.qml" line="54"/>
+        <source>D</source>
+        <translation>下</translation>
     </message>
 </context>
 <context>

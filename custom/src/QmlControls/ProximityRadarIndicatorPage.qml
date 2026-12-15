@@ -64,7 +64,7 @@ ToolIndicatorPage {
                         readonly property bool  proximityAlert: root.radarData.factInAlert(fact)
                         readonly property color textColor:       proximityAlert ? QGroundControl.globalPalette.colorRed : QGroundControl.globalPalette.text
 
-                        visible: !!modelData.label || (fact && root.radarData.directions[fact.name] !== undefined)
+                        visible: !!modelData.fixedInDetails || (fact && root.radarData.directions[fact.name] !== undefined)
                         spacing: ScreenTools.defaultFontPixelWidth * 2
 
                         QGCLabel {
@@ -74,8 +74,9 @@ ToolIndicatorPage {
                         }
 
                         QGCLabel {
-                            text:  root.radarData.distanceText(radarRow.fact, true)
-                            color: root.radarData.factAvailable(radarRow.fact) ? radarRow.textColor : QGroundControl.globalPalette.colorGrey
+                            readonly property bool available: root.radarData.factAvailable(radarRow.fact)
+                            text:  available ? radarRow.fact.valueString + " " + radarRow.fact.units : "—"
+                            color: available ? radarRow.textColor : QGroundControl.globalPalette.colorGrey
                         }
                     }
                 }
