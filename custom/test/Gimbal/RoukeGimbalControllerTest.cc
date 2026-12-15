@@ -231,21 +231,21 @@ private slots:
         QTest::addColumn<int>("yaw");
         QTest::addColumn<int>("pitch");
         QTest::addColumn<int>("roll");
-        QTest::newRow("maximum") << 1950 << 1950 << 1950 << false << 350 << 175 << 350;
-        QTest::newRow("minimum") << 1050 << 1050 << 1050 << false << -350 << -175 << -350;
-        QTest::newRow("reasonable-clamp") << 2100 << 900 << 2100 << false << 350 << -175 << 350;
-        QTest::newRow("roll-negative-clamp") << 1500 << 1500 << 900 << false << 0 << 0 << -350;
+        QTest::newRow("maximum") << 1950 << 1950 << 1950 << false << 350 << 175 << -350;
+        QTest::newRow("minimum") << 1050 << 1050 << 1050 << false << -350 << -175 << 350;
+        QTest::newRow("reasonable-clamp") << 2100 << 900 << 2100 << false << 350 << -175 << -350;
+        QTest::newRow("roll-low-channel-clamp") << 1500 << 1500 << 900 << false << 0 << 0 << 350;
         QTest::newRow("deadband-inclusive-low") << 1400 << 1600 << 1400 << false << 0 << 0 << 0;
         QTest::newRow("deadband-inclusive-high") << 1600 << 1400 << 1600 << false << 0 << 0 << 0;
         QTest::newRow("neutral") << 1500 << 1500 << 1500 << false << 0 << 0 << 0;
-        QTest::newRow("just-outside") << 1601 << 1399 << 1601 << false << 35 << -35 << 35;
-        QTest::newRow("roll-first-negative") << 1500 << 1500 << 1399 << false << 0 << 0 << -35;
-        QTest::newRow("half-speed") << 1775 << 1225 << 1775 << false << 175 << -105 << 175;
+        QTest::newRow("just-outside") << 1601 << 1399 << 1601 << false << 35 << -35 << -35;
+        QTest::newRow("roll-first-low-channel") << 1500 << 1500 << 1399 << false << 0 << 0 << 35;
+        QTest::newRow("half-speed") << 1775 << 1225 << 1775 << false << 175 << -105 << -175;
         QTest::newRow("yaw-only") << 2000 << 1500 << 1500 << false << 350 << 0 << 0;
         QTest::newRow("pitch-only") << 1500 << 1000 << 1500 << false << 0 << -175 << 0;
-        QTest::newRow("roll-only-positive") << 1500 << 1500 << 1950 << false << 0 << 0 << 350;
-        QTest::newRow("roll-only-negative") << 1500 << 1500 << 1050 << false << 0 << 0 << -350;
-        QTest::newRow("yaw-pitch-reversed-roll-unchanged") << 2000 << 1000 << 1950 << true << -350 << 175 << 350;
+        QTest::newRow("roll-high-channel-negative") << 1500 << 1500 << 1950 << false << 0 << 0 << -350;
+        QTest::newRow("roll-low-channel-positive") << 1500 << 1500 << 1050 << false << 0 << 0 << 350;
+        QTest::newRow("yaw-pitch-reversed-roll-still-reversed") << 2000 << 1000 << 1950 << true << -350 << 175 << -350;
     }
 
     void channelMapping()
@@ -291,7 +291,7 @@ private slots:
         _gimbal->setConfiguration(525, 525, 525, false, true);
         _gimbal->updateChannels(1500, 1500, 1500, 1000);
         _gimbal->updateChannels(qint16(channel), qint16(channel), qint16(channel), 1000);
-        verifySpeed(_peer->nextRequest(), speed, -speed, speed);
+        verifySpeed(_peer->nextRequest(), speed, -speed, -speed);
     }
 
     void limitNormalization_data()
@@ -322,7 +322,7 @@ private slots:
         _gimbal->setConfiguration(yawLimit, pitchLimit, rollLimit, false, false);
         _gimbal->updateChannels(1500, 1500, 1500, 1000);
         _gimbal->updateChannels(1950, 1050, 1950, 1000);
-        verifySpeed(_peer->nextRequest(), yaw, -pitch, roll);
+        verifySpeed(_peer->nextRequest(), yaw, -pitch, -roll);
     }
 
     void refreshesLatestSpeedWithoutAck()
@@ -399,7 +399,7 @@ private slots:
         QFETCH(int, invalid);
         _gimbal->updateChannels(1500, 1500, 1500, 1000);
         _gimbal->updateChannels(2000, 1000, 1950, 1000);
-        verifySpeed(_peer->nextRequest(), 350, -175, 350);
+        verifySpeed(_peer->nextRequest(), 350, -175, -350);
         qint16 values[] = {2000, 1000, 1950, 1000};
         values[channel] = qint16(invalid);
         _gimbal->updateChannels(values[0], values[1], values[2], values[3]);
@@ -535,14 +535,14 @@ private slots:
         QVERIFY(_peer->takeAll().isEmpty());
         _gimbal->updateChannels(1500, 1500, 1500, 1000);
         _gimbal->updateChannels(1500, 1500, 1950, 1000);
-        verifySpeed(_peer->nextRequest(), 0, 0, 350);
+        verifySpeed(_peer->nextRequest(), 0, 0, -350);
     }
 
     void rollNeutralStopsOnlyRollAndNeverCenters()
     {
         _gimbal->updateChannels(1500, 1500, 1500, 1000);
         _gimbal->updateChannels(1950, 1050, 1950, 1000);
-        verifySpeed(_peer->nextRequest(), 350, -175, 350);
+        verifySpeed(_peer->nextRequest(), 350, -175, -350);
         // Spring-centering the CH13 wheel means zero roll velocity, not a
         // gimbal_center position command; other axes continue independently.
         _gimbal->updateChannels(1950, 1050, 1500, 1000);
@@ -563,12 +563,12 @@ private slots:
     {
         _gimbal->updateChannels(1500, 1500, 1500, 0); // CH14 is optional.
         _gimbal->updateChannels(1500, 1500, 1950, 0);
-        verifySpeed(_peer->nextRequest(), 0, 0, 350);
+        verifySpeed(_peer->nextRequest(), 0, 0, -350);
         _gimbal->updateChannels(1500, 1500, 1050, 0);
         QTest::qWait(120);
         const auto moving = _peer->takeAll();
         QVERIFY(!moving.isEmpty());
-        for (const auto &request : moving) verifySpeed(request, 0, 0, -350);
+        for (const auto &request : moving) verifySpeed(request, 0, 0, 350);
         for (int i = 0; i < 8; ++i) {
             _gimbal->updateChannels(1500, 1500, 1500, 0);
             QTest::qWait(20);
@@ -585,14 +585,14 @@ private slots:
     {
         _gimbal->updateChannels(1500, 1500, 1500, 1000);
         _gimbal->updateChannels(1500, 1500, 1950, 1000);
-        verifySpeed(_peer->nextRequest(), 0, 0, 350);
+        verifySpeed(_peer->nextRequest(), 0, 0, -350);
         QTest::qWait(510);
         int stops = 0;
         for (const auto &request : _peer->takeAll()) {
             const int roll = request.value("data").toObject().value("roll_speed").toInt();
             QVERIFY(!stops || roll == 0);
             if (!roll) ++stops;
-            verifySpeed(request, 0, 0, roll ? 350 : 0);
+            verifySpeed(request, 0, 0, roll ? -350 : 0);
         }
         QCOMPARE(stops, 3);
         _gimbal->updateChannels(1500, 1500, 1950, 1000);
@@ -600,14 +600,14 @@ private slots:
         QVERIFY(_peer->takeAll().isEmpty());
         _gimbal->updateChannels(1500, 1500, 1500, 1000);
         _gimbal->updateChannels(1500, 1500, 1050, 1000);
-        verifySpeed(_peer->nextRequest(), 0, 0, -350);
+        verifySpeed(_peer->nextRequest(), 0, 0, 350);
     }
 
     void rollOnlyRejectionStopsAndDisarms()
     {
         _gimbal->updateChannels(1500, 1500, 1500, 1000);
         _gimbal->updateChannels(1500, 1500, 1950, 1000);
-        verifySpeed(_peer->nextRequest(), 0, 0, 350);
+        verifySpeed(_peer->nextRequest(), 0, 0, -350);
         _peer->acknowledge(*_controller, "gimbal_speed_ctrl", 1);
         QTest::qWait(180);
         int stops = 0;
@@ -615,7 +615,7 @@ private slots:
             const int roll = request.value("data").toObject().value("roll_speed").toInt();
             QVERIFY(!stops || roll == 0);
             if (!roll) ++stops;
-            verifySpeed(request, 0, 0, roll ? 350 : 0);
+            verifySpeed(request, 0, 0, roll ? -350 : 0);
         }
         QCOMPARE(stops, 3);
         _gimbal->updateChannels(1500, 1500, 1950, 1000);
@@ -623,14 +623,14 @@ private slots:
         QVERIFY(_peer->takeAll().isEmpty());
         _gimbal->updateChannels(1500, 1500, 1500, 1000);
         _gimbal->updateChannels(1500, 1500, 1050, 1000);
-        verifySpeed(_peer->nextRequest(), 0, 0, -350);
+        verifySpeed(_peer->nextRequest(), 0, 0, 350);
     }
 
     void rollOnlyCenterStopsThenRequiresAllAxesNeutral()
     {
         _gimbal->updateChannels(1500, 1500, 1500, 1000);
         _gimbal->updateChannels(1500, 1500, 1950, 1000);
-        verifySpeed(_peer->nextRequest(), 0, 0, 350);
+        verifySpeed(_peer->nextRequest(), 0, 0, -350);
         _gimbal->updateChannels(1500, 1500, 1950, 2000);
         verifySpeed(_peer->nextRequest(), 0, 0, 0);
         QCOMPARE(_peer->nextRequest().value("cmd").toString(), QString("gimbal_center"));
@@ -644,14 +644,14 @@ private slots:
         QVERIFY(_peer->takeAll().isEmpty());
         _gimbal->updateChannels(1500, 1500, 1500, 1000);
         _gimbal->updateChannels(1500, 1500, 1050, 1000);
-        verifySpeed(_peer->nextRequest(), 0, 0, -350);
+        verifySpeed(_peer->nextRequest(), 0, 0, 350);
     }
 
     void rollLimitChangeStopsAndRequiresNeutral()
     {
         _gimbal->updateChannels(1500, 1500, 1500, 1000);
         _gimbal->updateChannels(1500, 1500, 1950, 1000);
-        verifySpeed(_peer->nextRequest(), 0, 0, 350);
+        verifySpeed(_peer->nextRequest(), 0, 0, -350);
         _gimbal->setConfiguration(350, 175, 525, false, false);
         QTest::qWait(140);
         const auto stopped = _peer->takeAll();
@@ -662,14 +662,14 @@ private slots:
         QVERIFY(_peer->takeAll().isEmpty());
         _gimbal->updateChannels(1500, 1500, 1500, 1000);
         _gimbal->updateChannels(1500, 1500, 1950, 1000);
-        verifySpeed(_peer->nextRequest(), 0, 0, 525);
+        verifySpeed(_peer->nextRequest(), 0, 0, -525);
     }
 
     void rollOnlyDestructionSendsStop()
     {
         _gimbal->updateChannels(1500, 1500, 1500, 1000);
         _gimbal->updateChannels(1500, 1500, 1950, 1000);
-        verifySpeed(_peer->nextRequest(), 0, 0, 350);
+        verifySpeed(_peer->nextRequest(), 0, 0, -350);
         // The channel controller owns stopping motion before its transport
         // is destroyed; transport destruction alone is not the stop contract.
         _gimbal.reset();
@@ -683,7 +683,7 @@ private slots:
     {
         _gimbal->updateChannels(1500, 1500, 1500, 1000);
         _gimbal->updateChannels(1500, 1500, 1950, 1000);
-        verifySpeed(_peer->nextRequest(), 0, 0, 350);
+        verifySpeed(_peer->nextRequest(), 0, 0, -350);
         _controller->setConfiguration(false, "127.0.0.1", _peer->socket.localPort(), 0, 0);
         verifySpeed(_peer->nextRequest(), 0, 0, 0);
         QTest::qWait(120);
@@ -694,7 +694,7 @@ private slots:
         QVERIFY(_peer->takeAll().isEmpty());
         _gimbal->updateChannels(1500, 1500, 1500, 1000);
         _gimbal->updateChannels(1500, 1500, 1050, 1000);
-        verifySpeed(_peer->nextRequest(), 0, 0, -350);
+        verifySpeed(_peer->nextRequest(), 0, 0, 350);
     }
 
 private:

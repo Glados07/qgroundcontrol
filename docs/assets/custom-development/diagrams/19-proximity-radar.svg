@@ -1,0 +1,139 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="808pt" height="516pt" viewBox="0.00 0.00 808.00 516.00" role="img" aria-label="十方向距离测量与接近告警">
+<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(12.96 502.56)">
+<title>Diagram</title>
+<polygon fill="white" stroke="none" points="-12.96,12.96 -12.96,-502.56 794.96,-502.56 794.96,12.96 -12.96,12.96" />
+<g id="clust1" class="cluster">
+<title>cluster_system</title>
+<polygon fill="white" stroke="#111111" stroke-width="1.8" stroke-dasharray="5,2" points="8,-8 8,-481.6 774,-481.6 774,-8 8,-8" />
+
+</g>
+<g id="clust2" class="cluster">
+<title>cluster_input</title>
+<polygon fill="white" stroke="#555555" stroke-dasharray="5,2" points="28,-300 28,-428 754,-428 754,-300 28,-300" />
+
+</g>
+<g id="clust4" class="cluster">
+<title>cluster_model</title>
+<polygon fill="white" stroke="#555555" stroke-dasharray="5,2" points="275,-164 275,-292 754,-292 754,-164 275,-164" />
+
+</g>
+<g id="clust5" class="cluster">
+<title>cluster_ui</title>
+<polygon fill="white" stroke="#555555" stroke-dasharray="5,2" points="337,-28 337,-156 644,-156 644,-28 337,-28" />
+
+</g>
+
+<g id="edge1" class="edge">
+<title>M-&gt;F</title>
+<path fill="none" stroke="#171717" d="M257.32,-348C257.32,-348 278.27,-348 278.27,-348" />
+<polygon fill="#171717" stroke="#171717" points="278.27,-349.93 283.77,-348 278.27,-346.08 278.27,-349.93" />
+</g>
+
+<g id="edge2" class="edge">
+<title>F-&gt;C</title>
+<path fill="none" stroke="#171717" d="M514.73,-348C514.73,-348 535.1,-348 535.1,-348" />
+<polygon fill="#171717" stroke="#171717" points="535.1,-349.93 540.6,-348 535.1,-346.08 535.1,-349.93" />
+</g>
+
+<g id="edge3" class="edge">
+<title>C-&gt;E</title>
+<path fill="none" stroke="#171717" d="M640.00,-316.20 L640.00,-257.63 L374.00,-257.63 L374.00,-251.63" />
+<polygon fill="#171717" stroke="#171717" points="375.93,-251.63 374,-246.13 372.08,-251.63 375.93,-251.63" />
+</g>
+
+<g id="edge4" class="edge">
+<title>E-&gt;T</title>
+<path fill="none" stroke="#171717" d="M387.50,-180.17 L387.50,-174.17 L335.00,-174.17 L335.00,-121.41 L387.50,-121.41 L387.50,-115.41" />
+<polygon fill="#171717" stroke="#171717" points="389.43,-115.41 387.5,-109.91 385.58,-115.41 389.43,-115.41" />
+</g>
+
+<g id="edge5" class="edge">
+<title>E-&gt;P</title>
+<path fill="none" stroke="#171717" d="M422.00,-180.20 L422.00,-174.20 L503.00,-174.20 L503.00,-121.63 L538.00,-121.63 L538.00,-115.63" />
+<polygon fill="#171717" stroke="#171717" points="539.93,-115.63 538,-110.13 536.08,-115.63 539.93,-115.63" />
+</g>
+
+<g id="edge6" class="edge">
+<title>S-&gt;T</title>
+<path fill="none" stroke="#171717" d="M496.00,-180.08 L496.00,-174.08 L502.00,-174.08 L502.00,-76.00 L487.78,-76.00" />
+<polygon fill="#171717" stroke="#171717" points="487.78,-74.08 482.28,-76 487.78,-77.93 487.78,-74.08" />
+</g>
+
+<g id="edge7" class="edge">
+<title>S-&gt;P</title>
+<path fill="none" stroke="#171717" d="M568,-180.17C568,-180.17 568,-115.41 568,-115.41" />
+<polygon fill="#171717" stroke="#171717" points="569.93,-115.41 568,-109.91 566.08,-115.41 569.93,-115.41" />
+</g>
+
+<g id="edge8" class="edge">
+<title>P-&gt;S</title>
+<path fill="none" stroke="#171717" d="M598,-108.63C598,-108.63 598,-173.39 598,-173.39" />
+<polygon fill="#171717" stroke="#171717" points="596.08,-173.39 598,-178.89 599.93,-173.39 596.08,-173.39" />
+
+
+</g>
+
+<g id="node1" class="node">
+<title>M</title>
+<polygon fill="white" stroke="none" points="44.5,-316 44.5,-380.8 257.5,-380.8 257.5,-316 44.5,-316" />
+<polygon fill="#111111" stroke="#111111" points="44.5,-346.6 44.5,-346.6 257.5,-346.6 257.5,-346.6 44.5,-346.6" />
+<polygon fill="none" stroke="#111111" points="44.5,-316 44.5,-380.8 257.5,-380.8 257.5,-316 44.5,-316" />
+<text xml:space="preserve" text-anchor="middle" x="151" y="-359.4" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="96" lengthAdjust="spacingAndGlyphs">距离遥测输入</text>
+<text xml:space="preserve" text-anchor="middle" x="151" y="-326.6" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="188.734" lengthAdjust="spacingAndGlyphs">DISTANCE_SENSOR（ID 132）</text>
+</g>
+
+<g id="node2" class="node">
+<title>F</title>
+<polygon fill="white" stroke="none" points="285,-316 285,-380.8 515,-380.8 515,-316 285,-316" />
+<polygon fill="#111111" stroke="#111111" points="285,-346.6 285,-346.6 515,-346.6 515,-346.6 285,-346.6" />
+<polygon fill="none" stroke="#111111" points="285,-316 285,-380.8 515,-380.8 515,-316 285,-316" />
+<text xml:space="preserve" text-anchor="middle" x="400" y="-359.4" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="112" lengthAdjust="spacingAndGlyphs">传感器数据映射</text>
+<text xml:space="preserve" text-anchor="middle" x="400" y="-326.6" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="205.723" lengthAdjust="spacingAndGlyphs">VehicleDistanceSensorFactGroup</text>
+</g>
+
+<g id="node3" class="node">
+<title>C</title>
+<polygon fill="white" stroke="none" points="542,-316 542,-380.8 738,-380.8 738,-316 542,-316" />
+<polygon fill="#111111" stroke="#111111" points="542,-346.6 542,-346.6 738,-346.6 738,-346.6 542,-346.6" />
+<polygon fill="none" stroke="#111111" points="542,-316 542,-380.8 738,-380.8 738,-316 542,-316" />
+<text xml:space="preserve" text-anchor="middle" x="640" y="-359.4" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="96" lengthAdjust="spacingAndGlyphs">厘米转换为米</text>
+<text xml:space="preserve" text-anchor="middle" x="640" y="-326.6" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="171.996" lengthAdjust="spacingAndGlyphs">current_distance / 100 → 米</text>
+</g>
+
+<g id="node4" class="node">
+<title>E</title>
+<polygon fill="white" stroke="none" points="291.5,-180 291.5,-244.8 456.5,-244.8 456.5,-180 291.5,-180" />
+<polygon fill="#111111" stroke="#111111" points="291.5,-210.6 291.5,-210.6 456.5,-210.6 456.5,-210.6 291.5,-210.6" />
+<polygon fill="none" stroke="#111111" points="291.5,-180 291.5,-244.8 456.5,-244.8 456.5,-180 291.5,-180" />
+<text xml:space="preserve" text-anchor="middle" x="374" y="-223.4" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="112" lengthAdjust="spacingAndGlyphs">十方向共享模型</text>
+<text xml:space="preserve" text-anchor="middle" x="374" y="-190.6" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="140.75" lengthAdjust="spacingAndGlyphs">十方向 entries 共享模型</text>
+</g>
+
+<g id="node5" class="node">
+<title>S</title>
+<polygon fill="white" stroke="none" points="484,-180 484,-244.8 738,-244.8 738,-180 484,-180" />
+<polygon fill="#111111" stroke="#111111" points="484,-210.6 484,-210.6 738,-210.6 738,-210.6 484,-210.6" />
+<polygon fill="none" stroke="#111111" points="484,-180 484,-244.8 738,-244.8 738,-180 484,-180" />
+<text xml:space="preserve" text-anchor="middle" x="611" y="-223.4" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="96" lengthAdjust="spacingAndGlyphs">本地告警距离</text>
+<text xml:space="preserve" text-anchor="middle" x="611" y="-190.6" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="230" lengthAdjust="spacingAndGlyphs">FlyView proximityRadarAlertDistance</text>
+</g>
+
+<g id="node6" class="node">
+<title>T</title>
+<polygon fill="white" stroke="none" points="353,-44 353,-108.8 481,-108.8 481,-44 353,-44" />
+<polygon fill="#111111" stroke="#111111" points="353,-74.6 353,-74.6 481,-74.6 481,-74.6 353,-74.6" />
+<polygon fill="none" stroke="#111111" points="353,-44 353,-108.8 481,-108.8 481,-44 353,-44" />
+<text xml:space="preserve" text-anchor="middle" x="417" y="-87.4" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="96" lengthAdjust="spacingAndGlyphs">聚合告警显示</text>
+<text xml:space="preserve" text-anchor="middle" x="417" y="-54.6" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="104" lengthAdjust="spacingAndGlyphs">顶部聚合告警图标</text>
+</g>
+
+<g id="node7" class="node">
+<title>P</title>
+<polygon fill="white" stroke="none" points="508,-44 508,-108.8 628,-108.8 628,-44 508,-44" />
+<polygon fill="#111111" stroke="#111111" points="508,-74.6 508,-74.6 628,-74.6 628,-74.6 508,-74.6" />
+<polygon fill="none" stroke="#111111" points="508,-44 508,-108.8 628,-108.8 628,-44 508,-44" />
+<text xml:space="preserve" text-anchor="middle" x="568" y="-87.4" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="96" lengthAdjust="spacingAndGlyphs">方向距离详情</text>
+<text xml:space="preserve" text-anchor="middle" x="568" y="-54.6" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="91" lengthAdjust="spacingAndGlyphs">逐方向距离详情</text>
+</g>
+<g class="diagram-headings"><rect x="15" y="-478.65" width="222" height="23.75" fill="white" /><text xml:space="preserve" text-anchor="start" x="18" y="-460.4" font-family="Microsoft YaHei" font-weight="bold" font-size="18.00" textLength="216" lengthAdjust="spacingAndGlyphs">十方向距离测量与接近告警</text><rect x="35" y="-425.1" width="182" height="21.75" fill="white" /><text xml:space="preserve" text-anchor="start" x="38" y="-408.6" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" textLength="176" lengthAdjust="spacingAndGlyphs">距离消息接收与单位换算</text><rect x="282" y="-289.1" width="150" height="21.75" fill="white" /><text xml:space="preserve" text-anchor="start" x="285" y="-272.6" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" textLength="144" lengthAdjust="spacingAndGlyphs">方向模型与告警阈值</text><rect x="344" y="-153.1" width="150" height="21.75" fill="white" /><text xml:space="preserve" text-anchor="start" x="347" y="-136.6" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" textLength="144" lengthAdjust="spacingAndGlyphs">距离显示与参数编辑</text></g><g class="wire-labels"><g data-edge="P-&gt;S"><polygon fill="white" stroke="none" points="510,-141.01 510,-161.41 598,-161.41 598,-141.01 510,-141.01" /><text xml:space="preserve" text-anchor="middle" x="554" y="-146.41" font-family="Microsoft YaHei" font-size="12.00" fill="#111111" textLength="75.242" lengthAdjust="spacingAndGlyphs">编辑同一 Fact</text></g></g></g>
+</svg>

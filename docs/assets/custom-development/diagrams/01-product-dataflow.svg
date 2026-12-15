@@ -1,0 +1,296 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1027pt" height="1034pt" viewBox="0.00 0.00 1027.00 1034.00" role="img" aria-label="产品控制、设备通信与视频显示总览">
+<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(12.96 1020.96)">
+<title>Diagram</title>
+<polygon fill="white" stroke="none" points="-12.96,12.96 -12.96,-1020.96 1013.96,-1020.96 1013.96,12.96 -12.96,12.96" />
+<g id="clust1" class="cluster">
+<title>cluster_system</title>
+<polygon fill="white" stroke="#111111" stroke-width="1.8" stroke-dasharray="5,2" points="8,-8 8,-1000 993,-1000 993,-8 8,-8" />
+
+</g>
+<g id="clust2" class="cluster">
+<title>cluster_input_control</title>
+<polygon fill="white" stroke="#555555" stroke-dasharray="5,2" points="44,-589.2 44,-946.4 655,-946.4 655,-589.2 44,-589.2" />
+
+</g>
+<g id="clust3" class="cluster">
+<title>cluster_vehicle_services</title>
+<polygon fill="white" stroke="#555555" stroke-dasharray="5,2" points="594,-150.4 594,-445.6 973,-445.6 973,-150.4 594,-150.4" />
+
+</g>
+<g id="clust4" class="cluster">
+<title>cluster_onboard_devices</title>
+<polygon fill="white" stroke="#555555" stroke-dasharray="5,2" points="74,-302 74,-581.2 369,-581.2 369,-302 74,-302" />
+
+</g>
+<g id="clust5" class="cluster">
+<title>cluster_media_display</title>
+<polygon fill="white" stroke="#555555" stroke-dasharray="5,2" points="28,-28 28,-294 574,-294 574,-28 28,-28" />
+
+</g>
+
+<g id="edge1" class="edge">
+<title>RC-&gt;UC</title>
+<path fill="none" stroke="#171717" d="M358,-834.47C358,-834.47 358,-799.24 358,-799.24" />
+<polygon fill="#171717" stroke="#171717" points="359.93,-799.24 358,-793.74 356.08,-799.24 359.93,-799.24" />
+</g>
+
+<g id="edge2" class="edge">
+<title>UC-&gt;A8</title>
+<path fill="none" stroke="#171717" d="M358,-727.77C358,-727.77 358,-692.57 358,-692.57" />
+<polygon fill="#171717" stroke="#171717" points="359.93,-692.57 358,-687.07 356.08,-692.57 359.93,-692.57" />
+</g>
+
+<g id="edge3" class="edge">
+<title>UC-&gt;RK</title>
+<path fill="none" stroke="#171717" d="M271.3,-760C214.22,-760 150,-760 150,-760 150,-760 150,-692.5 150,-692.5" />
+<polygon fill="#171717" stroke="#171717" points="151.93,-692.5 150,-687 148.08,-692.5 151.93,-692.5" />
+</g>
+
+<g id="edge4" class="edge">
+<title>UC-&gt;CELL</title>
+<path fill="none" stroke="#171717" d="M444.99,-760C498.54,-760 557,-760 557,-760 557,-760 557,-692.5 557,-692.5" />
+<polygon fill="#171717" stroke="#171717" points="558.93,-692.5 557,-687 555.08,-692.5 558.93,-692.5" />
+</g>
+
+<g id="edge8" class="edge">
+<title>A8-&gt;CAM1</title>
+<path fill="none" stroke="#171717" d="M310,-605.57C310,-605.57 310,-532.74 310,-532.74" />
+<polygon fill="#171717" stroke="#171717" points="311.93,-532.74 310,-527.24 308.08,-532.74 311.93,-532.74" />
+
+
+</g>
+
+<g id="edge9" class="edge">
+<title>RK-&gt;BOX</title>
+<path fill="none" stroke="#171717" d="M150.00,-605.57 L150.00,-599.57 L72.00,-599.57 L72.00,-546.90 L150.00,-546.90 L150.00,-540.90" />
+<polygon fill="#171717" stroke="#171717" points="151.93,-540.9 150,-535.4 148.08,-540.91 151.93,-540.9" />
+
+
+</g>
+
+<g id="edge5" class="edge">
+<title>CELL-&gt;LM</title>
+<path fill="none" stroke="#171717" d="M626.25,-605.31 L626.25,-599.31 L592.00,-599.31 L592.00,-411.24 L626.25,-411.24 L626.25,-405.24" />
+<polygon fill="#171717" stroke="#171717" points="628.18,-405.24 626.25,-399.74 624.33,-405.24 628.18,-405.24" />
+</g>
+
+<g id="edge6" class="edge">
+<title>LM-&gt;GM</title>
+<path fill="none" stroke="#171717" d="M781.78,-350C833.09,-350 889,-350 889,-350 889,-350 889,-245.8 889,-245.8" />
+<polygon fill="#171717" stroke="#171717" points="890.93,-245.8 889,-240.3 887.08,-245.8 890.93,-245.8" />
+</g>
+
+<g id="edge7" class="edge">
+<title>LM-&gt;FC</title>
+<path fill="none" stroke="#171717" d="M698,-302.52C698,-302.52 698,-253.61 698,-253.61" />
+<polygon fill="#171717" stroke="#171717" points="699.93,-253.61 698,-248.11 696.08,-253.61 699.93,-253.61" />
+</g>
+
+<g id="edge17" class="edge">
+<title>LM-&gt;SCENE</title>
+<path fill="none" stroke="#171717" d="M614.01,-310C566.6,-310 516.75,-310 516.75,-310 516.75,-310 516.75,-253.59 516.75,-253.59" />
+<polygon fill="#171717" stroke="#171717" points="518.68,-253.59 516.75,-248.09 514.83,-253.59 518.68,-253.59" />
+</g>
+
+<g id="edge11" class="edge">
+<title>CAM1-&gt;V1</title>
+<path fill="none" stroke="#171717" d="M295,-461.41C295,-461.41 295,-253.69 295,-253.69" />
+<polygon fill="#171717" stroke="#171717" points="296.93,-253.69 295,-248.19 293.08,-253.69 296.93,-253.69" />
+
+
+</g>
+
+<g id="edge10" class="edge">
+<title>BOX-&gt;CAM2</title>
+<path fill="none" stroke="#171717" d="M150,-453.86C150,-453.86 150,-389.44 150,-389.44" />
+<polygon fill="#171717" stroke="#171717" points="151.93,-389.44 150,-383.94 148.08,-389.44 151.93,-389.44" />
+</g>
+
+<g id="edge12" class="edge">
+<title>CAM2-&gt;V2</title>
+<path fill="none" stroke="#171717" d="M144.75,-318.13 L144.75,-312.13 L205.20,-312.13 L205.20,-259.74 L144.75,-259.74 L144.75,-253.74" />
+<polygon fill="#171717" stroke="#171717" points="146.68,-253.74 144.75,-248.24 142.83,-253.74 146.68,-253.74" />
+
+
+</g>
+
+<g id="edge13" class="edge">
+<title>V1-&gt;MEDIA</title>
+<path fill="none" stroke="#171717" d="M272.33,-166.56C272.33,-144.28 272.33,-121 272.33,-121 272.33,-121 196.7,-121 196.7,-121" />
+<polygon fill="#171717" stroke="#171717" points="196.7,-119.08 191.2,-121 196.7,-122.93 196.7,-119.08" />
+</g>
+
+<g id="edge15" class="edge">
+<title>V1-&gt;PIP</title>
+<path fill="none" stroke="#171717" d="M317.67,-166.52C317.67,-166.52 317.67,-123.24 317.67,-123.24" />
+<polygon fill="#171717" stroke="#171717" points="319.59,-123.24 317.67,-117.74 315.74,-123.24 319.59,-123.24" />
+</g>
+
+<g id="edge14" class="edge">
+<title>V2-&gt;MEDIA</title>
+<path fill="none" stroke="#171717" d="M122,-166.52C122,-166.52 122,-131.38 122,-131.38" />
+<polygon fill="#171717" stroke="#171717" points="123.93,-131.38 122,-125.88 120.08,-131.38 123.93,-131.38" />
+</g>
+
+<g id="edge16" class="edge">
+<title>V2-&gt;PIP</title>
+<path fill="none" stroke="#171717" d="M194.75,-166.46C194.75,-130.7 194.75,-84 194.75,-84 194.75,-84 211.01,-84 211.01,-84" />
+<polygon fill="#171717" stroke="#171717" points="211.01,-85.93 216.51,-84 211.01,-82.08 211.01,-85.93" />
+</g>
+
+<g id="node1" class="node">
+<title>RC</title>
+<polygon fill="white" stroke="none" points="306,-834.4 306,-899.2 410,-899.2 410,-834.4 306,-834.4" />
+<polygon fill="#111111" stroke="#111111" points="306,-865 306,-865 410,-865 410,-865 306,-865" />
+<polygon fill="none" stroke="#111111" points="306,-834.4 306,-899.2 410,-899.2 410,-834.4 306,-834.4" />
+<text xml:space="preserve" text-anchor="middle" x="358" y="-877.8" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="80" lengthAdjust="spacingAndGlyphs">遥控器输入</text>
+<text xml:space="preserve" text-anchor="middle" x="358" y="-845" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="68.5" lengthAdjust="spacingAndGlyphs">遥控器 SDK</text>
+</g>
+
+<g id="node2" class="node">
+<title>UC</title>
+<polygon fill="white" stroke="none" points="271,-727.6 271,-792.4 445,-792.4 445,-727.6 271,-727.6" />
+<polygon fill="#111111" stroke="#111111" points="271,-758.2 271,-758.2 445,-758.2 445,-758.2 271,-758.2" />
+<polygon fill="none" stroke="#111111" points="271,-727.6 271,-792.4 445,-792.4 445,-727.6 271,-727.6" />
+<text xml:space="preserve" text-anchor="middle" x="358" y="-771" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="112" lengthAdjust="spacingAndGlyphs">通道解析与分发</text>
+<text xml:space="preserve" text-anchor="middle" x="358" y="-738.2" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="149.742" lengthAdjust="spacingAndGlyphs">UniRcChannelController</text>
+</g>
+
+<g id="node3" class="node">
+<title>A8</title>
+<polygon fill="white" stroke="none" points="267.5,-605.2 267.5,-685.6 448.5,-685.6 448.5,-605.2 267.5,-605.2" />
+<polygon fill="#111111" stroke="#111111" points="267.5,-651.4 267.5,-651.4 448.5,-651.4 448.5,-651.4 267.5,-651.4" />
+<polygon fill="none" stroke="#111111" points="267.5,-605.2 267.5,-685.6 448.5,-685.6 448.5,-605.2 267.5,-605.2" />
+<text xml:space="preserve" text-anchor="middle" x="358" y="-664.2" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="90.5" lengthAdjust="spacingAndGlyphs">A8 相机控制</text>
+<text xml:space="preserve" text-anchor="middle" x="358" y="-631.4" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="156.242" lengthAdjust="spacingAndGlyphs">GimbalControlManager /</text>
+<text xml:space="preserve" text-anchor="middle" x="358" y="-615.8" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="44.25" lengthAdjust="spacingAndGlyphs">SiyiSdk</text>
+</g>
+
+<g id="node4" class="node">
+<title>RK</title>
+<polygon fill="white" stroke="none" points="60,-605.2 60,-685.6 240,-685.6 240,-605.2 60,-605.2" />
+<polygon fill="#111111" stroke="#111111" points="60,-651.4 60,-651.4 240,-651.4 240,-651.4 60,-651.4" />
+<polygon fill="none" stroke="#111111" points="60,-605.2 60,-685.6 240,-685.6 240,-605.2 60,-605.2" />
+<text xml:space="preserve" text-anchor="middle" x="150" y="-664.2" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="119.488" lengthAdjust="spacingAndGlyphs">Rouke 载荷控制</text>
+<text xml:space="preserve" text-anchor="middle" x="150" y="-631.4" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="155.48" lengthAdjust="spacingAndGlyphs">RoukeGimbalController /</text>
+<text xml:space="preserve" text-anchor="middle" x="150" y="-615.8" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="141.734" lengthAdjust="spacingAndGlyphs">RoukeControlManager</text>
+</g>
+
+<g id="node5" class="node">
+<title>CELL</title>
+<polygon fill="white" stroke="none" points="475.5,-605.2 475.5,-685.6 638.5,-685.6 638.5,-605.2 475.5,-605.2" />
+<polygon fill="#111111" stroke="#111111" points="475.5,-651.4 475.5,-651.4 638.5,-651.4 638.5,-651.4 475.5,-651.4" />
+<polygon fill="none" stroke="#111111" points="475.5,-605.2 475.5,-685.6 638.5,-685.6 638.5,-605.2 475.5,-605.2" />
+<text xml:space="preserve" text-anchor="middle" x="557" y="-664.2" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="122.75" lengthAdjust="spacingAndGlyphs">4G 遥控通道转发</text>
+<text xml:space="preserve" text-anchor="middle" x="557" y="-631.4" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="104" lengthAdjust="spacingAndGlyphs">CH1～CH16 原值</text>
+<text xml:space="preserve" text-anchor="middle" x="557" y="-615.8" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="93" lengthAdjust="spacingAndGlyphs">MAVLink ID 70</text>
+</g>
+
+<g id="node6" class="node">
+<title>LM</title>
+<polygon fill="white" stroke="none" points="614,-302.4 614,-398.4 782,-398.4 782,-302.4 614,-302.4" />
+<polygon fill="#111111" stroke="#111111" points="614,-364.2 614,-364.2 782,-364.2 782,-364.2 614,-364.2" />
+<polygon fill="none" stroke="#111111" points="614,-302.4 614,-398.4 782,-398.4 782,-302.4 614,-302.4" />
+<text xml:space="preserve" text-anchor="middle" x="698" y="-377" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="144" lengthAdjust="spacingAndGlyphs">飞控链路与车辆模型</text>
+<text xml:space="preserve" text-anchor="middle" x="698" y="-344.2" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="90.5" lengthAdjust="spacingAndGlyphs">LinkManager /</text>
+<text xml:space="preserve" text-anchor="middle" x="698" y="-328.6" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="117.734" lengthAdjust="spacingAndGlyphs">MAVLinkProtocol /</text>
+<text xml:space="preserve" text-anchor="middle" x="698" y="-313" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="45.234" lengthAdjust="spacingAndGlyphs">Vehicle</text>
+</g>
+
+<g id="node7" class="node">
+<title>GM</title>
+<polygon fill="white" stroke="none" points="821,-174.2 821,-239 957,-239 957,-174.2 821,-174.2" />
+<polygon fill="#111111" stroke="#111111" points="821,-204.8 821,-204.8 957,-204.8 957,-204.8 821,-204.8" />
+<polygon fill="none" stroke="#111111" points="821,-174.2 821,-239 957,-239 957,-174.2 821,-174.2" />
+<text xml:space="preserve" text-anchor="middle" x="889" y="-217.6" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="112" lengthAdjust="spacingAndGlyphs">云台姿态与模式</text>
+<text xml:space="preserve" text-anchor="middle" x="889" y="-184.8" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="91" lengthAdjust="spacingAndGlyphs">云台姿态和模式</text>
+</g>
+
+<g id="node8" class="node">
+<title>FC</title>
+<polygon fill="white" stroke="none" points="610,-166.4 610,-246.8 794,-246.8 794,-166.4 610,-166.4" />
+<polygon fill="#111111" stroke="#111111" points="610,-212.6 610,-212.6 794,-212.6 794,-212.6 610,-212.6" />
+<polygon fill="none" stroke="#111111" points="610,-166.4 610,-246.8 794,-246.8 794,-166.4 610,-166.4" />
+<text xml:space="preserve" text-anchor="middle" x="702" y="-225.4" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="160" lengthAdjust="spacingAndGlyphs">电源、燃料与距离状态</text>
+<text xml:space="preserve" text-anchor="middle" x="702" y="-192.6" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="101.25" lengthAdjust="spacingAndGlyphs">FCS 控制和监测 /</text>
+<text xml:space="preserve" text-anchor="middle" x="702" y="-177" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="65" lengthAdjust="spacingAndGlyphs">电源与距离</text>
+</g>
+
+<g id="node9" class="node">
+<title>CAM1</title>
+<polygon fill="white" stroke="none" points="237.5,-461.4 237.5,-526.2 352.5,-526.2 352.5,-461.4 237.5,-461.4" />
+<polygon fill="#111111" stroke="#111111" points="237.5,-492 237.5,-492 352.5,-492 352.5,-492 237.5,-492" />
+<polygon fill="none" stroke="#111111" points="237.5,-461.4 237.5,-526.2 352.5,-526.2 352.5,-461.4 237.5,-461.4" />
+<text xml:space="preserve" text-anchor="middle" x="295" y="-504.8" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="90.5" lengthAdjust="spacingAndGlyphs">A8 相机设备</text>
+<text xml:space="preserve" text-anchor="middle" x="295" y="-472" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="48.5" lengthAdjust="spacingAndGlyphs">A8 Mini</text>
+</g>
+
+<g id="node10" class="node">
+<title>BOX</title>
+<polygon fill="white" stroke="none" points="90,-453.6 90,-534 210,-534 210,-453.6 90,-453.6" />
+<polygon fill="#111111" stroke="#111111" points="90,-499.8 90,-499.8 210,-499.8 210,-499.8 90,-499.8" />
+<polygon fill="none" stroke="#111111" points="90,-453.6 90,-534 210,-534 210,-453.6 90,-453.6" />
+<text xml:space="preserve" text-anchor="middle" x="150" y="-512.6" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="96" lengthAdjust="spacingAndGlyphs">机载消息路由</text>
+<text xml:space="preserve" text-anchor="middle" x="150" y="-479.8" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="61.25" lengthAdjust="spacingAndGlyphs">机载电脑 /</text>
+<text xml:space="preserve" text-anchor="middle" x="150" y="-464.2" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="52" lengthAdjust="spacingAndGlyphs">载荷路由</text>
+</g>
+
+<g id="node11" class="node">
+<title>CAM2</title>
+<polygon fill="white" stroke="none" points="90,-318 90,-382.8 234,-382.8 234,-318 90,-318" />
+<polygon fill="#111111" stroke="#111111" points="90,-348.6 90,-348.6 234,-348.6 234,-348.6 90,-348.6" />
+<polygon fill="none" stroke="#111111" points="90,-318 90,-382.8 234,-382.8 234,-318 90,-318" />
+<text xml:space="preserve" text-anchor="middle" x="162" y="-361.4" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="119.488" lengthAdjust="spacingAndGlyphs">Rouke 载荷设备</text>
+<text xml:space="preserve" text-anchor="middle" x="162" y="-328.6" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="68.988" lengthAdjust="spacingAndGlyphs">Rouke 载荷</text>
+</g>
+
+<g id="node12" class="node">
+<title>V1</title>
+<polygon fill="white" stroke="none" points="227,-166.4 227,-246.8 363,-246.8 363,-166.4 227,-166.4" />
+<polygon fill="#111111" stroke="#111111" points="227,-212.6 227,-212.6 363,-212.6 363,-212.6 227,-212.6" />
+<polygon fill="none" stroke="#111111" points="227,-166.4 227,-246.8 363,-246.8 363,-166.4 227,-166.4" />
+<text xml:space="preserve" text-anchor="middle" x="295" y="-225.4" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="112" lengthAdjust="spacingAndGlyphs">第一路视频接收</text>
+<text xml:space="preserve" text-anchor="middle" x="295" y="-192.6" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="101.5" lengthAdjust="spacingAndGlyphs">VideoManager /</text>
+<text xml:space="preserve" text-anchor="middle" x="295" y="-177" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="47.75" lengthAdjust="spacingAndGlyphs">Video 1</text>
+</g>
+
+<g id="node13" class="node">
+<title>V2</title>
+<polygon fill="white" stroke="none" points="44.5,-166.4 44.5,-246.8 199.5,-246.8 199.5,-166.4 44.5,-166.4" />
+<polygon fill="#111111" stroke="#111111" points="44.5,-212.6 44.5,-212.6 199.5,-212.6 199.5,-212.6 44.5,-212.6" />
+<polygon fill="none" stroke="#111111" points="44.5,-166.4 44.5,-246.8 199.5,-246.8 199.5,-166.4 44.5,-166.4" />
+<text xml:space="preserve" text-anchor="middle" x="122" y="-225.4" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="112" lengthAdjust="spacingAndGlyphs">第二路视频接收</text>
+<text xml:space="preserve" text-anchor="middle" x="122" y="-192.6" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="130.25" lengthAdjust="spacingAndGlyphs">DualVideoManager /</text>
+<text xml:space="preserve" text-anchor="middle" x="122" y="-177" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="47.75" lengthAdjust="spacingAndGlyphs">Video 2</text>
+</g>
+
+<g id="node14" class="node">
+<title>MEDIA</title>
+<polygon fill="white" stroke="none" points="54,-44 54,-124.4 190,-124.4 190,-44 54,-44" />
+<polygon fill="#111111" stroke="#111111" points="54,-90.2 54,-90.2 190,-90.2 190,-90.2 54,-90.2" />
+<polygon fill="none" stroke="#111111" points="54,-44 54,-124.4 190,-124.4 190,-44 54,-44" />
+<text xml:space="preserve" text-anchor="middle" x="122" y="-103" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="112" lengthAdjust="spacingAndGlyphs">本地媒体与图库</text>
+<text xml:space="preserve" text-anchor="middle" x="122" y="-70.2" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="74.25" lengthAdjust="spacingAndGlyphs">照片和录像 /</text>
+<text xml:space="preserve" text-anchor="middle" x="122" y="-54.6" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="80.246" lengthAdjust="spacingAndGlyphs">Android 图库</text>
+</g>
+
+<g id="node15" class="node">
+<title>PIP</title>
+<polygon fill="white" stroke="none" points="218,-51.8 218,-116.6 370,-116.6 370,-51.8 218,-51.8" />
+<polygon fill="#111111" stroke="#111111" points="218,-82.4 218,-82.4 370,-82.4 370,-82.4 218,-82.4" />
+<polygon fill="none" stroke="#111111" points="218,-51.8 218,-116.6 370,-116.6 370,-51.8 218,-51.8" />
+<text xml:space="preserve" text-anchor="middle" x="294" y="-95.2" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="128" lengthAdjust="spacingAndGlyphs">主辅画面与相机栏</text>
+<text xml:space="preserve" text-anchor="middle" x="294" y="-62.4" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="75.5" lengthAdjust="spacingAndGlyphs">PIP 与相机栏</text>
+</g>
+
+<g id="node16" class="node">
+<title>SCENE</title>
+<polygon fill="white" stroke="none" points="390,-166.4 390,-246.8 558,-246.8 558,-166.4 390,-166.4" />
+<polygon fill="#111111" stroke="#111111" points="390,-212.6 390,-212.6 558,-212.6 558,-212.6 390,-212.6" />
+<polygon fill="none" stroke="#111111" points="390,-166.4 390,-246.8 558,-246.8 558,-166.4 390,-166.4" />
+<text xml:space="preserve" text-anchor="middle" x="474" y="-225.4" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="144" lengthAdjust="spacingAndGlyphs">地图与三维飞行场景</text>
+<text xml:space="preserve" text-anchor="middle" x="474" y="-192.6" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="35.25" lengthAdjust="spacingAndGlyphs">地图 /</text>
+<text xml:space="preserve" text-anchor="middle" x="474" y="-177" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="60.25" lengthAdjust="spacingAndGlyphs">Viewer3D</text>
+</g>
+<g class="diagram-headings"><rect x="15" y="-997.3" width="294" height="24" fill="white" /><text xml:space="preserve" text-anchor="start" x="18" y="-978.8" font-family="Microsoft YaHei" font-weight="bold" font-size="18.00" textLength="288" lengthAdjust="spacingAndGlyphs">产品控制、设备通信与视频显示总览</text><rect x="51" y="-943.5" width="150" height="21.75" fill="white" /><text xml:space="preserve" text-anchor="start" x="54" y="-927" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" textLength="144" lengthAdjust="spacingAndGlyphs">遥控输入与产品控制</text><rect x="601" y="-442.7" width="150" height="21.75" fill="white" /><text xml:space="preserve" text-anchor="start" x="604" y="-426.2" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" textLength="144" lengthAdjust="spacingAndGlyphs">飞控通信与设备状态</text><rect x="81" y="-578.3" width="118" height="21.75" fill="white" /><text xml:space="preserve" text-anchor="start" x="84" y="-561.8" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" textLength="112" lengthAdjust="spacingAndGlyphs">机载设备与相机</text><rect x="35" y="-291.1" width="166" height="21.75" fill="white" /><text xml:space="preserve" text-anchor="start" x="38" y="-274.6" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" textLength="160" lengthAdjust="spacingAndGlyphs">视频、媒体与飞行显示</text></g><g class="wire-labels"><g data-edge="A8-&gt;CAM1"><polygon fill="white" stroke="none" points="245,-569.16 245,-589.56 310,-589.56 310,-569.16 245,-569.16" /><text xml:space="preserve" text-anchor="middle" x="277.5" y="-574.56" font-family="Microsoft YaHei" font-size="12.00" fill="#111111" textLength="52.75" lengthAdjust="spacingAndGlyphs">UDP SDK</text></g><g data-edge="RK-&gt;BOX" transform="translate(8 38)"><polygon fill="white" stroke="none" points="150,-573.24 150,-593.64 226,-593.64 226,-573.24 150,-573.24" /><text xml:space="preserve" text-anchor="middle" x="188" y="-578.64" font-family="Microsoft YaHei" font-size="12.00" fill="#111111" textLength="64" lengthAdjust="spacingAndGlyphs">ID 53022</text></g><g data-edge="CAM1-&gt;V1"><polygon fill="white" stroke="none" points="254,-357.55 254,-377.95 295,-377.95 295,-357.55 254,-357.55" /><text xml:space="preserve" text-anchor="middle" x="274.5" y="-362.95" font-family="Microsoft YaHei" font-size="12.00" fill="#111111" textLength="28.996" lengthAdjust="spacingAndGlyphs">RTSP</text></g><g data-edge="CAM2-&gt;V2" transform="translate(-60 -12)"><polygon fill="white" stroke="none" points="103.75,-285.94 103.75,-306.34 144.75,-306.34 144.75,-285.94 103.75,-285.94" /><text xml:space="preserve" text-anchor="middle" x="124.25" y="-291.34" font-family="Microsoft YaHei" font-size="12.00" fill="#111111" textLength="28.996" lengthAdjust="spacingAndGlyphs">RTSP</text></g></g></g>
+</svg>

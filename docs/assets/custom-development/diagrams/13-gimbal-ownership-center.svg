@@ -1,0 +1,230 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="861pt" height="912pt" viewBox="0.00 0.00 861.00 912.00" role="img" aria-label="共享云台姿态控制事务">
+<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(12.96 898.96)">
+<title>Diagram</title>
+<polygon fill="white" stroke="none" points="-12.96,12.96 -12.96,-898.96 847.96,-898.96 847.96,12.96 -12.96,12.96" />
+<g id="clust1" class="cluster">
+<title>cluster_system</title>
+<polygon fill="white" stroke="#111111" stroke-width="1.8" stroke-dasharray="5,2" points="8,-8 8,-878 827,-878 827,-8 8,-8" />
+
+</g>
+<g id="clust2" class="cluster">
+<title>cluster_request</title>
+<polygon fill="white" stroke="#555555" stroke-dasharray="5,2" points="80,-680.8 80,-824.4 489,-824.4 489,-680.8 80,-680.8" />
+
+</g>
+<g id="clust4" class="cluster">
+<title>cluster_ownership</title>
+<polygon fill="white" stroke="#555555" stroke-dasharray="5,2" points="283,-529.2 283,-672.8 716,-672.8 716,-529.2 283,-529.2" />
+
+</g>
+<g id="clust6" class="cluster">
+<title>cluster_actuation</title>
+<polygon fill="white" stroke="#555555" stroke-dasharray="5,2" points="28,-164 28,-521.2 794,-521.2 794,-164 28,-164" />
+
+</g>
+<g id="clust8" class="cluster">
+<title>cluster_confirm</title>
+<polygon fill="white" stroke="#555555" stroke-dasharray="5,2" points="189,-28 189,-156 678,-156 678,-28 189,-28" />
+
+</g>
+
+<g id="edge1" class="edge">
+<title>Input-&gt;Capture</title>
+<path fill="none" stroke="#171717" d="M263.91,-737C263.91,-737 284.81,-737 284.81,-737" />
+<polygon fill="#171717" stroke="#171717" points="284.81,-738.93 290.31,-737 284.81,-735.08 284.81,-738.93" />
+</g>
+
+<g id="edge2" class="edge">
+<title>Capture-&gt;Configure</title>
+<path fill="none" stroke="#171717" d="M382.00,-704.85 L382.00,-698.85 L413.00,-698.85 L413.00,-630.78 L382.00,-630.78 L382.00,-624.78" />
+<polygon fill="#171717" stroke="#171717" points="383.93,-624.78 382,-619.28 380.08,-624.78 383.93,-624.78" />
+</g>
+
+<g id="edge3" class="edge">
+<title>Configure-&gt;Owned</title>
+<path fill="none" stroke="#171717" d="M464.43,-585C464.43,-585 485.08,-585 485.08,-585" />
+<polygon fill="#171717" stroke="#171717" points="485.08,-586.93 490.58,-585 485.08,-583.08 485.08,-586.93" />
+</g>
+
+<g id="edge4" class="edge">
+<title>Owned-&gt;Type</title>
+<path fill="none" stroke="#171717" d="M596,-545.34C596,-545.34 596,-480.73 596,-480.73" />
+<polygon fill="#171717" stroke="#171717" points="597.93,-480.73 596,-475.23 594.08,-480.73 597.93,-480.73" />
+
+
+</g>
+
+<g id="edge5" class="edge">
+<title>Type-&gt;Pitch</title>
+<path fill="none" stroke="#171717" d="M596.25,-409.27C596.25,-409.27 596.25,-374.04 596.25,-374.04" />
+<polygon fill="#171717" stroke="#171717" points="598.18,-374.04 596.25,-368.54 594.33,-374.04 598.18,-374.04" />
+
+
+</g>
+
+<g id="edge6" class="edge">
+<title>Type-&gt;Primer</title>
+<path fill="none" stroke="#171717" d="M520.13,-442C499.26,-442 482.25,-442 482.25,-442 482.25,-442 482.25,-373.98 482.25,-373.98" />
+<polygon fill="#171717" stroke="#171717" points="484.18,-373.98 482.25,-368.48 480.33,-373.98 484.18,-373.98" />
+
+
+</g>
+
+<g id="edge11" class="edge">
+<title>Pitch-&gt;Ack</title>
+<path fill="none" stroke="#171717" d="M579.00,-302.43 L579.00,-121.63 L348.75,-121.63 L348.75,-115.63" />
+<polygon fill="#171717" stroke="#171717" points="350.68,-115.63 348.75,-110.13 346.83,-115.63 350.68,-115.63" />
+</g>
+
+<g id="edge7" class="edge">
+<title>Primer-&gt;Prime</title>
+<path fill="none" stroke="#171717" d="M409,-302.57C409,-302.57 409,-267.37 409,-267.37" />
+<polygon fill="#171717" stroke="#171717" points="410.93,-267.37 409,-261.87 407.08,-267.37 410.93,-267.37" />
+
+
+</g>
+
+<g id="edge10" class="edge">
+<title>Primer-&gt;Center</title>
+<path fill="none" stroke="#171717" d="M325.26,-335C296.7,-335 271.83,-335 271.83,-335 271.83,-335 271.83,-259.5 271.83,-259.5" />
+<polygon fill="#171717" stroke="#171717" points="273.76,-259.5 271.83,-254 269.91,-259.5 273.76,-259.5" />
+
+
+</g>
+
+<g id="edge8" class="edge">
+<title>Prime-&gt;Settle</title>
+<path fill="none" stroke="#171717" d="M565.37,-220C565.37,-220 585.64,-220 585.64,-220" />
+<polygon fill="#171717" stroke="#171717" points="585.64,-221.93 591.14,-220 585.64,-218.08 585.64,-221.93" />
+</g>
+
+<g id="edge9" class="edge">
+<title>Settle-&gt;Center</title>
+<path fill="none" stroke="#171717" d="M685,-252.38C685,-266.96 685,-281 685,-281 685,-281 279.67,-281 279.67,-281 279.67,-281 279.67,-259.39 279.67,-259.39" />
+<polygon fill="#171717" stroke="#171717" points="281.59,-259.39 279.67,-253.89 277.74,-259.39 281.59,-259.39" />
+</g>
+
+<g id="edge12" class="edge">
+<title>Center-&gt;Ack</title>
+<path fill="none" stroke="#171717" d="M246.25,-187.93 L246.25,-181.93 L187.00,-181.93 L187.00,-121.58 L246.25,-121.58 L246.25,-115.58" />
+<polygon fill="#171717" stroke="#171717" points="248.18,-115.58 246.25,-110.08 244.33,-115.58 248.18,-115.58" />
+</g>
+
+<g id="edge13" class="edge">
+<title>Ack-&gt;Next</title>
+<path fill="none" stroke="#171717" d="M382.74,-76C382.74,-76 403.39,-76 403.39,-76" />
+<polygon fill="#171717" stroke="#171717" points="403.39,-77.93 408.89,-76 403.39,-74.08 403.39,-77.93" />
+</g>
+
+<g id="node1" class="node">
+<title>Input</title>
+<polygon fill="white" stroke="none" points="96,-696.8 96,-777.2 264,-777.2 264,-696.8 96,-696.8" />
+<polygon fill="#111111" stroke="#111111" points="96,-743 96,-743 264,-743 264,-743 96,-743" />
+<polygon fill="none" stroke="#111111" points="96,-696.8 96,-777.2 264,-777.2 264,-696.8 96,-696.8" />
+<text xml:space="preserve" text-anchor="middle" x="180" y="-755.8" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="144" lengthAdjust="spacingAndGlyphs">接收回中或按键请求</text>
+<text xml:space="preserve" text-anchor="middle" x="180" y="-723" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="50.75" lengthAdjust="spacingAndGlyphs">Center /</text>
+<text xml:space="preserve" text-anchor="middle" x="180" y="-707.4" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="77" lengthAdjust="spacingAndGlyphs">CH10 按下沿</text>
+</g>
+
+<g id="node2" class="node">
+<title>Capture</title>
+<polygon fill="white" stroke="none" points="291.5,-704.6 291.5,-769.4 472.5,-769.4 472.5,-704.6 291.5,-704.6" />
+<polygon fill="#111111" stroke="#111111" points="291.5,-735.2 291.5,-735.2 472.5,-735.2 472.5,-735.2 291.5,-735.2" />
+<polygon fill="none" stroke="#111111" points="291.5,-704.6 291.5,-769.4 472.5,-769.4 472.5,-704.6 291.5,-704.6" />
+<text xml:space="preserve" text-anchor="middle" x="382" y="-748" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="144" lengthAdjust="spacingAndGlyphs">固定目标与事务版本</text>
+<text xml:space="preserve" text-anchor="middle" x="382" y="-715.2" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="156.246" lengthAdjust="spacingAndGlyphs">固定目标、动作和 revision</text>
+</g>
+
+<g id="node3" class="node">
+<title>Configure</title>
+<polygon fill="white" stroke="none" points="299.5,-553 299.5,-617.8 464.5,-617.8 464.5,-553 299.5,-553" />
+<polygon fill="#111111" stroke="#111111" points="299.5,-583.6 299.5,-583.6 464.5,-583.6 464.5,-583.6 299.5,-583.6" />
+<polygon fill="none" stroke="#111111" points="299.5,-553 299.5,-617.8 464.5,-617.8 464.5,-553 299.5,-553" />
+<text xml:space="preserve" text-anchor="middle" x="382" y="-596.4" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="112" lengthAdjust="spacingAndGlyphs">申请云台控制权</text>
+<text xml:space="preserve" text-anchor="middle" x="382" y="-563.6" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="140.246" lengthAdjust="spacingAndGlyphs">发送 CONFIGURE 1001</text>
+</g>
+
+<g id="node4" class="node">
+<title>Owned</title>
+<polygon fill="white" stroke="none" points="492,-545.2 492,-625.6 700,-625.6 700,-545.2 492,-545.2" />
+<polygon fill="#111111" stroke="#111111" points="492,-591.4 492,-591.4 700,-591.4 700,-591.4 492,-591.4" />
+<polygon fill="none" stroke="#111111" points="492,-545.2 492,-625.6 700,-625.6 700,-545.2 492,-545.2" />
+<text xml:space="preserve" text-anchor="middle" x="596" y="-604.2" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="112" lengthAdjust="spacingAndGlyphs">确认控制权归属</text>
+<text xml:space="preserve" text-anchor="middle" x="596" y="-571.4" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="183.742" lengthAdjust="spacingAndGlyphs">ACK 接受且 haveControl=true</text>
+<text xml:space="preserve" text-anchor="middle" x="596" y="-555.8" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="155.996" lengthAdjust="spacingAndGlyphs">othersHaveControl=false</text>
+</g>
+
+<g id="node5" class="node">
+<title>Type</title>
+<polygon fill="white" stroke="none" points="520,-409.2 520,-474 672,-474 672,-409.2 520,-409.2" />
+<polygon fill="#111111" stroke="#111111" points="520,-439.8 520,-439.8 672,-439.8 672,-439.8 520,-439.8" />
+<polygon fill="none" stroke="#111111" points="520,-409.2 520,-474 672,-474 672,-409.2 520,-409.2" />
+<text xml:space="preserve" text-anchor="middle" x="596" y="-452.6" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="128" lengthAdjust="spacingAndGlyphs">选择本次姿态动作</text>
+<text xml:space="preserve" text-anchor="middle" x="596" y="-419.8" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="52" lengthAdjust="spacingAndGlyphs">请求类型</text>
+</g>
+
+<g id="node6" class="node">
+<title>Pitch</title>
+<polygon fill="white" stroke="none" points="520.5,-302.4 520.5,-367.2 777.5,-367.2 777.5,-302.4 520.5,-302.4" />
+<polygon fill="#111111" stroke="#111111" points="520.5,-333 520.5,-333 777.5,-333 777.5,-333 520.5,-333" />
+<polygon fill="none" stroke="#111111" points="520.5,-302.4 520.5,-367.2 777.5,-367.2 777.5,-302.4 520.5,-302.4" />
+<text xml:space="preserve" text-anchor="middle" x="649" y="-345.8" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="128" lengthAdjust="spacingAndGlyphs">发送垂直俯视姿态</text>
+<text xml:space="preserve" text-anchor="middle" x="649" y="-313" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="232.211" lengthAdjust="spacingAndGlyphs">PITCHYAW: pitch=-90°, body yaw=0°</text>
+</g>
+
+<g id="node7" class="node">
+<title>Primer</title>
+<polygon fill="white" stroke="none" points="325,-302.4 325,-367.2 493,-367.2 493,-302.4 325,-302.4" />
+<polygon fill="#111111" stroke="#111111" points="325,-333 325,-333 493,-333 493,-333 325,-333" />
+<polygon fill="none" stroke="#111111" points="325,-302.4 325,-367.2 493,-367.2 493,-302.4 325,-302.4" />
+<text xml:space="preserve" text-anchor="middle" x="409" y="-345.8" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="144" lengthAdjust="spacingAndGlyphs">判断回中预激活条件</text>
+<text xml:space="preserve" text-anchor="middle" x="409" y="-313" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="136.25" lengthAdjust="spacingAndGlyphs">该目标需要重新预激活?</text>
+</g>
+
+<g id="node8" class="node">
+<title>Prime</title>
+<polygon fill="white" stroke="none" points="314.5,-180 314.5,-260.4 565.5,-260.4 565.5,-180 314.5,-180" />
+<polygon fill="#111111" stroke="#111111" points="314.5,-226.2 314.5,-226.2 565.5,-226.2 565.5,-226.2 314.5,-226.2" />
+<polygon fill="none" stroke="#111111" points="314.5,-180 314.5,-260.4 565.5,-260.4 565.5,-180 314.5,-180" />
+<text xml:space="preserve" text-anchor="middle" x="440" y="-239" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="160" lengthAdjust="spacingAndGlyphs">发送小角度预激活动作</text>
+<text xml:space="preserve" text-anchor="middle" x="440" y="-206.2" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="159.746" lengthAdjust="spacingAndGlyphs">当前 pitch 钳位到 -90°～0°</text>
+<text xml:space="preserve" text-anchor="middle" x="440" y="-190.6" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="226.5" lengthAdjust="spacingAndGlyphs">≤-2° 加 1°，否则减 1°；body yaw=0°</text>
+</g>
+
+<g id="node9" class="node">
+<title>Settle</title>
+<polygon fill="white" stroke="none" points="592.5,-187.8 592.5,-252.6 777.5,-252.6 777.5,-187.8 592.5,-187.8" />
+<polygon fill="#111111" stroke="#111111" points="592.5,-218.4 592.5,-218.4 777.5,-218.4 777.5,-218.4 592.5,-218.4" />
+<polygon fill="none" stroke="#111111" points="592.5,-187.8 592.5,-252.6 777.5,-252.6 777.5,-187.8 592.5,-187.8" />
+<text xml:space="preserve" text-anchor="middle" x="685" y="-231.2" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="96" lengthAdjust="spacingAndGlyphs">等待姿态稳定</text>
+<text xml:space="preserve" text-anchor="middle" x="685" y="-198.4" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="160.746" lengthAdjust="spacingAndGlyphs">预激活 ACK 后稳定 400 ms</text>
+</g>
+
+<g id="node10" class="node">
+<title>Center</title>
+<polygon fill="white" stroke="none" points="44.5,-187.8 44.5,-252.6 287.5,-252.6 287.5,-187.8 44.5,-187.8" />
+<polygon fill="#111111" stroke="#111111" points="44.5,-218.4 44.5,-218.4 287.5,-218.4 287.5,-218.4 44.5,-218.4" />
+<polygon fill="none" stroke="#111111" points="44.5,-187.8 44.5,-252.6 287.5,-252.6 287.5,-187.8 44.5,-187.8" />
+<text xml:space="preserve" text-anchor="middle" x="166" y="-231.2" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="144" lengthAdjust="spacingAndGlyphs">发送零角度回中姿态</text>
+<text xml:space="preserve" text-anchor="middle" x="166" y="-198.4" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="218.711" lengthAdjust="spacingAndGlyphs">PITCHYAW: pitch=0°, body yaw=0°</text>
+</g>
+
+<g id="node11" class="node">
+<title>Ack</title>
+<polygon fill="white" stroke="none" points="205,-44 205,-108.8 383,-108.8 383,-44 205,-44" />
+<polygon fill="#111111" stroke="#111111" points="205,-74.6 205,-74.6 383,-74.6 383,-74.6 205,-74.6" />
+<polygon fill="none" stroke="#111111" points="205,-44 205,-108.8 383,-108.8 383,-44 205,-44" />
+<text xml:space="preserve" text-anchor="middle" x="294" y="-87.4" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="128" lengthAdjust="spacingAndGlyphs">确认最终姿态指令</text>
+<text xml:space="preserve" text-anchor="middle" x="294" y="-54.6" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="153.961" lengthAdjust="spacingAndGlyphs">匹配最终 PITCHYAW ACK</text>
+</g>
+
+<g id="node12" class="node">
+<title>Next</title>
+<polygon fill="white" stroke="none" points="410,-44 410,-108.8 662,-108.8 662,-44 410,-44" />
+<polygon fill="#111111" stroke="#111111" points="410,-74.6 410,-74.6 662,-74.6 662,-74.6 410,-74.6" />
+<polygon fill="none" stroke="#111111" points="410,-44 410,-108.8 662,-108.8 662,-44 410,-44" />
+<text xml:space="preserve" text-anchor="middle" x="536" y="-87.4" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="144" lengthAdjust="spacingAndGlyphs">更新下一次按键动作</text>
+<text xml:space="preserve" text-anchor="middle" x="536" y="-54.6" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="227.746" lengthAdjust="spacingAndGlyphs">成功后按 revision 更新 CH10 下一动作</text>
+</g>
+<g class="diagram-headings"><rect x="15" y="-874.8" width="186" height="23.5" fill="white" /><text xml:space="preserve" text-anchor="start" x="18" y="-856.8" font-family="Microsoft YaHei" font-weight="bold" font-size="18.00" textLength="180" lengthAdjust="spacingAndGlyphs">共享云台姿态控制事务</text><rect x="87" y="-821.5" width="150" height="21.75" fill="white" /><text xml:space="preserve" text-anchor="start" x="90" y="-805" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" textLength="144" lengthAdjust="spacingAndGlyphs">用户输入与事务建立</text><rect x="290" y="-669.9" width="118" height="22" fill="white" /><text xml:space="preserve" text-anchor="start" x="293" y="-653.4" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" textLength="112" lengthAdjust="spacingAndGlyphs">云台控制权申请</text><rect x="35" y="-518.3" width="150" height="21.749999999999943" fill="white" /><text xml:space="preserve" text-anchor="start" x="38" y="-501.8" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" textLength="144" lengthAdjust="spacingAndGlyphs">俯视与回中动作执行</text><rect x="196" y="-153.1" width="150" height="21.75" fill="white" /><text xml:space="preserve" text-anchor="start" x="199" y="-136.6" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" textLength="144" lengthAdjust="spacingAndGlyphs">指令确认与下一动作</text></g><g class="wire-labels"><g data-edge="Owned-&gt;Type"><polygon fill="white" stroke="none" points="560,-513.04 560,-533.44 596,-533.44 596,-513.04 560,-513.04" /><text xml:space="preserve" text-anchor="middle" x="578" y="-518.44" font-family="Microsoft YaHei" font-size="12.00" fill="#111111" textLength="24" lengthAdjust="spacingAndGlyphs">成立</text></g><g data-edge="Type-&gt;Pitch" transform="translate(-4 -4)"><polygon fill="white" stroke="none" points="560.25,-371.25 560.25,-391.65 596.25,-391.65 596.25,-371.25 560.25,-371.25" /><text xml:space="preserve" text-anchor="middle" x="578.25" y="-376.65" font-family="Microsoft YaHei" font-size="12.00" fill="#111111" textLength="24" lengthAdjust="spacingAndGlyphs">俯视</text></g><g data-edge="Type-&gt;Primer"><polygon fill="white" stroke="none" points="446.25,-426.93 446.25,-447.33 482.25,-447.33 482.25,-426.93 446.25,-426.93" /><text xml:space="preserve" text-anchor="middle" x="464.25" y="-432.33" font-family="Microsoft YaHei" font-size="12.00" fill="#111111" textLength="24" lengthAdjust="spacingAndGlyphs">回中</text></g><g data-edge="Primer-&gt;Prime" transform="translate(-4 -4)"><polygon fill="white" stroke="none" points="385,-264.57 385,-284.97 409,-284.97 409,-264.57 385,-264.57" /><text xml:space="preserve" text-anchor="middle" x="397" y="-269.97" font-family="Microsoft YaHei" font-size="12.00" fill="#111111" textLength="12" lengthAdjust="spacingAndGlyphs">是</text></g><g data-edge="Primer-&gt;Center"><polygon fill="white" stroke="none" points="247.83,-323.96 247.83,-344.36 271.83,-344.36 271.83,-323.96 247.83,-323.96" /><text xml:space="preserve" text-anchor="middle" x="259.83" y="-329.36" font-family="Microsoft YaHei" font-size="12.00" fill="#111111" textLength="12" lengthAdjust="spacingAndGlyphs">否</text></g></g></g>
+</svg>

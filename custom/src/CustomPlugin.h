@@ -18,6 +18,8 @@
 
 class External3DMapManager;
 class UniRcChannelController;
+class FlyViewLinkController;
+class UniRcOverrideController;
 class DualVideoManager;
 class FlyViewCustomSettings;
 class FuelCellControllerManager;
@@ -54,6 +56,7 @@ class CustomPlugin : public QGCCorePlugin
 
     Q_PROPERTY(QObject *viewer3DSettings READ viewer3DSettings CONSTANT)
     Q_PROPERTY(QObject *uniRcChannelController READ uniRcChannelController CONSTANT)
+    Q_PROPERTY(QObject *flyViewLinkController READ flyViewLinkController CONSTANT)
     Q_PROPERTY(QObject *external3DMapManager READ external3DMapManager CONSTANT)
     Q_PROPERTY(QObject *flyViewCustomSettings READ flyViewCustomSettings CONSTANT)
     Q_PROPERTY(QObject *fuelCellController READ fuelCellController CONSTANT)
@@ -93,6 +96,7 @@ public:
 
     QObject *uniRcChannelController();
     UniRcChannelController *uniRcChannelControllerObject();
+    QObject *flyViewLinkController();
 
     QObject *flyViewCustomSettings();
     FlyViewCustomSettings *flyViewCustomSettingsFactGroup();
@@ -121,6 +125,7 @@ signals:
 private:
     void _ensureViewer3DSettings();
     void _ensureUniRcChannelController();
+    void _ensureFlyViewLinkController();
     void _ensureExternal3DMapManager();
     void _ensureFlyViewCustomSettings();
     void _ensureFuelCellController();
@@ -142,6 +147,8 @@ private:
 
     Viewer3DSettings *_viewer3DSettings = nullptr;
     UniRcChannelController *_uniRcChannelController = nullptr;
+    FlyViewLinkController *_flyViewLinkController = nullptr;
+    UniRcOverrideController *_uniRcOverrideController = nullptr;
     External3DMapManager *_external3DMapManager = nullptr;
     FlyViewCustomSettings *_flyViewCustomSettings = nullptr;
     FuelCellControllerManager *_fuelCellController = nullptr;

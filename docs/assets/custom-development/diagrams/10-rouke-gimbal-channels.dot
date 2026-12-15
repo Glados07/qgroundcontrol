@@ -1,0 +1,46 @@
+// Editable source for 10-rouke-gimbal-channels.svg
+// Render with Graphviz: dot -Tsvg 10-rouke-gimbal-channels.dot -o 10-rouke-gimbal-channels.svg
+digraph Diagram {
+graph [rankdir=TB, bgcolor="white", splines=ortho, nodesep=0.38, ranksep=0.58, pad=0.18, compound=true, outputorder=edgesfirst, fontname="Microsoft YaHei", fontsize=18, forcelabels=true];
+node [shape=plain, fontname="Microsoft YaHei", fontcolor="#111111", color="#111111"];
+edge [color="#171717", penwidth=1, arrowsize=0.55, fontname="Microsoft YaHei", fontsize=12, fontcolor="#111111"];
+subgraph cluster_system {
+graph [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2" WIDTH="273"><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="18"><B>Rouke 三轴速度与回中控制链路</B></FONT></TD></TR></TABLE>>, labelloc=t, labeljust=l, style="dashed", color="#111111", penwidth=1.8, margin=20];
+subgraph cluster_input {
+graph [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2" WIDTH="108"><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="16"><B>遥控通道输入</B></FONT></TD></TR></TABLE>>, labelloc=t, labeljust=l, style="dashed", color="#555555", penwidth=1, fontsize=16, margin=16];
+SDK [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="194" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="192" CELLPADDING="7"><FONT POINT-SIZE="16"><B>接收遥控原始通道</B></FONT></TD></TR><HR/><TR><TD WIDTH="192" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">UniRC 0x42：16 路原始通道</FONT></TD></TR></TABLE>>];
+Split [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="168" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="166" CELLPADDING="7"><FONT POINT-SIZE="16"><B>提取三轴与回中通道</B></FONT></TD></TR><HR/><TR><TD WIDTH="166" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">CH11 /<BR/>CH12 /<BR/>CH13 /<BR/>CH14</FONT></TD></TR></TABLE>>];
+{rank=same; SDK; Split;}
+}
+subgraph cluster_control {
+graph [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2" WIDTH="156"><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="16"><B>输入仲裁与动作计算</B></FONT></TD></TR></TABLE>>, labelloc=t, labeljust=l, style="dashed", color="#555555", penwidth=1, fontsize=16, margin=16];
+Manager [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="166" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="164" CELLPADDING="7"><FONT POINT-SIZE="16"><B>统一载荷控制入口</B></FONT></TD></TR><HR/><TR><TD WIDTH="164" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">RoukeControlManager</FONT></TD></TR></TABLE>>];
+Gimbal [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="171" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="169" CELLPADDING="7"><FONT POINT-SIZE="16"><B>云台控制状态管理</B></FONT></TD></TR><HR/><TR><TD WIDTH="169" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">RoukeGimbalController</FONT></TD></TR></TABLE>>];
+Axes [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="246" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="244" CELLPADDING="7"><FONT POINT-SIZE="16"><B>三轴速度映射与刷新</B></FONT></TD></TR><HR/><TR><TD WIDTH="244" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">三轴中位解锁 → 方向及档位 → 50 ms<BR/>合成刷新</FONT></TD></TR></TABLE>>];
+Center [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="220" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="218" CELLPADDING="7"><FONT POINT-SIZE="16"><B>回中按键与停速处理</B></FONT></TD></TR><HR/><TR><TD WIDTH="218" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">CH14 释放后按下 → 停速 → 回中</FONT></TD></TR></TABLE>>];
+{rank=same; Manager; Gimbal;}
+{rank=same; Axes; Center;}
+}
+subgraph cluster_protocol {
+graph [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2" WIDTH="156"><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="16"><B>载荷命令与协议封装</B></FONT></TD></TR></TABLE>>, labelloc=t, labeljust=l, style="dashed", color="#555555", penwidth=1, fontsize=16, margin=16];
+SpeedCmd [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="183" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="181" CELLPADDING="7"><FONT POINT-SIZE="16"><B>合成三轴速度命令</B></FONT></TD></TR><HR/><TR><TD WIDTH="181" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">gimbal_speed_ctrl：yaw /<BR/>pitch /<BR/>roll</FONT></TD></TR></TABLE>>];
+CenterCmd [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="203" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="201" CELLPADDING="7"><FONT POINT-SIZE="16"><B>提交独立回中事务</B></FONT></TD></TR><HR/><TR><TD WIDTH="201" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">gimbal_center：独立回中事务</FONT></TD></TR></TABLE>>];
+Wire [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="252" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="250" CELLPADDING="7"><FONT POINT-SIZE="16"><B>封装载荷通信报文</B></FONT></TD></TR><HR/><TR><TD WIDTH="250" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">RoukePayloadController → MAVLink<BR/>53022</FONT></TD></TR></TABLE>>];
+{rank=same; SpeedCmd; CenterCmd;}
+}
+subgraph cluster_device {
+graph [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2" WIDTH="156"><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="16"><B>机载路由与载荷执行</B></FONT></TD></TR></TABLE>>, labelloc=t, labeljust=l, style="dashed", color="#555555", penwidth=1, fontsize=16, margin=16];
+Box [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="265" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="263" CELLPADDING="7"><FONT POINT-SIZE="16"><B>转发至载荷设备</B></FONT></TD></TR><HR/><TR><TD WIDTH="263" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">UDP 192.168.144.110:8888 → 载荷路由</FONT></TD></TR></TABLE>>];
+}
+}
+SDK -> Split;
+Split -> Manager;
+Manager -> Gimbal;
+Gimbal -> Axes;
+Gimbal -> Center;
+Axes -> SpeedCmd;
+Center -> CenterCmd;
+SpeedCmd -> Wire;
+CenterCmd -> Wire;
+Wire -> Box;
+}

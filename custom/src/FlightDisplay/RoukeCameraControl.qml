@@ -4,7 +4,6 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Window
-import QtQuick.Controls as QtControls
 import QGroundControl
 import QGroundControl.Controls
 import QGroundControl.ScreenTools
@@ -15,6 +14,7 @@ Rectangle {
     // The flight-view host supplies the visible primary rail, including its selector.
     property Item settingsAnchorItem: root
     property Item settingsBoundsItem
+    property bool showConnectionStatus: true
     readonly property bool available: Boolean(manager && manager.enabled)
     readonly property bool canControl: Boolean(online && manager.controlAvailable
                                                && !manager.pending && !photoCaptureModePending)
@@ -76,25 +76,21 @@ Rectangle {
     readonly property real itemSpacing: panelPadding
     readonly property bool settingsOpen: settingsPopup.visible
     property double settingsClosedAt: 0
-    property double viewClosedAt: 0
     implicitWidth: cellWidth * 2 + itemSpacing + panelPadding * 2
     implicitHeight: controls.implicitHeight + panelPadding * 2
     width: implicitWidth
     height: implicitHeight
-    radius: ScreenTools.defaultFontPixelHeight * 0.55
-    color: "#ccf5f7fa"
-    border.color: "#cbd5df"
+    radius: ScreenTools.defaultFontPixelHeight * 0.6
+    color: "#b3f8fafb"
+    border.color: "#cbd6de"
     visible: available
     function closeTransientUi() {
         if (settingsPopup) settingsPopup.close()
-        if (viewMenu) viewMenu.close()
     }
     onVisibleChanged: if (!visible) closeTransientUi()
     onEnabledChanged: if (!enabled) closeTransientUi()
     onManagerChanged: { closeTransientUi(); recordingSeconds = 0 }
     onAvailableChanged: if (!available) closeTransientUi()
-    // Settings remain available for inspection and draft editing while offline.
-    onOnlineChanged: if (!online && viewMenu) viewMenu.close()
     Component.onDestruction: closeTransientUi()
     Connections {
         target: root.Window.window
@@ -109,7 +105,7 @@ Rectangle {
         required property int captureMode
         Layout.row: 6
         Layout.preferredWidth: root.cellWidth
-        Layout.preferredHeight: root.actionHeight * 1.35
+        Layout.preferredHeight: root.actionHeight * 1.1
         Layout.alignment: Qt.AlignHCenter | Qt.AlignTop
         checked: root.confirmedPhotoCaptureMode === captureMode
         enabled: root.canControl
@@ -134,50 +130,6 @@ Rectangle {
         target: settingsPopup
         function onClosed() { root.settingsClosedAt = Date.now() }
     }
-    QtControls.Popup {
-        id: viewMenu
-        objectName: "viewMenu"
-        parent: QtControls.Overlay.overlay
-        width: Math.min(ScreenTools.defaultFontPixelWidth * 23, parent ? parent.width - 24 : 220)
-        height: viewOptions.implicitHeight + padding * 2
-        padding: root.panelPadding
-        focus: true
-        closePolicy: QtControls.Popup.CloseOnEscape | QtControls.Popup.CloseOnPressOutside
-        function reposition() {
-            if (!parent) return
-            const p = viewButton.mapToItem(parent, 0, 0)
-            x = Math.max(12, Math.min(parent.width - width - 12, p.x - width - 12))
-            y = Math.max(12, Math.min(parent.height - height - 12, p.y))
-        }
-        onOpened: reposition()
-        onClosed: root.viewClosedAt = Date.now()
-        Connections {
-            target: viewMenu.parent
-            function onWidthChanged() { if (viewMenu.visible) viewMenu.reposition() }
-            function onHeightChanged() { if (viewMenu.visible) viewMenu.reposition() }
-        }
-        background: Rectangle { color: "#ccf5f7fa"; radius: 8; border.color: "#aab9c5" }
-        contentItem: RowLayout {
-            id: viewOptions
-            spacing: root.panelPadding
-            Repeater {
-                model: [4, 5]
-                CameraControlButton {
-                    required property int modelData
-                    objectName: "view_" + modelData
-                    Layout.fillWidth: true
-                    Layout.preferredWidth: 1
-                    implicitHeight: root.actionHeight * 1.45
-                    iconName: modelData === 4 ? "payloadRouke" : "camera"
-                    caption: text
-                    text: modelData === 4 ? "LR1" : "OV2735"
-                    checked: Boolean(root.manager && root.manager.viewKnown && root.manager.viewType === modelData)
-                    enabled: root.canControl
-                    onClicked: { root.manager.setView(modelData); viewMenu.close() }
-                }
-            }
-        }
-    }
     // The flight-view host constrains and scrolls this complete two-column panel.
     GridLayout {
         id: controls
@@ -190,6 +142,7 @@ Rectangle {
         columnSpacing: root.itemSpacing
         rowSpacing: root.itemSpacing
         Item {
+            visible: root.showConnectionStatus
             Layout.row: 0
             Layout.column: 0
             Layout.columnSpan: 2
@@ -198,33 +151,29 @@ Rectangle {
             Rectangle {
                 anchors.centerIn: parent
                 width: 6; height: 6; radius: 3
-                color: !root.online ? "#8795a3" : root.manager.pending ? "#96621d" : "#176b83"
+                color: !root.online ? "#8795a3" : root.manager.pending ? "#96621d" : "#187653"
             }
             CameraControlToolTip {
-                visible: stateMouse.containsMouse
+                visible: stateMouse.visible && stateMouse.containsMouse
                 text: root.online && root.manager.pending ? qsTr("Waiting for payload")
                                      : root.online ? qsTr("Rouke connected") : qsTr("Awaiting payload response")
             }
             MouseArea { id: stateMouse; anchors.fill: parent; hoverEnabled: true }
         }
         CameraControlButton {
-            id: viewButton
             objectName: "viewButton"
             Layout.row: 1
             Layout.column: 0
             Layout.preferredWidth: root.cellWidth
-            Layout.preferredHeight: root.actionHeight * 1.3
+            Layout.preferredHeight: root.actionHeight * 1.1
             Layout.alignment: Qt.AlignHCenter | Qt.AlignTop
             iconName: "switch"
             text: qsTr("Switch camera")
-            caption: root.manager && root.manager.viewKnown ? (root.manager.viewType === 4 ? "LR1" : "OV2735") : "—"
-            menuIndicator: true
-            checked: viewMenu.visible
+            caption: root.online && root.manager.viewType === 5 ? "OV" : "LR1"
             enabled: root.canControl
             onClicked: {
                 settingsPopup.close()
-                if (viewMenu.visible || Date.now() - root.viewClosedAt < 160) viewMenu.close()
-                else viewMenu.open()
+                root.manager.switchView()
             }
         }
         CameraControlButton {
@@ -232,7 +181,7 @@ Rectangle {
             Layout.row: 1
             Layout.column: 1
             Layout.preferredWidth: root.cellWidth
-            Layout.preferredHeight: root.actionHeight
+            Layout.preferredHeight: root.actionHeight * 1.1
             Layout.alignment: Qt.AlignHCenter | Qt.AlignTop
             iconName: "center"
             text: qsTr("Center")
@@ -265,7 +214,6 @@ Rectangle {
             enabled: root.available
             muted: !root.online
             onClicked: {
-                viewMenu.close()
                 if (settingsPopup.visible || Date.now() - root.settingsClosedAt < 160) settingsPopup.close()
                 else settingsPopup.showSettings()
             }
@@ -292,7 +240,7 @@ Rectangle {
             readonly property color iconColor: !enabled ? "#8795a3" : videoMouseArea.pressed ? "#152733"
                                                : root.recordingSessionCapturing ? "#c73d4d"
                                                : root.recordingSessionFailed || root.recordingSessionPending ? "#96621d"
-                                               : videoMouseArea.containsMouse ? "#176b83" : "#152733"
+                                               : videoMouseArea.containsMouse ? "#44545f" : "#152733"
             readonly property string text: root.recordingSessionVisualActive ? qsTr("Stop recording") : qsTr("Start recording")
             readonly property string statusText: root.recordingSessionPending && !root.recordingSessionCapturing
                                                  ? "..."
@@ -318,7 +266,7 @@ Rectangle {
                     width: recordButton.width
                     height: root.recordingActionSize
                     radius: ScreenTools.defaultFontPixelHeight * 0.4
-                    color: videoMouseArea.pressed ? "#c5e1e9" : "transparent"
+                    color: videoMouseArea.pressed ? "#cdd5db" : "transparent"
                     border.width: 0
                     Behavior on color { ColorAnimation { duration: 100 } }
                     CameraControlIcon {
@@ -350,7 +298,7 @@ Rectangle {
             Accessible.role: Accessible.Button
             Accessible.name: text
             CameraControlToolTip {
-                visible: videoMouseArea.containsMouse && !videoMouseArea.pressed
+                visible: videoMouseArea.visible && videoMouseArea.containsMouse && !videoMouseArea.pressed
                 text: recordButton.text
             }
             MouseArea {
@@ -379,13 +327,7 @@ Rectangle {
             Layout.column: 0
             Layout.columnSpan: 2
             Layout.fillWidth: true
-            Layout.preferredHeight: ScreenTools.defaultFontPixelHeight * 0.6
-            Rectangle {
-                anchors.centerIn: parent
-                width: parent.width * 0.65
-                height: 1
-                color: "#80aab8c2"
-            }
+            Layout.preferredHeight: ScreenTools.defaultFontPixelHeight * 0.08
         }
         CaptureModeButton {
             objectName: "tofPhotoModeButton"
@@ -399,7 +341,7 @@ Rectangle {
             objectName: "manualPhotoModeButton"
             Layout.column: 1
             captureMode: 0
-            iconName: "camera"
+            iconName: "manual"
             text: qsTr("Switch to manual capture")
             caption: qsTr("Manual")
         }

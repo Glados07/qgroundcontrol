@@ -46,6 +46,8 @@ public:
     QString lastError() const { return _lastError.isEmpty() ? _gimbalError : _lastError; }
     quint16 boundPort() const { return _socket.localPort(); }
     bool gimbalCenterPending() const { return _gimbalCenterPending; }
+    // Command acknowledgement only; this does not report the gimbal's position.
+    QString gimbalCenterStatus() const { return _gimbalCenterStatus; }
     // Values acknowledged by writes or explicitly reported by reads in this
     // endpoint session. Reads cannot prove which transaction produced a report.
     // Missing keys represent unknown values.
@@ -81,6 +83,7 @@ public:
 
     bool takePhoto();
     bool setRecording(bool recording);
+    bool switchView();
     bool setView(int viewType);
     bool autoFocus();
     bool setCameraParameter(const QString &key, const QVariant &value);
@@ -199,11 +202,13 @@ private:
     bool _recordingKnown = false;
     int _viewType = 4;
     bool _viewKnown = false;
+    int _viewRetryTarget = 0;
     int _photoCount = 0;
     int _discoveredPayloadAddress = -1;
     QString _lastError;
     QString _gimbalError;
     bool _gimbalCenterPending = false;
+    QString _gimbalCenterStatus = QStringLiteral("idle");
     bool _speedMayBeActive = false;
     bool _speedErrorNotified = false;
     QString _pendingCommand;

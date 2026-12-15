@@ -1,0 +1,211 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1192pt" height="675pt" viewBox="0.00 0.00 1192.00 675.00" role="img" aria-label="Viewer3D 地图源选择与场景生成">
+<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(12.96 661.56)">
+<title>Diagram</title>
+<polygon fill="white" stroke="none" points="-12.96,12.96 -12.96,-661.56 1178.96,-661.56 1178.96,12.96 -12.96,12.96" />
+<g id="clust1" class="cluster">
+<title>cluster_system</title>
+<polygon fill="white" stroke="#111111" stroke-width="1.8" stroke-dasharray="5,2" points="8,-8 8,-640.6 1158,-640.6 1158,-8 8,-8" />
+
+</g>
+<g id="clust2" class="cluster">
+<title>cluster_view_lifecycle</title>
+<polygon fill="white" stroke="#555555" stroke-dasharray="5,2" points="28,-315.6 28,-587 407,-587 407,-315.6 28,-315.6" />
+
+</g>
+<g id="clust5" class="cluster">
+<title>cluster_map_sources</title>
+<polygon fill="white" stroke="#555555" stroke-dasharray="5,2" points="28,-164 28,-307.6 669,-307.6 669,-164 28,-164" />
+
+</g>
+<g id="clust6" class="cluster">
+<title>cluster_georeference</title>
+<polygon fill="white" stroke="#555555" stroke-dasharray="5,2" points="689,-171.8 689,-451.4 1138,-451.4 1138,-171.8 689,-171.8" />
+
+</g>
+<g id="clust7" class="cluster">
+<title>cluster_scene_output</title>
+<polygon fill="white" stroke="#555555" stroke-dasharray="5,2" points="571,-28 571,-156 741,-156 741,-28 571,-28" />
+
+</g>
+
+<g id="edge1" class="edge">
+<title>S-&gt;V</title>
+<path fill="none" stroke="#171717" d="M191.96,-500C191.96,-500 212.01,-500 212.01,-500" />
+<polygon fill="#171717" stroke="#171717" points="212.01,-501.93 217.51,-500 212.01,-498.08 212.01,-501.93" />
+</g>
+
+<g id="edge2" class="edge">
+<title>V-&gt;L</title>
+<path fill="none" stroke="#171717" d="M231.5,-467.46C231.5,-467.46 231.5,-403.39 231.5,-403.39" />
+<polygon fill="#171717" stroke="#171717" points="233.43,-403.39 231.5,-397.89 229.58,-403.39 233.43,-403.39" />
+</g>
+
+<g id="edge3" class="edge">
+<title>L-&gt;G</title>
+<path fill="none" stroke="#171717" d="M243.8,-364C243.8,-364 264.34,-364 264.34,-364" />
+<polygon fill="#171717" stroke="#171717" points="264.34,-365.93 269.84,-364 264.34,-362.08 264.34,-365.93" />
+</g>
+
+<g id="edge4" class="edge">
+<title>G-&gt;W</title>
+<path fill="none" stroke="#171717" d="M306.83,-331.85 L306.83,-329.93 L207.62,-329.93 L207.62,-265.56 L133.00,-265.56 L133.00,-259.56" />
+<polygon fill="#171717" stroke="#171717" points="134.93,-259.56 133,-254.06 131.08,-259.56 134.93,-259.56" />
+
+
+</g>
+
+<g id="edge5" class="edge">
+<title>G-&gt;E</title>
+<path fill="none" stroke="#171717" d="M342.67,-331.73C342.67,-331.73 342.67,-267.34 342.67,-267.34" />
+<polygon fill="#171717" stroke="#171717" points="344.59,-267.34 342.67,-261.84 340.74,-267.34 344.59,-267.34" />
+
+
+</g>
+
+<g id="edge6" class="edge">
+<title>G-&gt;O</title>
+<path fill="none" stroke="#171717" d="M384.75,-331.68C384.75,-289.23 384.75,-220 384.75,-220 384.75,-220 398.71,-220 398.71,-220" />
+<polygon fill="#171717" stroke="#171717" points="398.71,-221.93 404.21,-220 398.71,-218.08 398.71,-221.93" />
+
+
+</g>
+
+<g id="edge7" class="edge">
+<title>E-&gt;Q</title>
+<path fill="none" stroke="#171717" d="M378.41,-184.00 L384.41,-184.00 L384.41,-121.70 L609.17,-121.70 L609.17,-115.70" />
+<polygon fill="#171717" stroke="#171717" points="611.09,-115.7 609.17,-110.2 607.24,-115.7 611.09,-115.7" />
+</g>
+
+<g id="edge8" class="edge">
+<title>O-&gt;Q</title>
+<path fill="none" stroke="#171717" d="M630.83,-187.93 L630.83,-181.93 L687.00,-181.93 L687.00,-121.58 L630.83,-121.58 L630.83,-115.58" />
+<polygon fill="#171717" stroke="#171717" points="632.76,-115.58 630.83,-110.08 628.91,-115.58 632.76,-115.58" />
+</g>
+
+<g id="edge11" class="edge">
+<title>B-&gt;C</title>
+<path fill="none" stroke="#171717" d="M967.33,-331.68C967.33,-289.23 967.33,-220 967.33,-220 967.33,-220 864.79,-220 864.79,-220" />
+<polygon fill="#171717" stroke="#171717" points="864.79,-218.08 859.29,-220 864.79,-221.93 864.79,-218.08" />
+</g>
+
+<g id="edge9" class="edge">
+<title>B-&gt;Q</title>
+<path fill="none" stroke="#171717" d="M1044.67,-331.8C1044.67,-256.65 1044.67,-76 1044.67,-76 1044.67,-76 731.16,-76 731.16,-76" />
+<polygon fill="#171717" stroke="#171717" points="731.16,-74.08 725.66,-76 731.16,-77.93 731.16,-74.08" />
+</g>
+
+<g id="edge10" class="edge">
+<title>P-&gt;C</title>
+<path fill="none" stroke="#171717" d="M784,-323.94C784,-323.94 784,-259.33 784,-259.33" />
+<polygon fill="#171717" stroke="#171717" points="785.93,-259.33 784,-253.83 782.08,-259.33 785.93,-259.33" />
+</g>
+
+<g id="edge12" class="edge">
+<title>C-&gt;Q</title>
+<path fill="none" stroke="#171717" d="M717.25,-187.93C717.25,-187.93 717.25,-115.58 717.25,-115.58" />
+<polygon fill="#171717" stroke="#171717" points="719.18,-115.58 717.25,-110.08 715.33,-115.58 719.18,-115.58" />
+</g>
+
+<g id="node1" class="node">
+<title>S</title>
+<polygon fill="white" stroke="none" points="44,-459.4 44,-539.8 192,-539.8 192,-459.4 44,-459.4" />
+<polygon fill="#111111" stroke="#111111" points="44,-505.6 44,-505.6 192,-505.6 192,-505.6 44,-505.6" />
+<polygon fill="none" stroke="#111111" points="44,-459.4 44,-539.8 192,-539.8 192,-459.4 44,-459.4" />
+<text xml:space="preserve" text-anchor="middle" x="118" y="-518.4" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="64" lengthAdjust="spacingAndGlyphs">三维设置</text>
+<text xml:space="preserve" text-anchor="middle" x="118" y="-485.6" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="123.5" lengthAdjust="spacingAndGlyphs">Viewer3D Settings /</text>
+<text xml:space="preserve" text-anchor="middle" x="118" y="-470" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="25.492" lengthAdjust="spacingAndGlyphs">Fact</text>
+</g>
+
+<g id="node2" class="node">
+<title>V</title>
+<polygon fill="white" stroke="none" points="219,-467.2 219,-532 367,-532 367,-467.2 219,-467.2" />
+<polygon fill="#111111" stroke="#111111" points="219,-497.8 219,-497.8 367,-497.8 367,-497.8 219,-497.8" />
+<polygon fill="none" stroke="#111111" points="219,-467.2 219,-532 367,-532 367,-467.2 219,-467.2" />
+<text xml:space="preserve" text-anchor="middle" x="293" y="-510.6" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="96" lengthAdjust="spacingAndGlyphs">打开三维视图</text>
+<text xml:space="preserve" text-anchor="middle" x="293" y="-477.8" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="123.234" lengthAdjust="spacingAndGlyphs">Viewer3D.qml open</text>
+</g>
+
+<g id="node3" class="node">
+<title>L</title>
+<polygon fill="white" stroke="none" points="44,-331.6 44,-396.4 244,-396.4 244,-331.6 44,-331.6" />
+<polygon fill="#111111" stroke="#111111" points="44,-362.2 44,-362.2 244,-362.2 244,-362.2 44,-362.2" />
+<polygon fill="none" stroke="#111111" points="44,-331.6 44,-396.4 244,-396.4 244,-331.6 44,-331.6" />
+<text xml:space="preserve" text-anchor="middle" x="144" y="-375" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="112" lengthAdjust="spacingAndGlyphs">创建后端与视图</text>
+<text xml:space="preserve" text-anchor="middle" x="144" y="-342.2" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="175.246" lengthAdjust="spacingAndGlyphs">创建 Manager 与视图 Loader</text>
+</g>
+
+<g id="node4" class="node">
+<title>G</title>
+<polygon fill="white" stroke="none" points="271,-331.6 271,-396.4 391,-396.4 391,-331.6 271,-331.6" />
+<polygon fill="#111111" stroke="#111111" points="271,-362.2 271,-362.2 391,-362.2 391,-362.2 271,-362.2" />
+<polygon fill="none" stroke="#111111" points="271,-331.6 271,-396.4 391,-396.4 391,-331.6 271,-331.6" />
+<text xml:space="preserve" text-anchor="middle" x="331" y="-375" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="96" lengthAdjust="spacingAndGlyphs">选择地图来源</text>
+<text xml:space="preserve" text-anchor="middle" x="331" y="-342.2" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="65" lengthAdjust="spacingAndGlyphs">地图源选择</text>
+</g>
+
+<g id="node5" class="node">
+<title>W</title>
+<polygon fill="white" stroke="none" points="44,-187.8 44,-252.6 222,-252.6 222,-187.8 44,-187.8" />
+<polygon fill="#111111" stroke="#111111" points="44,-218.4 44,-218.4 222,-218.4 222,-218.4 44,-218.4" />
+<polygon fill="none" stroke="#111111" points="44,-187.8 44,-252.6 222,-252.6 222,-187.8 44,-187.8" />
+<text xml:space="preserve" text-anchor="middle" x="133" y="-231.2" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="96" lengthAdjust="spacingAndGlyphs">在线三维地图</text>
+<text xml:space="preserve" text-anchor="middle" x="133" y="-198.4" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="153.246" lengthAdjust="spacingAndGlyphs">WebEngine 在线三维页面</text>
+</g>
+
+<g id="node6" class="node">
+<title>E</title>
+<polygon fill="white" stroke="none" points="249.5,-180 249.5,-260.4 378.5,-260.4 378.5,-180 249.5,-180" />
+<polygon fill="#111111" stroke="#111111" points="249.5,-226.2 249.5,-226.2 378.5,-226.2 378.5,-226.2 249.5,-226.2" />
+<polygon fill="none" stroke="#111111" points="249.5,-180 249.5,-260.4 378.5,-260.4 378.5,-180 249.5,-180" />
+<text xml:space="preserve" text-anchor="middle" x="314" y="-239" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="96" lengthAdjust="spacingAndGlyphs">外部模型装载</text>
+<text xml:space="preserve" text-anchor="middle" x="314" y="-206.2" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="104.746" lengthAdjust="spacingAndGlyphs">RuntimeLoader /</text>
+<text xml:space="preserve" text-anchor="middle" x="314" y="-190.6" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="60.746" lengthAdjust="spacingAndGlyphs">Loader3D</text>
+</g>
+
+<g id="node7" class="node">
+<title>O</title>
+<polygon fill="white" stroke="none" points="405.5,-187.8 405.5,-252.6 652.5,-252.6 652.5,-187.8 405.5,-187.8" />
+<polygon fill="#111111" stroke="#111111" points="405.5,-218.4 405.5,-218.4 652.5,-218.4 652.5,-218.4 405.5,-218.4" />
+<polygon fill="none" stroke="#111111" points="405.5,-187.8 405.5,-252.6 652.5,-252.6 652.5,-187.8 405.5,-187.8" />
+<text xml:space="preserve" text-anchor="middle" x="529" y="-231.2" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="112" lengthAdjust="spacingAndGlyphs">建筑与地表生成</text>
+<text xml:space="preserve" text-anchor="middle" x="529" y="-198.4" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="222.488" lengthAdjust="spacingAndGlyphs">OsmParserThread → 建筑及地表网格</text>
+</g>
+
+<g id="node8" class="node">
+<title>B</title>
+<polygon fill="white" stroke="none" points="890,-331.6 890,-396.4 1122,-396.4 1122,-331.6 890,-331.6" />
+<polygon fill="#111111" stroke="#111111" points="890,-362.2 890,-362.2 1122,-362.2 1122,-362.2 890,-362.2" />
+<polygon fill="none" stroke="#111111" points="890,-331.6 890,-396.4 1122,-396.4 1122,-331.6 890,-331.6" />
+<text xml:space="preserve" text-anchor="middle" x="1006" y="-375" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="80" lengthAdjust="spacingAndGlyphs">地理参考点</text>
+<text xml:space="preserve" text-anchor="middle" x="1006" y="-342.2" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="207.996" lengthAdjust="spacingAndGlyphs">Viewer3DQmlBackend 地理参考点</text>
+</g>
+
+<g id="node9" class="node">
+<title>P</title>
+<polygon fill="white" stroke="none" points="705.5,-323.8 705.5,-404.2 862.5,-404.2 862.5,-323.8 705.5,-323.8" />
+<polygon fill="#111111" stroke="#111111" points="705.5,-370 705.5,-370 862.5,-370 862.5,-370 705.5,-370" />
+<polygon fill="none" stroke="#111111" points="705.5,-323.8 705.5,-404.2 862.5,-404.2 862.5,-323.8 705.5,-323.8" />
+<text xml:space="preserve" text-anchor="middle" x="784" y="-382.8" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="112" lengthAdjust="spacingAndGlyphs">车辆与任务数据</text>
+<text xml:space="preserve" text-anchor="middle" x="784" y="-350" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="54.484" lengthAdjust="spacingAndGlyphs">Vehicle /</text>
+<text xml:space="preserve" text-anchor="middle" x="784" y="-334.4" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="132.496" lengthAdjust="spacingAndGlyphs">PlanMasterController</text>
+</g>
+
+<g id="node10" class="node">
+<title>C</title>
+<polygon fill="white" stroke="none" points="710,-187.8 710,-252.6 858,-252.6 858,-187.8 710,-187.8" />
+<polygon fill="#111111" stroke="#111111" points="710,-218.4 710,-218.4 858,-218.4 858,-218.4 710,-218.4" />
+<polygon fill="none" stroke="#111111" points="710,-187.8 710,-252.6 858,-252.6 858,-187.8 710,-187.8" />
+<text xml:space="preserve" text-anchor="middle" x="784" y="-231.2" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="96" lengthAdjust="spacingAndGlyphs">地理坐标转换</text>
+<text xml:space="preserve" text-anchor="middle" x="784" y="-198.4" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="123.75" lengthAdjust="spacingAndGlyphs">WGS84 → 局部 ENU</text>
+</g>
+
+<g id="node11" class="node">
+<title>Q</title>
+<polygon fill="white" stroke="none" points="587.5,-44 587.5,-108.8 724.5,-108.8 724.5,-44 587.5,-44" />
+<polygon fill="#111111" stroke="#111111" points="587.5,-74.6 587.5,-74.6 724.5,-74.6 724.5,-74.6 587.5,-74.6" />
+<polygon fill="none" stroke="#111111" points="587.5,-44 587.5,-108.8 724.5,-108.8 724.5,-44 587.5,-44" />
+<text xml:space="preserve" text-anchor="middle" x="656" y="-87.4" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="96" lengthAdjust="spacingAndGlyphs">合成三维场景</text>
+<text xml:space="preserve" text-anchor="middle" x="656" y="-54.6" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="112.75" lengthAdjust="spacingAndGlyphs">共同 Quick3D 场景</text>
+</g>
+<g class="diagram-headings"><rect x="15" y="-637.4" width="278.5" height="23.5" fill="white" /><text xml:space="preserve" text-anchor="start" x="18" y="-619.4" font-family="Microsoft YaHei" font-weight="bold" font-size="18.00" textLength="272.5" lengthAdjust="spacingAndGlyphs">Viewer3D 地图源选择与场景生成</text><rect x="35" y="-584.1" width="118" height="21.75" fill="white" /><text xml:space="preserve" text-anchor="start" x="38" y="-567.6" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" textLength="112" lengthAdjust="spacingAndGlyphs">配置与视图装载</text><rect x="35" y="-304.7" width="102" height="21.75" fill="white" /><text xml:space="preserve" text-anchor="start" x="38" y="-288.2" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" textLength="96" lengthAdjust="spacingAndGlyphs">地图内容来源</text><rect x="696" y="-448.5" width="150" height="21.75" fill="white" /><text xml:space="preserve" text-anchor="start" x="699" y="-432" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" textLength="144" lengthAdjust="spacingAndGlyphs">地理数据与坐标转换</text><rect x="578" y="-153.1" width="102" height="21.75" fill="white" /><text xml:space="preserve" text-anchor="start" x="581" y="-136.6" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" textLength="96" lengthAdjust="spacingAndGlyphs">三维场景输出</text></g><g class="wire-labels"><g data-edge="G-&gt;W" transform="translate(12 4)"><polygon fill="white" stroke="none" points="132.62,-307.6 132.62,-328 187.62,-328 187.62,-307.6 132.62,-307.6" /><text xml:space="preserve" text-anchor="middle" x="160.12" y="-313" font-family="Microsoft YaHei" font-size="12.00" fill="#111111" textLength="42.25" lengthAdjust="spacingAndGlyphs">Google</text></g><g data-edge="G-&gt;E"><polygon fill="white" stroke="none" points="282.67,-299.54 282.67,-319.94 342.67,-319.94 342.67,-299.54 282.67,-299.54" /><text xml:space="preserve" text-anchor="middle" x="312.67" y="-304.94" font-family="Microsoft YaHei" font-size="12.00" fill="#111111" textLength="48" lengthAdjust="spacingAndGlyphs">外部模型</text></g><g data-edge="G-&gt;O"><polygon fill="white" stroke="none" points="343.75,-268.86 343.75,-289.26 384.75,-289.26 384.75,-268.86 343.75,-268.86" /><text xml:space="preserve" text-anchor="middle" x="364.25" y="-274.26" font-family="Microsoft YaHei" font-size="12.00" fill="#111111" textLength="28.5" lengthAdjust="spacingAndGlyphs">OSM</text></g></g></g>
+</svg>

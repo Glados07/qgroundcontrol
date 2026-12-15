@@ -1,0 +1,33 @@
+// Editable source for 12-recording-lifecycle.svg
+// Render with Graphviz: dot -Tsvg 12-recording-lifecycle.dot -o 12-recording-lifecycle.svg
+digraph Diagram {
+graph [rankdir=TB, bgcolor="white", splines=ortho, nodesep=0.38, ranksep=0.58, pad=0.18, compound=true, outputorder=edgesfirst, fontname="Microsoft YaHei", fontsize=18, forcelabels=true];
+node [shape=plain, fontname="Microsoft YaHei", fontcolor="#111111", color="#111111"];
+edge [color="#171717", penwidth=1, arrowsize=0.55, fontname="Microsoft YaHei", fontsize=12, fontcolor="#111111"];
+subgraph cluster_system {
+graph [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2" WIDTH="246"><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="18"><B>本地录像生命周期与成品发布</B></FONT></TD></TR></TABLE>>, labelloc=t, labeljust=l, style="dashed", color="#111111", penwidth=1.8, margin=20];
+subgraph cluster_entry {
+graph [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2" WIDTH="124"><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="16"><B>录像入口与待机</B></FONT></TD></TR></TABLE>>, labelloc=t, labeljust=l, style="dashed", color="#555555", penwidth=1, fontsize=16, margin=16];
+Start [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="120" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="118" CELLPADDING="7"><FONT POINT-SIZE="16"><B>进入录像管理</B></FONT></TD></TR><HR/><TR><TD WIDTH="118" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">初始状态</FONT></TD></TR></TABLE>>];
+Idle [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="120" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="118" CELLPADDING="7"><FONT POINT-SIZE="16"><B>等待录像操作</B></FONT></TD></TR><HR/><TR><TD WIDTH="118" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">Idle</FONT></TD></TR></TABLE>>];
+}
+subgraph cluster_capture {
+graph [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2" WIDTH="124"><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="16"><B>启动与码流录制</B></FONT></TD></TR></TABLE>>, labelloc=t, labeljust=l, style="dashed", color="#555555", penwidth=1, fontsize=16, margin=16];
+Starting [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="168" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="166" CELLPADDING="7"><FONT POINT-SIZE="16"><B>建立文件并启动录制</B></FONT></TD></TR><HR/><TR><TD WIDTH="166" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">Starting</FONT></TD></TR></TABLE>>];
+Recording [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="152" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="150" CELLPADDING="7"><FONT POINT-SIZE="16"><B>持续录制视频码流</B></FONT></TD></TR><HR/><TR><TD WIDTH="150" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">Recording</FONT></TD></TR></TABLE>>];
+}
+subgraph cluster_finish {
+graph [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2" WIDTH="156"><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="16"><B>停止收尾与成品发布</B></FONT></TD></TR></TABLE>>, labelloc=t, labeljust=l, style="dashed", color="#555555", penwidth=1, fontsize=16, margin=16];
+Stopping [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="168" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="166" CELLPADDING="7"><FONT POINT-SIZE="16"><B>停止录制并关闭文件</B></FONT></TD></TR><HR/><TR><TD WIDTH="166" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">Stopping</FONT></TD></TR></TABLE>>];
+Completed [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="120" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="118" CELLPADDING="7"><FONT POINT-SIZE="16"><B>发布录像成品</B></FONT></TD></TR><HR/><TR><TD WIDTH="118" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">Completed</FONT></TD></TR></TABLE>>];
+}
+}
+Start -> Idle;
+Idle -> Starting [xlabel=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3" WIDTH="176" BGCOLOR="white"><TR><TD><FONT POINT-SIZE="12">开始意图 + 流可用 + 创建文件</FONT></TD></TR></TABLE>>];
+Starting -> Recording [xlabel=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3" WIDTH="120" BGCOLOR="white"><TR><TD><FONT POINT-SIZE="12">匹配文件的启动成功</FONT></TD></TR></TABLE>>];
+Starting -> Stopping [xlabel=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3" WIDTH="168" BGCOLOR="white"><TR><TD><FONT POINT-SIZE="12">已取消后收到迟到的启动成功</FONT></TD></TR></TABLE>>];
+Starting -> Idle [xlabel=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3" WIDTH="60" BGCOLOR="white"><TR><TD><FONT POINT-SIZE="12">启动失败</FONT></TD></TR></TABLE>>];
+Recording -> Stopping [xlabel=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3" WIDTH="93" BGCOLOR="white"><TR><TD><FONT POINT-SIZE="12">用户停止 /<BR/>关闭本地开关 /<BR/>断流 /<BR/>退出</FONT></TD></TR></TABLE>>];
+Stopping -> Completed [xlabel=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3" WIDTH="169" BGCOLOR="white"><TR><TD><FONT POINT-SIZE="12">receiver 确认结束并关闭文件</FONT></TD></TR></TABLE>>];
+Completed -> Idle [xlabel=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3" WIDTH="144" BGCOLOR="white"><TR><TD><FONT POINT-SIZE="12">发布成品并清理本段状态</FONT></TD></TR></TABLE>>];
+}

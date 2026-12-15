@@ -1,0 +1,47 @@
+// Editable source for 02-viewer3d-loading.svg
+// Render with Graphviz: dot -Tsvg 02-viewer3d-loading.dot -o 02-viewer3d-loading.svg
+digraph Diagram {
+graph [rankdir=TB, bgcolor="white", splines=ortho, nodesep=0.38, ranksep=0.58, pad=0.18, compound=true, outputorder=edgesfirst, fontname="Microsoft YaHei", fontsize=18, forcelabels=true];
+node [shape=plain, fontname="Microsoft YaHei", fontcolor="#111111", color="#111111"];
+edge [color="#171717", penwidth=1, arrowsize=0.55, fontname="Microsoft YaHei", fontsize=12, fontcolor="#111111"];
+subgraph cluster_system {
+graph [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2" WIDTH="285"><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="18"><B>Viewer3D 地图源选择与场景生成</B></FONT></TD></TR></TABLE>>, labelloc=t, labeljust=l, style="dashed", color="#111111", penwidth=1.8, margin=20];
+subgraph cluster_view_lifecycle {
+graph [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2" WIDTH="124"><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="16"><B>配置与视图装载</B></FONT></TD></TR></TABLE>>, labelloc=t, labeljust=l, style="dashed", color="#555555", penwidth=1, fontsize=16, margin=16];
+S [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="148" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="146" CELLPADDING="7"><FONT POINT-SIZE="16"><B>三维设置</B></FONT></TD></TR><HR/><TR><TD WIDTH="146" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">Viewer3D Settings /<BR/>Fact</FONT></TD></TR></TABLE>>];
+V [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="148" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="146" CELLPADDING="7"><FONT POINT-SIZE="16"><B>打开三维视图</B></FONT></TD></TR><HR/><TR><TD WIDTH="146" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">Viewer3D.qml open</FONT></TD></TR></TABLE>>];
+L [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="200" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="198" CELLPADDING="7"><FONT POINT-SIZE="16"><B>创建后端与视图</B></FONT></TD></TR><HR/><TR><TD WIDTH="198" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">创建 Manager 与视图 Loader</FONT></TD></TR></TABLE>>];
+G [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="120" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="118" CELLPADDING="7"><FONT POINT-SIZE="16"><B>选择地图来源</B></FONT></TD></TR><HR/><TR><TD WIDTH="118" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">地图源选择</FONT></TD></TR></TABLE>>];
+{rank=same; S; V;}
+{rank=same; L; G;}
+}
+subgraph cluster_map_sources {
+graph [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2" WIDTH="108"><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="16"><B>地图内容来源</B></FONT></TD></TR></TABLE>>, labelloc=t, labeljust=l, style="dashed", color="#555555", penwidth=1, fontsize=16, margin=16];
+W [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="178" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="176" CELLPADDING="7"><FONT POINT-SIZE="16"><B>在线三维地图</B></FONT></TD></TR><HR/><TR><TD WIDTH="176" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">WebEngine 在线三维页面</FONT></TD></TR></TABLE>>];
+E [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="129" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="127" CELLPADDING="7"><FONT POINT-SIZE="16"><B>外部模型装载</B></FONT></TD></TR><HR/><TR><TD WIDTH="127" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">RuntimeLoader /<BR/>Loader3D</FONT></TD></TR></TABLE>>];
+O [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="247" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="245" CELLPADDING="7"><FONT POINT-SIZE="16"><B>建筑与地表生成</B></FONT></TD></TR><HR/><TR><TD WIDTH="245" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">OsmParserThread → 建筑及地表网格</FONT></TD></TR></TABLE>>];
+}
+subgraph cluster_georeference {
+graph [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2" WIDTH="156"><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="16"><B>地理数据与坐标转换</B></FONT></TD></TR></TABLE>>, labelloc=t, labeljust=l, style="dashed", color="#555555", penwidth=1, fontsize=16, margin=16];
+B [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="232" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="230" CELLPADDING="7"><FONT POINT-SIZE="16"><B>地理参考点</B></FONT></TD></TR><HR/><TR><TD WIDTH="230" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">Viewer3DQmlBackend 地理参考点</FONT></TD></TR></TABLE>>];
+P [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="157" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="155" CELLPADDING="7"><FONT POINT-SIZE="16"><B>车辆与任务数据</B></FONT></TD></TR><HR/><TR><TD WIDTH="155" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">Vehicle /<BR/>PlanMasterController</FONT></TD></TR></TABLE>>];
+C [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="148" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="146" CELLPADDING="7"><FONT POINT-SIZE="16"><B>地理坐标转换</B></FONT></TD></TR><HR/><TR><TD WIDTH="146" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">WGS84 → 局部 ENU</FONT></TD></TR></TABLE>>];
+}
+subgraph cluster_scene_output {
+graph [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2" WIDTH="108"><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="16"><B>三维场景输出</B></FONT></TD></TR></TABLE>>, labelloc=t, labeljust=l, style="dashed", color="#555555", penwidth=1, fontsize=16, margin=16];
+Q [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="137" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="135" CELLPADDING="7"><FONT POINT-SIZE="16"><B>合成三维场景</B></FONT></TD></TR><HR/><TR><TD WIDTH="135" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">共同 Quick3D 场景</FONT></TD></TR></TABLE>>];
+}
+}
+S -> V;
+V -> L;
+L -> G;
+G -> W [xlabel=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3" WIDTH="55" BGCOLOR="white"><TR><TD><FONT POINT-SIZE="12">Google</FONT></TD></TR></TABLE>>];
+G -> E [xlabel=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3" WIDTH="60" BGCOLOR="white"><TR><TD><FONT POINT-SIZE="12">外部模型</FONT></TD></TR></TABLE>>];
+G -> O [xlabel=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3" WIDTH="41" BGCOLOR="white"><TR><TD><FONT POINT-SIZE="12">OSM</FONT></TD></TR></TABLE>>];
+E -> Q;
+O -> Q;
+B -> Q;
+P -> C;
+B -> C;
+C -> Q;
+}

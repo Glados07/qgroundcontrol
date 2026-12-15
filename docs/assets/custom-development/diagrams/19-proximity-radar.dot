@@ -1,0 +1,35 @@
+// Editable source for 19-proximity-radar.svg
+// Render with Graphviz: dot -Tsvg 19-proximity-radar.dot -o 19-proximity-radar.svg
+digraph Diagram {
+graph [rankdir=TB, bgcolor="white", splines=ortho, nodesep=0.38, ranksep=0.58, pad=0.18, compound=true, outputorder=edgesfirst, fontname="Microsoft YaHei", fontsize=18, forcelabels=true];
+node [shape=plain, fontname="Microsoft YaHei", fontcolor="#111111", color="#111111"];
+edge [color="#171717", penwidth=1, arrowsize=0.55, fontname="Microsoft YaHei", fontsize=12, fontcolor="#111111"];
+subgraph cluster_system {
+graph [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2" WIDTH="228"><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="18"><B>十方向距离测量与接近告警</B></FONT></TD></TR></TABLE>>, labelloc=t, labeljust=l, style="dashed", color="#111111", penwidth=1.8, margin=20];
+subgraph cluster_input {
+graph [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2" WIDTH="188"><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="16"><B>距离消息接收与单位换算</B></FONT></TD></TR></TABLE>>, labelloc=t, labeljust=l, style="dashed", color="#555555", penwidth=1, fontsize=16, margin=16];
+M [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="213" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="211" CELLPADDING="7"><FONT POINT-SIZE="16"><B>距离遥测输入</B></FONT></TD></TR><HR/><TR><TD WIDTH="211" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">DISTANCE_SENSOR（ID 132）</FONT></TD></TR></TABLE>>];
+F [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="230" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="228" CELLPADDING="7"><FONT POINT-SIZE="16"><B>传感器数据映射</B></FONT></TD></TR><HR/><TR><TD WIDTH="228" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">VehicleDistanceSensorFactGroup</FONT></TD></TR></TABLE>>];
+C [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="196" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="194" CELLPADDING="7"><FONT POINT-SIZE="16"><B>厘米转换为米</B></FONT></TD></TR><HR/><TR><TD WIDTH="194" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">current_distance / 100 → 米</FONT></TD></TR></TABLE>>];
+{rank=same; M; F; C;}
+}
+subgraph cluster_model {
+graph [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2" WIDTH="156"><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="16"><B>方向模型与告警阈值</B></FONT></TD></TR></TABLE>>, labelloc=t, labeljust=l, style="dashed", color="#555555", penwidth=1, fontsize=16, margin=16];
+E [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="165" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="163" CELLPADDING="7"><FONT POINT-SIZE="16"><B>十方向共享模型</B></FONT></TD></TR><HR/><TR><TD WIDTH="163" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">十方向 entries 共享模型</FONT></TD></TR></TABLE>>];
+S [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="254" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="252" CELLPADDING="7"><FONT POINT-SIZE="16"><B>本地告警距离</B></FONT></TD></TR><HR/><TR><TD WIDTH="252" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">FlyView proximityRadarAlertDistance</FONT></TD></TR></TABLE>>];
+}
+subgraph cluster_ui {
+graph [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2" WIDTH="156"><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="16"><B>距离显示与参数编辑</B></FONT></TD></TR></TABLE>>, labelloc=t, labeljust=l, style="dashed", color="#555555", penwidth=1, fontsize=16, margin=16];
+T [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="128" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="126" CELLPADDING="7"><FONT POINT-SIZE="16"><B>聚合告警显示</B></FONT></TD></TR><HR/><TR><TD WIDTH="126" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">顶部聚合告警图标</FONT></TD></TR></TABLE>>];
+P [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="120" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="118" CELLPADDING="7"><FONT POINT-SIZE="16"><B>方向距离详情</B></FONT></TD></TR><HR/><TR><TD WIDTH="118" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">逐方向距离详情</FONT></TD></TR></TABLE>>];
+}
+}
+M -> F;
+F -> C;
+C -> E;
+E -> T;
+E -> P;
+S -> T;
+S -> P;
+P -> S [xlabel=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3" WIDTH="88" BGCOLOR="white"><TR><TD><FONT POINT-SIZE="12">编辑同一 Fact</FONT></TD></TR></TABLE>>];
+}

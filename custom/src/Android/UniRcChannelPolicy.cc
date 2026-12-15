@@ -79,6 +79,15 @@ UniRcChannelPolicy::Result UniRcChannelPolicy::linkLost()
     return result;
 }
 
+void UniRcChannelPolicy::noteCh10ZoomReset()
+{
+    // A held wheel must cross neutral before it can override the 1x target.
+    if (_zoomDirection != 0) {
+        _zoomArmed = false;
+        _zoomDirection = 0;
+    }
+}
+
 void UniRcChannelPolicy::reset()
 {
     _zoomArmed = false;

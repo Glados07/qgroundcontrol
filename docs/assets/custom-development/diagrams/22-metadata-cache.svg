@@ -1,0 +1,190 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="729pt" height="956pt" viewBox="0.00 0.00 729.00 956.00" role="img" aria-label="飞控说明资源缓存与联网更新">
+<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(12.96 942.96)">
+<title>Diagram</title>
+<polygon fill="white" stroke="none" points="-12.96,12.96 -12.96,-942.96 715.96,-942.96 715.96,12.96 -12.96,12.96" />
+<g id="clust1" class="cluster">
+<title>cluster_system</title>
+<polygon fill="white" stroke="#111111" stroke-width="1.8" stroke-dasharray="5,2" points="8,-8 8,-922 695,-922 695,-8 8,-8" />
+
+</g>
+<g id="clust2" class="cluster">
+<title>cluster_policy</title>
+<polygon fill="white" stroke="#555555" stroke-dasharray="5,2" points="70,-633.6 70,-868.4 322,-868.4 322,-633.6 70,-633.6" />
+
+</g>
+<g id="clust3" class="cluster">
+<title>cluster_cache</title>
+<polygon fill="white" stroke="#555555" stroke-dasharray="5,2" points="28,-377.6 28,-625.6 222,-625.6 222,-377.6 28,-377.6" />
+
+</g>
+<g id="clust4" class="cluster">
+<title>cluster_download</title>
+<polygon fill="white" stroke="#555555" stroke-dasharray="5,2" points="242,-164 242,-505.6 675,-505.6 675,-164 242,-164" />
+
+</g>
+<g id="clust5" class="cluster">
+<title>cluster_initialization</title>
+<polygon fill="white" stroke="#555555" stroke-dasharray="5,2" points="249,-28 249,-156 435,-156 435,-28 249,-28" />
+
+</g>
+
+<g id="edge1" class="edge">
+<title>A-&gt;B</title>
+<path fill="none" stroke="#171717" d="M196,-756.47C196,-756.47 196,-721.24 196,-721.24" />
+<polygon fill="#171717" stroke="#171717" points="197.93,-721.24 196,-715.74 194.08,-721.24 197.93,-721.24" />
+</g>
+
+<g id="edge2" class="edge">
+<title>B-&gt;C</title>
+<path fill="none" stroke="#171717" d="M170.75,-649.77 L170.75,-643.90 L222.75,-643.90 L222.75,-591.01 L170.75,-591.01 L170.75,-585.01" />
+<polygon fill="#171717" stroke="#171717" points="172.68,-585.01 170.75,-579.51 168.83,-585.01 172.68,-585.01" />
+
+
+</g>
+
+<g id="edge5" class="edge">
+<title>B-&gt;E</title>
+<path fill="none" stroke="#171717" d="M255.56,-682.00 L261.56,-682.00 L261.56,-613.39 L240.00,-613.39 L240.00,-471.18 L281.75,-471.18 L281.75,-465.18" />
+<polygon fill="#171717" stroke="#171717" points="283.68,-465.18 281.75,-459.68 279.83,-465.18 283.68,-465.18" />
+
+
+</g>
+
+<g id="edge3" class="edge">
+<title>C-&gt;D</title>
+<path fill="none" stroke="#171717" d="M133,-513.84C133,-513.84 133,-465.26 133,-465.26" />
+<polygon fill="#171717" stroke="#171717" points="134.93,-465.26 133,-459.76 131.08,-465.26 134.93,-465.26" />
+
+
+</g>
+
+<g id="edge4" class="edge">
+<title>C-&gt;E</title>
+<path fill="none" stroke="#171717" d="M201.25,-513.84C201.25,-478.3 201.25,-426 201.25,-426 201.25,-426 251.24,-426 251.24,-426" />
+<polygon fill="#171717" stroke="#171717" points="251.24,-427.93 256.74,-426 251.24,-424.08 251.24,-427.93" />
+
+
+</g>
+
+<g id="edge9" class="edge">
+<title>D-&gt;I</title>
+<path fill="none" stroke="#171717" d="M133,-393.7C133,-307.05 133,-76 133,-76 133,-76 258.05,-76 258.05,-76" />
+<polygon fill="#171717" stroke="#171717" points="258.05,-77.93 263.55,-76 258.05,-74.08 258.05,-77.93" />
+</g>
+
+<g id="edge6" class="edge">
+<title>E-&gt;F</title>
+<path fill="none" stroke="#171717" d="M323,-393.67C323,-393.67 323,-358.44 323,-358.44" />
+<polygon fill="#171717" stroke="#171717" points="324.93,-358.44 323,-352.94 321.08,-358.44 324.93,-358.44" />
+</g>
+
+<g id="edge7" class="edge">
+<title>F-&gt;G</title>
+<path fill="none" stroke="#171717" d="M342,-286.87C342,-286.87 342,-251.64 342,-251.64" />
+<polygon fill="#171717" stroke="#171717" points="343.93,-251.64 342,-246.14 340.08,-251.64 343.93,-251.64" />
+
+
+</g>
+
+<g id="edge8" class="edge">
+<title>F-&gt;H</title>
+<path fill="none" stroke="#171717" d="M415.95,-319C477.8,-319 556,-319 556,-319 556,-319 556,-251.69 556,-251.69" />
+<polygon fill="#171717" stroke="#171717" points="557.93,-251.69 556,-246.19 554.08,-251.69 557.93,-251.69" />
+
+
+</g>
+
+<g id="edge10" class="edge">
+<title>G-&gt;I</title>
+<path fill="none" stroke="#171717" d="M342.00,-180.17 L342.00,-174.17 L415.00,-174.17 L415.00,-121.41 L342.00,-121.41 L342.00,-115.41" />
+<polygon fill="#171717" stroke="#171717" points="343.93,-115.41 342,-109.91 340.08,-115.41 343.93,-115.41" />
+</g>
+
+<g id="edge11" class="edge">
+<title>H-&gt;I</title>
+<path fill="none" stroke="#171717" d="M556,-180.08C556,-139.74 556,-76 556,-76 556,-76 425.97,-76 425.97,-76" />
+<polygon fill="#171717" stroke="#171717" points="425.97,-74.08 420.47,-76 425.97,-77.93 425.97,-74.08" />
+</g>
+
+<g id="node1" class="node">
+<title>A</title>
+<polygon fill="white" stroke="none" points="86.5,-756.4 86.5,-821.2 305.5,-821.2 305.5,-756.4 86.5,-756.4" />
+<polygon fill="#111111" stroke="#111111" points="86.5,-787 86.5,-787 305.5,-787 305.5,-787 86.5,-787" />
+<polygon fill="none" stroke="#111111" points="86.5,-756.4 86.5,-821.2 305.5,-821.2 305.5,-756.4 86.5,-756.4" />
+<text xml:space="preserve" text-anchor="middle" x="196" y="-799.8" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="128" lengthAdjust="spacingAndGlyphs">读取资源会话配置</text>
+<text xml:space="preserve" text-anchor="middle" x="196" y="-767" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="195" lengthAdjust="spacingAndGlyphs">读取会话更新开关和飞控资源身份</text>
+</g>
+
+<g id="node2" class="node">
+<title>B</title>
+<polygon fill="white" stroke="none" points="136,-649.6 136,-714.4 256,-714.4 256,-649.6 136,-649.6" />
+<polygon fill="#111111" stroke="#111111" points="136,-680.2 136,-680.2 256,-680.2 256,-680.2 136,-680.2" />
+<polygon fill="none" stroke="#111111" points="136,-649.6 136,-714.4 256,-714.4 256,-649.6 136,-649.6" />
+<text xml:space="preserve" text-anchor="middle" x="196" y="-693" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="96" lengthAdjust="spacingAndGlyphs">确定更新模式</text>
+<text xml:space="preserve" text-anchor="middle" x="196" y="-660.2" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="58.25" lengthAdjust="spacingAndGlyphs">强制更新?</text>
+</g>
+
+<g id="node3" class="node">
+<title>C</title>
+<polygon fill="white" stroke="none" points="44.5,-513.6 44.5,-578.4 205.5,-578.4 205.5,-513.6 44.5,-513.6" />
+<polygon fill="#111111" stroke="#111111" points="44.5,-544.2 44.5,-544.2 205.5,-544.2 205.5,-544.2 44.5,-544.2" />
+<polygon fill="none" stroke="#111111" points="44.5,-513.6 44.5,-578.4 205.5,-578.4 205.5,-513.6 44.5,-513.6" />
+<text xml:space="preserve" text-anchor="middle" x="125" y="-557" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="96" lengthAdjust="spacingAndGlyphs">验证缓存内容</text>
+<text xml:space="preserve" text-anchor="middle" x="125" y="-524.2" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="136.25" lengthAdjust="spacingAndGlyphs">主或备用缓存校验通过?</text>
+</g>
+
+<g id="node4" class="node">
+<title>D</title>
+<polygon fill="white" stroke="none" points="69,-393.6 69,-458.4 197,-458.4 197,-393.6 69,-393.6" />
+<polygon fill="#111111" stroke="#111111" points="69,-424.2 69,-424.2 197,-424.2 197,-424.2 69,-424.2" />
+<polygon fill="none" stroke="#111111" points="69,-393.6 69,-458.4 197,-458.4 197,-393.6 69,-393.6" />
+<text xml:space="preserve" text-anchor="middle" x="133" y="-437" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="96" lengthAdjust="spacingAndGlyphs">加载本地资源</text>
+<text xml:space="preserve" text-anchor="middle" x="133" y="-404.2" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="104" lengthAdjust="spacingAndGlyphs">直接读取本地内容</text>
+</g>
+
+<g id="node5" class="node">
+<title>E</title>
+<polygon fill="white" stroke="none" points="258,-393.6 258,-458.4 378,-458.4 378,-393.6 258,-393.6" />
+<polygon fill="#111111" stroke="#111111" points="258,-424.2 258,-424.2 378,-424.2 378,-424.2 258,-424.2" />
+<polygon fill="none" stroke="#111111" points="258,-393.6 258,-458.4 378,-458.4 378,-393.6 258,-393.6" />
+<text xml:space="preserve" text-anchor="middle" x="318" y="-437" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="96" lengthAdjust="spacingAndGlyphs">获取远端资源</text>
+<text xml:space="preserve" text-anchor="middle" x="318" y="-404.2" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="94.5" lengthAdjust="spacingAndGlyphs">按资源 URI 获取</text>
+</g>
+
+<g id="node6" class="node">
+<title>F</title>
+<polygon fill="white" stroke="none" points="268,-286.8 268,-351.6 416,-351.6 416,-286.8 268,-286.8" />
+<polygon fill="#111111" stroke="#111111" points="268,-317.4 268,-317.4 416,-317.4 416,-317.4 268,-317.4" />
+<polygon fill="none" stroke="#111111" points="268,-286.8 268,-351.6 416,-351.6 416,-286.8 268,-286.8" />
+<text xml:space="preserve" text-anchor="middle" x="342" y="-330.2" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="96" lengthAdjust="spacingAndGlyphs">校验下载结果</text>
+<text xml:space="preserve" text-anchor="middle" x="342" y="-297.4" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="123.25" lengthAdjust="spacingAndGlyphs">下载及内容校验成功?</text>
+</g>
+
+<g id="node7" class="node">
+<title>G</title>
+<polygon fill="white" stroke="none" points="258.5,-180 258.5,-244.8 425.5,-244.8 425.5,-180 258.5,-180" />
+<polygon fill="#111111" stroke="#111111" points="258.5,-210.6 258.5,-210.6 425.5,-210.6 425.5,-210.6 258.5,-210.6" />
+<polygon fill="none" stroke="#111111" points="258.5,-180 258.5,-244.8 425.5,-244.8 425.5,-180 258.5,-180" />
+<text xml:space="preserve" text-anchor="middle" x="342" y="-223.4" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="112" lengthAdjust="spacingAndGlyphs">提交缓存与资源</text>
+<text xml:space="preserve" text-anchor="middle" x="342" y="-190.6" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="143" lengthAdjust="spacingAndGlyphs">原子更新缓存并返回资源</text>
+</g>
+
+<g id="node8" class="node">
+<title>H</title>
+<polygon fill="white" stroke="none" points="453,-180 453,-244.8 659,-244.8 659,-180 453,-180" />
+<polygon fill="#111111" stroke="#111111" points="453,-210.6 453,-210.6 659,-210.6 659,-210.6 453,-210.6" />
+<polygon fill="none" stroke="#111111" points="453,-180 453,-244.8 659,-244.8 659,-180 453,-180" />
+<text xml:space="preserve" text-anchor="middle" x="556" y="-223.4" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="96" lengthAdjust="spacingAndGlyphs">处理备用资源</text>
+<text xml:space="preserve" text-anchor="middle" x="556" y="-190.6" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="182" lengthAdjust="spacingAndGlyphs">尝试备用资源或结束本资源步骤</text>
+</g>
+
+<g id="node9" class="node">
+<title>I</title>
+<polygon fill="white" stroke="none" points="265,-44 265,-108.8 419,-108.8 419,-44 265,-44" />
+<polygon fill="#111111" stroke="#111111" points="265,-74.6 265,-74.6 419,-74.6 419,-74.6 265,-74.6" />
+<polygon fill="none" stroke="#111111" points="265,-44 265,-108.8 419,-108.8 419,-44 265,-44" />
+<text xml:space="preserve" text-anchor="middle" x="342" y="-87.4" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="112" lengthAdjust="spacingAndGlyphs">继续车辆初始化</text>
+<text xml:space="preserve" text-anchor="middle" x="342" y="-54.6" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="130" lengthAdjust="spacingAndGlyphs">继续参数和任务初始化</text>
+</g>
+<g class="diagram-headings"><rect x="15" y="-919.05" width="240" height="23.75" fill="white" /><text xml:space="preserve" text-anchor="start" x="18" y="-900.8" font-family="Microsoft YaHei" font-weight="bold" font-size="18.00" textLength="234" lengthAdjust="spacingAndGlyphs">飞控说明资源缓存与联网更新</text><rect x="77" y="-865.5" width="150" height="22" fill="white" /><text xml:space="preserve" text-anchor="start" x="80" y="-849" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" textLength="144" lengthAdjust="spacingAndGlyphs">会话资源与更新策略</text><rect x="35" y="-622.7" width="150" height="21.75" fill="white" /><text xml:space="preserve" text-anchor="start" x="38" y="-606.2" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" textLength="144" lengthAdjust="spacingAndGlyphs">本地缓存校验与读取</text><rect x="249" y="-502.7" width="182" height="21.75" fill="white" /><text xml:space="preserve" text-anchor="start" x="252" y="-486.2" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" textLength="176" lengthAdjust="spacingAndGlyphs">远端资源获取与缓存提交</text><rect x="256" y="-153.1" width="150" height="22" fill="white" /><text xml:space="preserve" text-anchor="start" x="259" y="-136.6" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" textLength="144" lengthAdjust="spacingAndGlyphs">车辆初始化后续流程</text></g><g class="wire-labels"><g data-edge="B-&gt;C" transform="translate(20 -4)"><polygon fill="white" stroke="none" points="170.75,-617.39 170.75,-637.79 194.75,-637.79 194.75,-617.39 170.75,-617.39" /><text xml:space="preserve" text-anchor="middle" x="182.75" y="-622.79" font-family="Microsoft YaHei" font-size="12.00" fill="#111111" textLength="12" lengthAdjust="spacingAndGlyphs">否</text></g><g data-edge="B-&gt;E"><polygon fill="white" stroke="none" points="257.75,-586.69 257.75,-607.09 281.75,-607.09 281.75,-586.69 257.75,-586.69" /><text xml:space="preserve" text-anchor="middle" x="269.75" y="-592.09" font-family="Microsoft YaHei" font-size="12.00" fill="#111111" textLength="12" lengthAdjust="spacingAndGlyphs">是</text></g><g data-edge="C-&gt;D" transform="translate(-4 4)"><polygon fill="white" stroke="none" points="109,-489.55 109,-509.95 133,-509.95 133,-489.55 109,-489.55" /><text xml:space="preserve" text-anchor="middle" x="121" y="-494.95" font-family="Microsoft YaHei" font-size="12.00" fill="#111111" textLength="12" lengthAdjust="spacingAndGlyphs">是</text></g><g data-edge="C-&gt;E" transform="translate(4 -4)"><polygon fill="white" stroke="none" points="201.25,-444.92 201.25,-465.32 225.25,-465.32 225.25,-444.92 201.25,-444.92" /><text xml:space="preserve" text-anchor="middle" x="213.25" y="-450.32" font-family="Microsoft YaHei" font-size="12.00" fill="#111111" textLength="12" lengthAdjust="spacingAndGlyphs">否</text></g><g data-edge="F-&gt;G" transform="translate(-4 -4)"><polygon fill="white" stroke="none" points="318,-248.85 318,-269.25 342,-269.25 342,-248.85 318,-248.85" /><text xml:space="preserve" text-anchor="middle" x="330" y="-254.25" font-family="Microsoft YaHei" font-size="12.00" fill="#111111" textLength="12" lengthAdjust="spacingAndGlyphs">是</text></g><g data-edge="F-&gt;H"><polygon fill="white" stroke="none" points="495.63,-319 495.63,-339.4 519.63,-339.4 519.63,-319 495.63,-319" /><text xml:space="preserve" text-anchor="middle" x="507.63" y="-324.4" font-family="Microsoft YaHei" font-size="12.00" fill="#111111" textLength="12" lengthAdjust="spacingAndGlyphs">否</text></g></g></g>
+</svg>

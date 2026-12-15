@@ -350,12 +350,20 @@ set_source_files_properties(
     PROPERTIES QT_RESOURCE_ALIAS CameraControlButton.qml
 )
 set_source_files_properties(
+    src/FlightDisplay/CameraControlHighlight.qml
+    PROPERTIES QT_RESOURCE_ALIAS CameraControlHighlight.qml
+)
+set_source_files_properties(
     src/FlightDisplay/CameraControlIcon.qml
     PROPERTIES QT_RESOURCE_ALIAS CameraControlIcon.qml
 )
 set_source_files_properties(
     src/FlightDisplay/CameraControlToolTip.qml
     PROPERTIES QT_RESOURCE_ALIAS CameraControlToolTip.qml
+)
+set_source_files_properties(
+    src/FlightDisplay/FlyViewLinkSettings.qml
+    PROPERTIES QT_RESOURCE_ALIAS FlyViewLinkSettings.qml
 )
 qt_add_qml_module(CustomFlightDisplayModule
     URI Custom.FlightDisplay
@@ -367,8 +375,10 @@ qt_add_qml_module(CustomFlightDisplayModule
         src/FlightDisplay/FlightDisplayViewSecondaryVideo.qml
         src/FlightDisplay/CameraPayloadSelector.qml
         src/FlightDisplay/CameraControlButton.qml
+        src/FlightDisplay/CameraControlHighlight.qml
         src/FlightDisplay/CameraControlIcon.qml
         src/FlightDisplay/CameraControlToolTip.qml
+        src/FlightDisplay/FlyViewLinkSettings.qml
     NO_PLUGIN
 )
 
@@ -434,6 +444,14 @@ set_source_files_properties(
     "${CMAKE_SOURCE_DIR}/src/Utilities/FileSystem/QGCCachedFileDownload.cc"
     "${CMAKE_SOURCE_DIR}/src/Vehicle/ComponentInformation/ComponentInformationManager.cc"
     "${CMAKE_SOURCE_DIR}/src/Vehicle/ComponentInformation/ComponentInformationCache.cc"
+    DIRECTORY "${CMAKE_SOURCE_DIR}"
+    PROPERTIES HEADER_FILE_ONLY TRUE
+)
+
+# Flight-view profile sockets pin their configured peer and complete failed
+# connection teardown. Keep the native UDP declarations/moc for all links.
+set_source_files_properties(
+    "${CMAKE_SOURCE_DIR}/src/Comms/UDPLink.cc"
     DIRECTORY "${CMAKE_SOURCE_DIR}"
     PROPERTIES HEADER_FILE_ONLY TRUE
 )
@@ -579,6 +597,69 @@ if(QGC_BUILD_TESTING AND NOT ANDROID AND NOT IOS)
     )
     target_link_libraries(RoukeMavlinkTest PRIVATE CustomMAVLink)
     add_test(NAME RoukeMavlinkTest COMMAND $<TARGET_FILE:RoukeMavlinkTest>)
+
+    qt_add_executable(UniRcOverrideTest
+        test/Comms/UniRcOverrideTest.cc
+        test/Comms/RCOverrideStubs/LinkInterface.h
+        src/Comms/UniRcOverrideController.cc
+        src/Comms/UniRcOverrideController.h
+        src/Comms/UniRcOverridePolicy.h
+    )
+    target_include_directories(UniRcOverrideTest BEFORE PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/test/Comms/RCOverrideStubs
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/Comms
+        ${CMAKE_SOURCE_DIR}/src/MAVLink
+        ${_mavlink_test_include_dirs}
+    )
+    target_link_libraries(UniRcOverrideTest PRIVATE Qt6::Core Qt6::Gui Qt6::Test)
+    add_test(NAME UniRcOverrideTest COMMAND $<TARGET_FILE:UniRcOverrideTest>)
+    add_custom_target(check_unirc_override
+        COMMAND $<TARGET_FILE:UniRcOverrideTest>
+        DEPENDS UniRcOverrideTest
+        USES_TERMINAL
+    )
+
+    qt_add_executable(FlyViewLinkControllerTest
+        test/Comms/FlyViewLinkControllerTest.cc
+        test/Comms/LinkProfileStubs/TestDoubles.h
+        src/Android/UniRcLinkStatus.cc
+        src/Android/UniRcLinkStatus.h
+        src/Comms/FlyViewLinkController.cc
+        src/Comms/FlyViewLinkController.h
+    )
+    target_include_directories(FlyViewLinkControllerTest BEFORE PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/test/Comms/LinkProfileStubs
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/Android
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/Comms
+        ${CMAKE_SOURCE_DIR}/src/MAVLink
+        ${_mavlink_test_include_dirs}
+    )
+    target_link_libraries(FlyViewLinkControllerTest PRIVATE Qt6::Core Qt6::Network Qt6::Test)
+    add_test(NAME FlyViewLinkControllerTest COMMAND $<TARGET_FILE:FlyViewLinkControllerTest>)
+
+    qt_add_executable(UDPFixedPeerTest
+        test/Comms/UDPFixedPeerTest.cc
+        test/Comms/UDPStubs/TransportBases.cc
+        src/Comms/UDPLink.cc
+        ${CMAKE_SOURCE_DIR}/src/Comms/UDPLink.h
+        ${CMAKE_SOURCE_DIR}/src/Comms/LinkConfiguration.h
+        ${CMAKE_SOURCE_DIR}/src/Comms/LinkInterface.h
+    )
+    target_include_directories(UDPFixedPeerTest BEFORE PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/test/Comms/UDPStubs
+        ${CMAKE_SOURCE_DIR}/src/Comms
+    )
+    target_precompile_headers(UDPFixedPeerTest PRIVATE
+        <memory> <limits> <QtCore/QSet> <QtCore/QElapsedTimer>
+    )
+    target_link_libraries(UDPFixedPeerTest PRIVATE Qt6::Core Qt6::Network Qt6::Test)
+    add_test(NAME UDPFixedPeerTest COMMAND $<TARGET_FILE:UDPFixedPeerTest>)
+    add_custom_target(check_flyview_link
+        COMMAND $<TARGET_FILE:FlyViewLinkControllerTest>
+        COMMAND $<TARGET_FILE:UDPFixedPeerTest>
+        DEPENDS FlyViewLinkControllerTest UDPFixedPeerTest
+        USES_TERMINAL
+    )
 
     qt_add_executable(RoukePayloadControllerTest
         test/Gimbal/RoukePayloadControllerTest.cc

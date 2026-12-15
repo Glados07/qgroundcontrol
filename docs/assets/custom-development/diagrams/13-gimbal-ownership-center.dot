@@ -1,0 +1,51 @@
+// Editable source for 13-gimbal-ownership-center.svg
+// Render with Graphviz: dot -Tsvg 13-gimbal-ownership-center.dot -o 13-gimbal-ownership-center.svg
+digraph Diagram {
+graph [rankdir=TB, bgcolor="white", splines=ortho, nodesep=0.38, ranksep=0.58, pad=0.18, compound=true, outputorder=edgesfirst, fontname="Microsoft YaHei", fontsize=18, forcelabels=true];
+node [shape=plain, fontname="Microsoft YaHei", fontcolor="#111111", color="#111111"];
+edge [color="#171717", penwidth=1, arrowsize=0.55, fontname="Microsoft YaHei", fontsize=12, fontcolor="#111111"];
+subgraph cluster_system {
+graph [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2" WIDTH="192"><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="18"><B>共享云台姿态控制事务</B></FONT></TD></TR></TABLE>>, labelloc=t, labeljust=l, style="dashed", color="#111111", penwidth=1.8, margin=20];
+subgraph cluster_request {
+graph [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2" WIDTH="156"><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="16"><B>用户输入与事务建立</B></FONT></TD></TR></TABLE>>, labelloc=t, labeljust=l, style="dashed", color="#555555", penwidth=1, fontsize=16, margin=16];
+Input [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="168" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="166" CELLPADDING="7"><FONT POINT-SIZE="16"><B>接收回中或按键请求</B></FONT></TD></TR><HR/><TR><TD WIDTH="166" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">Center /<BR/>CH10 按下沿</FONT></TD></TR></TABLE>>];
+Capture [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="181" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="179" CELLPADDING="7"><FONT POINT-SIZE="16"><B>固定目标与事务版本</B></FONT></TD></TR><HR/><TR><TD WIDTH="179" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">固定目标、动作和 revision</FONT></TD></TR></TABLE>>];
+{rank=same; Input; Capture;}
+}
+subgraph cluster_ownership {
+graph [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2" WIDTH="124"><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="16"><B>云台控制权申请</B></FONT></TD></TR></TABLE>>, labelloc=t, labeljust=l, style="dashed", color="#555555", penwidth=1, fontsize=16, margin=16];
+Configure [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="165" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="163" CELLPADDING="7"><FONT POINT-SIZE="16"><B>申请云台控制权</B></FONT></TD></TR><HR/><TR><TD WIDTH="163" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">发送 CONFIGURE 1001</FONT></TD></TR></TABLE>>];
+Owned [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="208" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="206" CELLPADDING="7"><FONT POINT-SIZE="16"><B>确认控制权归属</B></FONT></TD></TR><HR/><TR><TD WIDTH="206" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">ACK 接受且 haveControl=true<BR/>othersHaveControl=false</FONT></TD></TR></TABLE>>];
+{rank=same; Configure; Owned;}
+}
+subgraph cluster_actuation {
+graph [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2" WIDTH="156"><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="16"><B>俯视与回中动作执行</B></FONT></TD></TR></TABLE>>, labelloc=t, labeljust=l, style="dashed", color="#555555", penwidth=1, fontsize=16, margin=16];
+Type [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="152" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="150" CELLPADDING="7"><FONT POINT-SIZE="16"><B>选择本次姿态动作</B></FONT></TD></TR><HR/><TR><TD WIDTH="150" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">请求类型</FONT></TD></TR></TABLE>>];
+Pitch [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="257" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="255" CELLPADDING="7"><FONT POINT-SIZE="16"><B>发送垂直俯视姿态</B></FONT></TD></TR><HR/><TR><TD WIDTH="255" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">PITCHYAW: pitch=-90°, body yaw=0°</FONT></TD></TR></TABLE>>];
+Primer [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="168" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="166" CELLPADDING="7"><FONT POINT-SIZE="16"><B>判断回中预激活条件</B></FONT></TD></TR><HR/><TR><TD WIDTH="166" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">该目标需要重新预激活?</FONT></TD></TR></TABLE>>];
+Prime [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="251" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="249" CELLPADDING="7"><FONT POINT-SIZE="16"><B>发送小角度预激活动作</B></FONT></TD></TR><HR/><TR><TD WIDTH="249" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">当前 pitch 钳位到 -90°～0°<BR/>≤-2° 加 1°，否则减 1°；body yaw=0°</FONT></TD></TR></TABLE>>];
+Settle [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="185" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="183" CELLPADDING="7"><FONT POINT-SIZE="16"><B>等待姿态稳定</B></FONT></TD></TR><HR/><TR><TD WIDTH="183" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">预激活 ACK 后稳定 400 ms</FONT></TD></TR></TABLE>>];
+Center [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="243" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="241" CELLPADDING="7"><FONT POINT-SIZE="16"><B>发送零角度回中姿态</B></FONT></TD></TR><HR/><TR><TD WIDTH="241" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">PITCHYAW: pitch=0°, body yaw=0°</FONT></TD></TR></TABLE>>];
+{rank=same; Prime; Settle; Center;}
+}
+subgraph cluster_confirm {
+graph [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2" WIDTH="156"><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="16"><B>指令确认与下一动作</B></FONT></TD></TR></TABLE>>, labelloc=t, labeljust=l, style="dashed", color="#555555", penwidth=1, fontsize=16, margin=16];
+Ack [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="178" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="176" CELLPADDING="7"><FONT POINT-SIZE="16"><B>确认最终姿态指令</B></FONT></TD></TR><HR/><TR><TD WIDTH="176" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">匹配最终 PITCHYAW ACK</FONT></TD></TR></TABLE>>];
+Next [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="252" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="250" CELLPADDING="7"><FONT POINT-SIZE="16"><B>更新下一次按键动作</B></FONT></TD></TR><HR/><TR><TD WIDTH="250" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">成功后按 revision 更新 CH10 下一动作</FONT></TD></TR></TABLE>>];
+{rank=same; Ack; Next;}
+}
+}
+Input -> Capture;
+Capture -> Configure;
+Configure -> Owned;
+Owned -> Type [xlabel=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3" WIDTH="36" BGCOLOR="white"><TR><TD><FONT POINT-SIZE="12">成立</FONT></TD></TR></TABLE>>];
+Type -> Pitch [xlabel=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3" WIDTH="36" BGCOLOR="white"><TR><TD><FONT POINT-SIZE="12">俯视</FONT></TD></TR></TABLE>>];
+Type -> Primer [xlabel=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3" WIDTH="36" BGCOLOR="white"><TR><TD><FONT POINT-SIZE="12">回中</FONT></TD></TR></TABLE>>];
+Primer -> Prime [xlabel=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3" WIDTH="24" BGCOLOR="white"><TR><TD><FONT POINT-SIZE="12">是</FONT></TD></TR></TABLE>>];
+Prime -> Settle;
+Settle -> Center;
+Primer -> Center [xlabel=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3" WIDTH="24" BGCOLOR="white"><TR><TD><FONT POINT-SIZE="12">否</FONT></TD></TR></TABLE>>];
+Pitch -> Ack;
+Center -> Ack;
+Ack -> Next;
+}

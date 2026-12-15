@@ -1,0 +1,32 @@
+// Editable source for 25-diagnostics-capture.svg
+// Render with Graphviz: dot -Tsvg 25-diagnostics-capture.dot -o 25-diagnostics-capture.svg
+digraph Diagram {
+graph [rankdir=TB, bgcolor="white", splines=ortho, nodesep=0.38, ranksep=0.58, pad=0.18, compound=true, outputorder=edgesfirst, fontname="Microsoft YaHei", fontsize=18, forcelabels=true];
+node [shape=plain, fontname="Microsoft YaHei", fontcolor="#111111", color="#111111"];
+edge [color="#171717", penwidth=1, arrowsize=0.55, fontname="Microsoft YaHei", fontsize=12, fontcolor="#111111"];
+subgraph cluster_system {
+graph [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2" WIDTH="246"><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="18"><B>遥控器与机载端诊断日志采集</B></FONT></TD></TR></TABLE>>, labelloc=t, labeljust=l, style="dashed", color="#111111", penwidth=1.8, margin=20];
+subgraph cluster_start {
+graph [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2" WIDTH="188"><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="16"><B>启动机载端与遥控器采集</B></FONT></TD></TR></TABLE>>, labelloc=t, labeljust=l, style="dashed", color="#555555", penwidth=1, fontsize=16, margin=16];
+A [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="191" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="189" CELLPADDING="7"><FONT POINT-SIZE="16"><B>启动机载端日志</B></FONT></TD></TR><HR/><TR><TD WIDTH="189" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">保持测试网络 启动 SSH 采集</FONT></TD></TR></TABLE>>];
+B [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="192" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="190" CELLPADDING="7"><FONT POINT-SIZE="16"><B>启动遥控器日志</B></FONT></TD></TR><HR/><TR><TD WIDTH="190" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">USB 接入 Ubuntu 执行 start</FONT></TD></TR></TABLE>>];
+{rank=same; A; B;}
+}
+subgraph cluster_test {
+graph [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2" WIDTH="188"><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="16"><B>恢复测试链路并执行操作</B></FONT></TD></TR></TABLE>>, labelloc=t, labeljust=l, style="dashed", color="#555555", penwidth=1, fontsize=16, margin=16];
+C [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="174" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="172" CELLPADDING="7"><FONT POINT-SIZE="16"><B>执行现场功能测试</B></FONT></TD></TR><HR/><TR><TD WIDTH="172" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">拔出 USB 恢复通信并测试</FONT></TD></TR></TABLE>>];
+}
+subgraph cluster_export {
+graph [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2" WIDTH="188"><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="16"><B>导出双端日志与记录工况</B></FONT></TD></TR></TABLE>>, labelloc=t, labeljust=l, style="dashed", color="#555555", penwidth=1, fontsize=16, margin=16];
+D [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="195" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="193" CELLPADDING="7"><FONT POINT-SIZE="16"><B>导出机载端记录</B></FONT></TD></TR><HR/><TR><TD WIDTH="193" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">执行 ssh-finish 导出机载数据</FONT></TD></TR></TABLE>>];
+E [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="160" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="158" CELLPADDING="7"><FONT POINT-SIZE="16"><B>导出遥控器记录</B></FONT></TD></TR><HR/><TR><TD WIDTH="158" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">重新接 USB 执行 finish</FONT></TD></TR></TABLE>>];
+F [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="210" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="208" CELLPADDING="7"><FONT POINT-SIZE="16"><B>填写工况并保存归档</B></FONT></TD></TR><HR/><TR><TD WIDTH="208" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">填写 observation 并保存日志包</FONT></TD></TR></TABLE>>];
+{rank=same; D; E; F;}
+}
+}
+A -> B;
+B -> C;
+C -> D;
+D -> E;
+E -> F;
+}

@@ -1,0 +1,204 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="818pt" height="760pt" viewBox="0.00 0.00 818.00 760.00" role="img" aria-label="A8 遥控通道处理与云台姿态交替">
+<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(12.96 747.36)">
+<title>Diagram</title>
+<polygon fill="white" stroke="none" points="-12.96,12.96 -12.96,-747.36 804.96,-747.36 804.96,12.96 -12.96,12.96" />
+<g id="clust1" class="cluster">
+<title>cluster_system</title>
+<polygon fill="white" stroke="#111111" stroke-width="1.8" stroke-dasharray="5,2" points="8,-8 8,-726.4 784,-726.4 784,-8 8,-8" />
+
+</g>
+<g id="clust2" class="cluster">
+<title>cluster_channel_input</title>
+<polygon fill="white" stroke="#555555" stroke-dasharray="5,2" points="28,-544.8 28,-672.8 569,-672.8 569,-544.8 28,-544.8" />
+
+</g>
+<g id="clust4" class="cluster">
+<title>cluster_attitude_button</title>
+<polygon fill="white" stroke="#555555" stroke-dasharray="5,2" points="28,-278.6 28,-536.8 454,-536.8 454,-278.6 28,-278.6" />
+
+</g>
+<g id="clust5" class="cluster">
+<title>cluster_zoom_execution</title>
+<polygon fill="white" stroke="#555555" stroke-dasharray="5,2" points="474,-270.8 474,-529 764,-529 764,-270.8 474,-270.8" />
+
+</g>
+<g id="clust6" class="cluster">
+<title>cluster_attitude_transaction</title>
+<polygon fill="white" stroke="#555555" stroke-dasharray="5,2" points="104,-28 104,-262.8 662,-262.8 662,-28 104,-28" />
+
+</g>
+
+<g id="edge1" class="edge">
+<title>SDK-&gt;Policy</title>
+<path fill="none" stroke="#171717" d="M259.85,-593C259.85,-593 280.65,-593 280.65,-593" />
+<polygon fill="#171717" stroke="#171717" points="280.65,-594.93 286.15,-593 280.65,-591.08 280.65,-594.93" />
+</g>
+
+<g id="edge2" class="edge">
+<title>Policy-&gt;Manual</title>
+<path fill="none" stroke="#171717" d="M337.5,-561.04C337.5,-529.46 337.5,-486 337.5,-486 337.5,-486 228.22,-486 228.22,-486" />
+<polygon fill="#171717" stroke="#171717" points="228.22,-484.08 222.72,-486 228.22,-487.93 228.22,-484.08" />
+</g>
+
+<g id="edge6" class="edge">
+<title>Policy-&gt;Button</title>
+<path fill="none" stroke="#171717" d="M387.5,-560.93C387.5,-560.93 387.5,-488.58 387.5,-488.58" />
+<polygon fill="#171717" stroke="#171717" points="389.43,-488.58 387.5,-483.08 385.58,-488.58 389.43,-488.58" />
+</g>
+
+<g id="edge4" class="edge">
+<title>Policy-&gt;Zoom</title>
+<path fill="none" stroke="#171717" d="M529.25,-560.93 L529.25,-554.93 L472.30,-554.93 L472.30,-494.58 L529.25,-494.58 L529.25,-488.58" />
+<polygon fill="#171717" stroke="#171717" points="531.18,-488.58 529.25,-483.08 527.33,-488.58 531.18,-488.58" />
+</g>
+
+<g id="edge3" class="edge">
+<title>Manual-&gt;Next</title>
+<path fill="none" stroke="#171717" d="M135.75,-409.32C135.75,-409.32 135.75,-366.04 135.75,-366.04" />
+<polygon fill="#171717" stroke="#171717" points="137.68,-366.04 135.75,-360.54 133.83,-366.04 137.68,-366.04" />
+</g>
+
+<g id="edge7" class="edge">
+<title>Next-&gt;Action</title>
+<path fill="none" stroke="#171717" d="M214.25,-294.73 L214.25,-288.73 L265.70,-288.73 L265.70,-228.38 L214.25,-228.38 L214.25,-222.38" />
+<polygon fill="#171717" stroke="#171717" points="216.18,-222.38 214.25,-216.88 212.33,-222.38 216.18,-222.38" />
+</g>
+
+<g id="edge8" class="edge">
+<title>Button-&gt;Action</title>
+<path fill="none" stroke="#171717" d="M347.75,-417.02C347.75,-417.02 347.75,-222.36 347.75,-222.36" />
+<polygon fill="#171717" stroke="#171717" points="349.68,-222.36 347.75,-216.86 345.83,-222.36 349.68,-222.36" />
+</g>
+
+<g id="edge5" class="edge">
+<title>Zoom-&gt;A8</title>
+<path fill="none" stroke="#171717" d="M603,-417.24C603,-417.24 603,-373.83 603,-373.83" />
+<polygon fill="#171717" stroke="#171717" points="604.93,-373.83 603,-368.33 601.08,-373.83 604.93,-373.83" />
+</g>
+
+<g id="edge12" class="edge">
+<title>Action-&gt;A8</title>
+<path fill="none" stroke="#171717" d="M369,-215.6 V-313 H483.8" />
+<polygon fill="#171717" stroke="#171717" points="483.8,-314.93 489.3,-313 483.8,-311.08 483.8,-314.93" />
+</g>
+
+<g id="edge9" class="edge">
+<title>Action-&gt;MAV</title>
+<path fill="none" stroke="#171717" d="M387.15,-183C387.15,-183 407.76,-183 407.76,-183" />
+<polygon fill="#171717" stroke="#171717" points="407.76,-184.93 413.26,-183 407.76,-181.08 407.76,-184.93" />
+</g>
+
+<g id="edge10" class="edge">
+<title>MAV-&gt;ACK</title>
+<path fill="none" stroke="#171717" d="M432.5,-150.87C432.5,-150.87 432.5,-115.64 432.5,-115.64" />
+<polygon fill="#171717" stroke="#171717" points="434.43,-115.64 432.5,-110.14 430.58,-115.64 434.43,-115.64" />
+</g>
+
+<g id="edge11" class="edge">
+<title>ACK-&gt;Toggle</title>
+<path fill="none" stroke="#171717" d="M450.3,-76C450.3,-76 471.19,-76 471.19,-76" />
+<polygon fill="#171717" stroke="#171717" points="471.19,-77.93 476.69,-76 471.19,-74.08 471.19,-77.93" />
+</g>
+
+<g id="node1" class="node">
+<title>SDK</title>
+<polygon fill="white" stroke="none" points="44,-560.8 44,-625.6 260,-625.6 260,-560.8 44,-560.8" />
+<polygon fill="#111111" stroke="#111111" points="44,-591.4 44,-591.4 260,-591.4 260,-591.4 44,-591.4" />
+<polygon fill="none" stroke="#111111" points="44,-560.8 44,-625.6 260,-625.6 260,-560.8 44,-560.8" />
+<text xml:space="preserve" text-anchor="middle" x="152" y="-604.2" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="96" lengthAdjust="spacingAndGlyphs">接收遥控通道</text>
+<text xml:space="preserve" text-anchor="middle" x="152" y="-571.4" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="191.996" lengthAdjust="spacingAndGlyphs">UniRC 0x42：16 路通道，20 Hz</text>
+</g>
+
+<g id="node2" class="node">
+<title>Policy</title>
+<polygon fill="white" stroke="none" points="287.5,-560.8 287.5,-625.6 552.5,-625.6 552.5,-560.8 287.5,-560.8" />
+<polygon fill="#111111" stroke="#111111" points="287.5,-591.4 287.5,-591.4 552.5,-591.4 552.5,-591.4 287.5,-591.4" />
+<polygon fill="none" stroke="#111111" points="287.5,-560.8 287.5,-625.6 552.5,-625.6 552.5,-560.8 287.5,-560.8" />
+<text xml:space="preserve" text-anchor="middle" x="420" y="-604.2" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="96" lengthAdjust="spacingAndGlyphs">判定通道状态</text>
+<text xml:space="preserve" text-anchor="middle" x="420" y="-571.4" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="240.488" lengthAdjust="spacingAndGlyphs">UniRcChannelPolicy：CH7～CH10 判定</text>
+</g>
+
+<g id="node3" class="node">
+<title>Manual</title>
+<polygon fill="white" stroke="none" points="44.5,-409.2 44.5,-489.6 221.5,-489.6 221.5,-409.2 44.5,-409.2" />
+<polygon fill="#111111" stroke="#111111" points="44.5,-455.4 44.5,-455.4 221.5,-455.4 221.5,-455.4 44.5,-455.4" />
+<polygon fill="none" stroke="#111111" points="44.5,-409.2 44.5,-489.6 221.5,-489.6 221.5,-409.2 44.5,-409.2" />
+<text xml:space="preserve" text-anchor="middle" x="133" y="-468.2" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="128" lengthAdjust="spacingAndGlyphs">识别手动姿态输入</text>
+<text xml:space="preserve" text-anchor="middle" x="133" y="-435.4" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="64" lengthAdjust="spacingAndGlyphs">CH7 yaw /</text>
+<text xml:space="preserve" text-anchor="middle" x="133" y="-419.8" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="152.246" lengthAdjust="spacingAndGlyphs">CH8 pitch：检测离开中位</text>
+</g>
+
+<g id="node4" class="node">
+<title>Next</title>
+<polygon fill="white" stroke="none" points="50,-294.6 50,-359.4 308,-359.4 308,-294.6 50,-294.6" />
+<polygon fill="#111111" stroke="#111111" points="50,-325.2 50,-325.2 308,-325.2 308,-325.2 50,-325.2" />
+<polygon fill="none" stroke="#111111" points="50,-294.6 50,-359.4 308,-359.4 308,-294.6 50,-294.6" />
+<text xml:space="preserve" text-anchor="middle" x="179" y="-338" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="144" lengthAdjust="spacingAndGlyphs">设为回中并更新版本</text>
+<text xml:space="preserve" text-anchor="middle" x="179" y="-305.2" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="233.246" lengthAdjust="spacingAndGlyphs">CH10 下一动作设为回中；更新 revision</text>
+</g>
+
+<g id="node5" class="node">
+<title>Button</title>
+<polygon fill="white" stroke="none" points="248.5,-417 248.5,-481.8 437.5,-481.8 437.5,-417 248.5,-417" />
+<polygon fill="#111111" stroke="#111111" points="248.5,-447.6 248.5,-447.6 437.5,-447.6 437.5,-447.6 248.5,-447.6" />
+<polygon fill="none" stroke="#111111" points="248.5,-417 248.5,-481.8 437.5,-481.8 437.5,-417 248.5,-417" />
+<text xml:space="preserve" text-anchor="middle" x="343" y="-460.4" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="112" lengthAdjust="spacingAndGlyphs">识别按钮按下沿</text>
+<text xml:space="preserve" text-anchor="middle" x="343" y="-427.6" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="164.25" lengthAdjust="spacingAndGlyphs">CH10：松开后只响应按下沿</text>
+</g>
+
+<g id="node6" class="node">
+<title>Zoom</title>
+<polygon fill="white" stroke="none" points="506,-417 506,-481.8 700,-481.8 700,-417 506,-417" />
+<polygon fill="#111111" stroke="#111111" points="506,-447.6 506,-447.6 700,-447.6 700,-447.6 506,-447.6" />
+<polygon fill="none" stroke="#111111" points="506,-417 506,-481.8 700,-481.8 700,-417 506,-417" />
+<text xml:space="preserve" text-anchor="middle" x="603" y="-460.4" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="144" lengthAdjust="spacingAndGlyphs">判定变倍方向与停止</text>
+<text xml:space="preserve" text-anchor="middle" x="603" y="-427.6" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="169.5" lengthAdjust="spacingAndGlyphs">CH9：中位解锁、方向和停止</text>
+</g>
+
+<g id="node7" class="node">
+<title>A8</title>
+<polygon fill="white" stroke="none" points="490.5,-286.8 490.5,-367.2 747.5,-367.2 747.5,-286.8 490.5,-286.8" />
+<polygon fill="#111111" stroke="#111111" points="490.5,-333 490.5,-333 747.5,-333 747.5,-333 490.5,-333" />
+<polygon fill="none" stroke="#111111" points="490.5,-286.8 490.5,-367.2 747.5,-367.2 747.5,-286.8 490.5,-286.8" />
+<text xml:space="preserve" text-anchor="middle" x="619" y="-345.8" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="104.25" lengthAdjust="spacingAndGlyphs">执行 SIYI 变倍</text>
+<text xml:space="preserve" text-anchor="middle" x="619" y="-313" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="126" lengthAdjust="spacingAndGlyphs">CH9 连续变倍 0x05</text>
+<text xml:space="preserve" text-anchor="middle" x="619" y="-297.4" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="208" lengthAdjust="spacingAndGlyphs">CH10 设为 1.0× 0x0F，回读 0x18</text>
+</g>
+
+<g id="node8" class="node">
+<title>Action</title>
+<polygon fill="white" stroke="none" points="120.5,-150.8 120.5,-215.6 387.5,-215.6 387.5,-150.8 120.5,-150.8" />
+<polygon fill="#111111" stroke="#111111" points="120.5,-181.4 120.5,-181.4 387.5,-181.4 387.5,-181.4 120.5,-181.4" />
+<polygon fill="none" stroke="#111111" points="120.5,-150.8 120.5,-215.6 387.5,-215.6 387.5,-150.8 120.5,-150.8" />
+<text xml:space="preserve" text-anchor="middle" x="254" y="-194.2" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="144" lengthAdjust="spacingAndGlyphs">读取并提交下一动作</text>
+<text xml:space="preserve" text-anchor="middle" x="254" y="-161.4" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="242.992" lengthAdjust="spacingAndGlyphs">GimbalCenterCoordinator 读取下一动作</text>
+</g>
+
+<g id="node9" class="node">
+<title>MAV</title>
+<polygon fill="white" stroke="none" points="414.5,-150.8 414.5,-215.6 645.5,-215.6 645.5,-150.8 414.5,-150.8" />
+<polygon fill="#111111" stroke="#111111" points="414.5,-181.4 414.5,-181.4 645.5,-181.4 645.5,-181.4 414.5,-181.4" />
+<polygon fill="none" stroke="#111111" points="414.5,-150.8 414.5,-215.6 645.5,-215.6 645.5,-150.8 414.5,-150.8" />
+<text xml:space="preserve" text-anchor="middle" x="530" y="-194.2" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="144" lengthAdjust="spacingAndGlyphs">MAVLink 姿态控制</text>
+<text xml:space="preserve" text-anchor="middle" x="530" y="-161.4" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="207" lengthAdjust="spacingAndGlyphs">申请控制权 1001 → 目标姿态 1000</text>
+</g>
+
+<g id="node10" class="node">
+<title>ACK</title>
+<polygon fill="white" stroke="none" points="245.5,-44 245.5,-108.8 450.5,-108.8 450.5,-44 245.5,-44" />
+<polygon fill="#111111" stroke="#111111" points="245.5,-74.6 245.5,-74.6 450.5,-74.6 450.5,-74.6 245.5,-74.6" />
+<polygon fill="none" stroke="#111111" points="245.5,-44 245.5,-108.8 450.5,-108.8 450.5,-44 245.5,-44" />
+<text xml:space="preserve" text-anchor="middle" x="348" y="-87.4" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="144" lengthAdjust="spacingAndGlyphs">核对命令结果与版本</text>
+<text xml:space="preserve" text-anchor="middle" x="348" y="-54.6" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="180.742" lengthAdjust="spacingAndGlyphs">最终成功 ACK 且 revision 一致</text>
+</g>
+
+<g id="node11" class="node">
+<title>Toggle</title>
+<polygon fill="white" stroke="none" points="478,-44 478,-108.8 646,-108.8 646,-44 478,-44" />
+<polygon fill="#111111" stroke="#111111" points="478,-74.6 478,-74.6 646,-74.6 646,-74.6 478,-74.6" />
+<polygon fill="none" stroke="#111111" points="478,-44 478,-108.8 646,-108.8 646,-44 478,-44" />
+<text xml:space="preserve" text-anchor="middle" x="562" y="-87.4" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="144" lengthAdjust="spacingAndGlyphs">切换回中与俯视动作</text>
+<text xml:space="preserve" text-anchor="middle" x="562" y="-54.6" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="119.25" lengthAdjust="spacingAndGlyphs">回中与俯视 90° 交替</text>
+</g>
+<g class="diagram-headings"><rect x="15" y="-723.45" width="269.75" height="23.75" fill="white" /><text xml:space="preserve" text-anchor="start" x="18" y="-705.2" font-family="Microsoft YaHei" font-weight="bold" font-size="18.00" textLength="263.75" lengthAdjust="spacingAndGlyphs">A8 遥控通道处理与云台姿态交替</text><rect x="35" y="-669.9" width="156.25" height="21.75" fill="white" /><text xml:space="preserve" text-anchor="start" x="38" y="-653.4" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" textLength="150.25" lengthAdjust="spacingAndGlyphs">SDK 输入与通道判定</text><rect x="35" y="-533.9" width="150" height="21.75" fill="white" /><text xml:space="preserve" text-anchor="start" x="38" y="-517.4" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" textLength="144" lengthAdjust="spacingAndGlyphs">手动姿态与按钮联动</text><rect x="481" y="-526.1" width="102" height="22" fill="white" /><text xml:space="preserve" text-anchor="start" x="484" y="-509.6" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" textLength="96" lengthAdjust="spacingAndGlyphs">镜头变倍控制</text><rect x="111" y="-259.9" width="150" height="21.99999999999997" fill="white" /><text xml:space="preserve" text-anchor="start" x="114" y="-243.4" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" textLength="144" lengthAdjust="spacingAndGlyphs">云台姿态请求与确认</text></g><g class="wire-labels" /></g>
+</svg>

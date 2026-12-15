@@ -94,6 +94,7 @@ private slots:
     void zoomPolicyRequiresNeutralAfterStartupAndLoss();
     void zoomPolicyCanReverseDirection();
     void ch10PolicyUsesReleasedToPressedEdges();
+    void ch10ResetRequiresNeutralBeforeWheelRestart();
     void manualAttitudeDeadband_data();
     void manualAttitudeDeadband();
     void gimbalActionStateTransitions();
@@ -546,6 +547,29 @@ void UniRcProtocolTest::ch10PolicyUsesReleasedToPressedEdges()
     updatePolicy(policy, 1500, 1050);
     result = updatePolicy(policy, 1500, 1950);
     QVERIFY(result.ch10Pressed);
+}
+
+void UniRcProtocolTest::ch10ResetRequiresNeutralBeforeWheelRestart()
+{
+    for (bool reversed : {false, true}) {
+        UniRcChannelPolicy policy;
+        updatePolicy(policy, 1500, 1200, reversed);
+        const auto pressed = updatePolicy(policy, 1800, 1800, reversed);
+        QVERIFY(pressed.ch10Pressed);
+        QCOMPARE(pressed.zoomDirection, reversed ? -1 : 1);
+
+        policy.noteCh10ZoomReset();
+        QCOMPARE(policy.zoomDirection(), 0);
+        const auto held = updatePolicy(policy, 1800, 1800, reversed);
+        QVERIFY(!held.ch10Pressed);
+        QCOMPARE(held.zoomDirection, 0);
+        QCOMPARE(updatePolicy(policy, 1200, 1200, reversed).zoomDirection, 0);
+
+        const auto nextPress = updatePolicy(policy, 1500, 1800, reversed);
+        QVERIFY(nextPress.ch10Pressed);
+        policy.noteCh10ZoomReset();
+        QCOMPARE(updatePolicy(policy, 1800, 1800, reversed).zoomDirection, reversed ? -1 : 1);
+    }
 }
 
 void UniRcProtocolTest::manualAttitudeDeadband_data()

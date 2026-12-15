@@ -1,0 +1,46 @@
+// Editable source for 03-dual-video-pip.svg
+// Render with Graphviz: dot -Tsvg 03-dual-video-pip.dot -o 03-dual-video-pip.svg
+digraph Diagram {
+graph [rankdir=TB, bgcolor="white", splines=ortho, nodesep=0.38, ranksep=0.58, pad=0.18, compound=true, outputorder=edgesfirst, fontname="Microsoft YaHei", fontsize=18, forcelabels=true];
+node [shape=plain, fontname="Microsoft YaHei", fontcolor="#111111", color="#111111"];
+edge [color="#171717", penwidth=1, arrowsize=0.55, fontname="Microsoft YaHei", fontsize=12, fontcolor="#111111"];
+subgraph cluster_system {
+graph [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2" WIDTH="304"><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="18"><B>双路视频接收、媒体归属与 PIP 联动</B></FONT></TD></TR></TABLE>>, labelloc=t, labeljust=l, style="dashed", color="#111111", penwidth=1.8, margin=20];
+subgraph cluster_video_configuration {
+graph [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2" WIDTH="108"><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="16"><B>视频地址配置</B></FONT></TD></TR></TABLE>>, labelloc=t, labeljust=l, style="dashed", color="#555555", penwidth=1, fontsize=16, margin=16];
+S [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="145" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="143" CELLPADDING="7"><FONT POINT-SIZE="16"><B>两路 RTSP 设置</B></FONT></TD></TR><HR/><TR><TD WIDTH="143" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">两路 RTSP 设置 Fact</FONT></TD></TR></TABLE>>];
+}
+subgraph cluster_primary_video {
+graph [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2" WIDTH="172"><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="16"><B>第一路视频与 A8 媒体</B></FONT></TD></TR></TABLE>>, labelloc=t, labeljust=l, style="dashed", color="#555555", penwidth=1, fontsize=16, margin=16];
+M1 [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="146" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="144" CELLPADDING="7"><FONT POINT-SIZE="16"><B>管理第一路视频</B></FONT></TD></TR><HR/><TR><TD WIDTH="144" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">原生 VideoManager</FONT></TD></TR></TABLE>>];
+R1 [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="152" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="150" CELLPADDING="7"><FONT POINT-SIZE="16"><B>第一路接收与显示</B></FONT></TD></TR><HR/><TR><TD WIDTH="150" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">Video 1 receiver /<BR/>sink</FONT></TD></TR></TABLE>>];
+A [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="152" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="150" CELLPADDING="7"><FONT POINT-SIZE="16"><B>生成 A8 本地媒体</B></FONT></TD></TR><HR/><TR><TD WIDTH="150" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">A8 本地媒体</FONT></TD></TR></TABLE>>];
+}
+subgraph cluster_secondary_video {
+graph [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2" WIDTH="201"><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="16"><B>第二路视频与 Rouke 媒体</B></FONT></TD></TR></TABLE>>, labelloc=t, labeljust=l, style="dashed", color="#555555", penwidth=1, fontsize=16, margin=16];
+M2 [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="145" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="143" CELLPADDING="7"><FONT POINT-SIZE="16"><B>管理第二路视频</B></FONT></TD></TR><HR/><TR><TD WIDTH="143" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">DualVideoManager</FONT></TD></TR></TABLE>>];
+R2 [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="152" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="150" CELLPADDING="7"><FONT POINT-SIZE="16"><B>第二路接收与显示</B></FONT></TD></TR><HR/><TR><TD WIDTH="150" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">Video 2 receiver /<BR/>sink</FONT></TD></TR></TABLE>>];
+K [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="181" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="179" CELLPADDING="7"><FONT POINT-SIZE="16"><B>生成 Rouke 本地媒体</B></FONT></TD></TR><HR/><TR><TD WIDTH="179" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">Rouke 本地媒体</FONT></TD></TR></TABLE>>];
+}
+subgraph cluster_pip_ui {
+graph [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2" WIDTH="172"><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="16"><B>主辅画面与相机栏联动</B></FONT></TD></TR></TABLE>>, labelloc=t, labeljust=l, style="dashed", color="#555555", penwidth=1, fontsize=16, margin=16];
+MAP [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="136" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="134" CELLPADDING="7"><FONT POINT-SIZE="16"><B>地图与任务画面</B></FONT></TD></TR><HR/><TR><TD WIDTH="134" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">地图与任务</FONT></TD></TR></TABLE>>];
+P [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="120" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="118" CELLPADDING="7"><FONT POINT-SIZE="16"><B>组织主辅视图</B></FONT></TD></TR><HR/><TR><TD WIDTH="118" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">DualPipView</FONT></TD></TR></TABLE>>];
+MAIN [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="160" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="158" CELLPADDING="7"><FONT POINT-SIZE="16"><B>显示主画面与辅窗</B></FONT></TD></TR><HR/><TR><TD WIDTH="158" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">主画面 + 两个 PIP 辅窗</FONT></TD></TR></TABLE>>];
+KEY [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="136" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="134" CELLPADDING="7"><FONT POINT-SIZE="16"><B>发布主视图标识</B></FONT></TD></TR><HR/><TR><TD WIDTH="134" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">mainViewKey</FONT></TD></TR></TABLE>>];
+SELECT [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="141" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="139" CELLPADDING="7"><FONT POINT-SIZE="16"><B>同步相机栏选择</B></FONT></TD></TR><HR/><TR><TD WIDTH="139" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">同步相机控制栏选择</FONT></TD></TR></TABLE>>];
+}
+}
+S -> M1;
+S -> M2;
+M1 -> R1;
+M2 -> R2;
+R1 -> A;
+R2 -> K;
+R1 -> P;
+R2 -> P;
+MAP -> P;
+P -> MAIN;
+P -> KEY;
+KEY -> SELECT;
+}

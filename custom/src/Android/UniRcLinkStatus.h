@@ -24,6 +24,8 @@ public:
     explicit UniRcLinkStatus(QObject *parent = nullptr);
 
     bool available() const { return _available; }
+    // A delayed event loop may deliver the link check before the expiry callback.
+    bool hasFreshSample() const { return _available && _expiryTimer.remainingTime() > 0; }
     int strengthPercent() const { return _strengthPercent; }
     int strengthLevel() const { return _strengthPercent / 20; }
     int signalQuality() const { return _signalQuality; }

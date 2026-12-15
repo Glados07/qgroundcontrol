@@ -1,0 +1,176 @@
+<svg width="1331pt" height="608pt" viewBox="0.00 0.00 1331.00 608.00" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" role="img" aria-label="A8 相机控制与设备状态回读">
+<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(12.96 595.36)">
+<title>Diagram</title>
+<polygon fill="white" stroke="none" points="-12.96,12.96 -12.96,-595.36 1317.96,-595.36 1317.96,12.96 -12.96,12.96"/>
+<g id="clust1" class="cluster">
+<title>cluster_system</title>
+<polygon fill="white" stroke="#111111" stroke-width="1.8" stroke-dasharray="5,2" points="8,-8 8,-574.4 1297,-574.4 1297,-8 8,-8"/>
+
+</g>
+<g id="clust2" class="cluster">
+<title>cluster_a8_inputs</title>
+<polygon fill="white" stroke="#555555" stroke-dasharray="5,2" points="28,-385 28,-513 516,-513 516,-385 28,-385"/>
+
+</g>
+<g id="clust3" class="cluster">
+<title>cluster_a8_business</title>
+<polygon fill="white" stroke="#555555" stroke-dasharray="5,2" points="536,-134.8 536,-520.8 1011,-520.8 1011,-134.8 536,-134.8"/>
+
+</g>
+<g id="clust4" class="cluster">
+<title>cluster_a8_device_protocol</title>
+<polygon fill="white" stroke="#555555" stroke-dasharray="5,2" points="1031,-28 1031,-278.4 1277,-278.4 1277,-28 1031,-28"/>
+
+</g>
+<!-- Touch&#45;&gt;Manager -->
+<g id="edge1" class="edge">
+<title>Touch-&gt;Manager</title>
+<path fill="none" stroke="#171717" d="M102,-401.17C102,-362.55 102,-303 102,-303 102,-303 545.76,-303 545.76,-303"/>
+<polygon fill="#171717" stroke="#171717" points="545.76,-304.93 551.26,-303 545.76,-301.08 545.76,-304.93"/>
+</g>
+<!-- RC&#45;&gt;Manager -->
+<g id="edge2" class="edge">
+<title>RC-&gt;Manager</title>
+<path fill="none" stroke="#171717" d="M247,-401.23C247,-367.39 247,-319 247,-319 247,-319 545.66,-319 545.66,-319"/>
+<polygon fill="#171717" stroke="#171717" points="545.66,-320.93 551.16,-319 545.66,-317.08 545.66,-320.93"/>
+</g>
+<!-- Facts&#45;&gt;Manager -->
+<g id="edge3" class="edge">
+<title>Facts-&gt;Manager</title>
+<path fill="none" stroke="#171717" d="M417,-401.18C417,-372.48 417,-335 417,-335 417,-335 545.54,-335 545.54,-335"/>
+<polygon fill="#171717" stroke="#171717" points="545.54,-336.93 551.04,-335 545.54,-333.08 545.54,-336.93"/>
+</g>
+<!-- Manager&#45;&gt;Policy -->
+<g id="edge4" class="edge">
+<title>Manager-&gt;Policy</title>
+<path fill="none" stroke="#171717" d="M603,-286.55C603,-286.55 603,-238.03 603,-238.03"/>
+<polygon fill="#171717" stroke="#171717" points="604.93,-238.03 603,-232.53 601.08,-238.03 604.93,-238.03"/>
+</g>
+<!-- Manager&#45;&gt;State -->
+<g id="edge11" class="edge">
+<title>Manager-&gt;State</title>
+<path fill="none" stroke="#171717" d="M708.88,-286.55C708.88,-248.69 708.88,-191 708.88,-191 708.88,-191 724.6,-191 724.6,-191"/>
+<polygon fill="#171717" stroke="#171717" points="724.6,-192.93 730.1,-191 724.6,-189.08 724.6,-192.93"/>
+</g>
+<!-- Manager&#45;&gt;SDK -->
+<g id="edge6" class="edge">
+<title>Manager-&gt;SDK</title>
+<path fill="none" stroke="#171717" d="M718.62,-286.63C718.62,-260.87 718.62,-229 718.62,-229 718.62,-229 1071.15,-229 1071.15,-229"/>
+<polygon fill="#171717" stroke="#171717" points="1071.15,-230.93 1076.65,-229 1071.15,-227.08 1071.15,-230.93"/>
+</g>
+<!-- Policy&#45;&gt;Manager -->
+<g id="edge5" class="edge">
+<title>Policy-&gt;Manager</title>
+<path fill="none" stroke="#171717" d="M653.5,-231.09C653.5,-231.09 653.5,-279.53 653.5,-279.53"/>
+<polygon fill="#171717" stroke="#171717" points="651.58,-279.53 653.5,-285.03 655.43,-279.53 651.58,-279.53"/>
+</g>
+<!-- Video&#45;&gt;Manager -->
+<g id="edge10" class="edge">
+<title>Video-&gt;Manager</title>
+<path fill="none" stroke="#171717" d="M638,-393.32C638,-393.32 638,-358.12 638,-358.12"/>
+<polygon fill="#171717" stroke="#171717" points="639.93,-358.12 638,-352.62 636.08,-358.12 639.93,-358.12"/>
+</g>
+<!-- SDK&#45;&gt;Manager -->
+<g id="edge9" class="edge">
+<title>SDK-&gt;Manager</title>
+<path fill="none" stroke="#171717" d="M1078.07,-226C952.13,-226 713.75,-226 713.75,-226 713.75,-226 713.75,-279.59 713.75,-279.59"/>
+<polygon fill="#171717" stroke="#171717" points="711.83,-279.59 713.75,-285.09 715.68,-279.59 711.83,-279.59"/>
+</g>
+<!-- SDK&#45;&gt;Device -->
+<g id="edge7" class="edge">
+<title>SDK-&gt;Device</title>
+<path fill="none" stroke="#171717" d="M1179.33,-150.92C1179.33,-150.92 1179.33,-115.72 1179.33,-115.72"/>
+<polygon fill="#171717" stroke="#171717" points="1181.26,-115.72 1179.33,-110.22 1177.41,-115.72 1181.26,-115.72"/>
+</g>
+<!-- Device&#45;&gt;SDK -->
+<g id="edge8" class="edge">
+<title>Device-&gt;SDK</title>
+<path fill="none" stroke="#171717" d="M1128.67,-108.63C1128.67,-108.63 1128.67,-143.83 1128.67,-143.83"/>
+<polygon fill="#171717" stroke="#171717" points="1126.74,-143.83 1128.67,-149.33 1130.59,-143.83 1126.74,-143.83"/>
+</g>
+<!-- Touch -->
+<g id="node1" class="node">
+<title>Touch</title>
+<polygon fill="white" stroke="none" points="44.5,-401 44.5,-465.8 159.5,-465.8 159.5,-401 44.5,-401"/>
+<polygon fill="#111111" stroke="#111111" points="44.5,-431.6 44.5,-431.6 159.5,-431.6 159.5,-431.6 44.5,-431.6"/>
+<polygon fill="none" stroke="#111111" points="44.5,-401 44.5,-465.8 159.5,-465.8 159.5,-401 44.5,-401"/>
+<text xml:space="preserve" text-anchor="middle" x="102" y="-444.4" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="64" lengthAdjust="spacingAndGlyphs">触控操作</text>
+<text xml:space="preserve" text-anchor="middle" x="102" y="-411.6" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="91" lengthAdjust="spacingAndGlyphs">一级相机栏触控</text>
+</g>
+<!-- RC -->
+<g id="node2" class="node">
+<title>RC</title>
+<polygon fill="white" stroke="none" points="187,-401 187,-465.8 307,-465.8 307,-401 187,-401"/>
+<polygon fill="#111111" stroke="#111111" points="187,-431.6 187,-431.6 307,-431.6 307,-431.6 187,-431.6"/>
+<polygon fill="none" stroke="#111111" points="187,-401 187,-465.8 307,-465.8 307,-401 187,-401"/>
+<text xml:space="preserve" text-anchor="middle" x="247" y="-444.4" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="96" lengthAdjust="spacingAndGlyphs">遥控变倍输入</text>
+<text xml:space="preserve" text-anchor="middle" x="247" y="-411.6" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="68.746" lengthAdjust="spacingAndGlyphs">UniRC CH9</text>
+</g>
+<!-- Facts -->
+<g id="node3" class="node">
+<title>Facts</title>
+<polygon fill="white" stroke="none" points="334,-401 334,-465.8 500,-465.8 500,-401 334,-401"/>
+<polygon fill="#111111" stroke="#111111" points="334,-431.6 334,-431.6 500,-431.6 500,-431.6 334,-431.6"/>
+<polygon fill="none" stroke="#111111" points="334,-401 334,-465.8 500,-465.8 500,-401 334,-401"/>
+<text xml:space="preserve" text-anchor="middle" x="417" y="-444.4" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="64" lengthAdjust="spacingAndGlyphs">相机配置</text>
+<text xml:space="preserve" text-anchor="middle" x="417" y="-411.6" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="141.242" lengthAdjust="spacingAndGlyphs">GimbalControlSettings</text>
+</g>
+<!-- Manager -->
+<g id="node4" class="node">
+<title>Manager</title>
+<polygon fill="white" stroke="none" points="552.5,-286.4 552.5,-351.2 723.5,-351.2 723.5,-286.4 552.5,-286.4"/>
+<polygon fill="#111111" stroke="#111111" points="552.5,-317 552.5,-317 723.5,-317 723.5,-317 552.5,-317"/>
+<polygon fill="none" stroke="#111111" points="552.5,-286.4 552.5,-351.2 723.5,-351.2 723.5,-286.4 552.5,-286.4"/>
+<text xml:space="preserve" text-anchor="middle" x="638" y="-329.8" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="96" lengthAdjust="spacingAndGlyphs">编排相机业务</text>
+<text xml:space="preserve" text-anchor="middle" x="638" y="-297" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="146.992" lengthAdjust="spacingAndGlyphs">GimbalControlManager</text>
+</g>
+<!-- Policy -->
+<g id="node5" class="node">
+<title>Policy</title>
+<polygon fill="white" stroke="none" points="552,-150.8 552,-231.2 704,-231.2 704,-150.8 552,-150.8"/>
+<polygon fill="#111111" stroke="#111111" points="552,-197 552,-197 704,-197 704,-197 552,-197"/>
+<polygon fill="none" stroke="#111111" points="552,-150.8 552,-231.2 704,-231.2 704,-150.8 552,-150.8"/>
+<text xml:space="preserve" text-anchor="middle" x="628" y="-209.8" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="96" lengthAdjust="spacingAndGlyphs">规划变倍目标</text>
+<text xml:space="preserve" text-anchor="middle" x="628" y="-177" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="127.492" lengthAdjust="spacingAndGlyphs">A8MiniZoomPolicy /</text>
+<text xml:space="preserve" text-anchor="middle" x="628" y="-161.4" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="101.484" lengthAdjust="spacingAndGlyphs">ZoomStepPolicy</text>
+</g>
+<!-- Video -->
+<g id="node6" class="node">
+<title>Video</title>
+<polygon fill="white" stroke="none" points="554,-393.2 554,-473.6 722,-473.6 722,-393.2 554,-393.2"/>
+<polygon fill="#111111" stroke="#111111" points="554,-439.4 554,-439.4 722,-439.4 722,-439.4 554,-439.4"/>
+<polygon fill="none" stroke="#111111" points="554,-393.2 554,-473.6 722,-473.6 722,-393.2 554,-393.2"/>
+<text xml:space="preserve" text-anchor="middle" x="638" y="-452.2" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="144" lengthAdjust="spacingAndGlyphs">视频会话与图像输入</text>
+<text xml:space="preserve" text-anchor="middle" x="638" y="-419.4" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="109.996" lengthAdjust="spacingAndGlyphs">Video 1 receiver /</text>
+<text xml:space="preserve" text-anchor="middle" x="638" y="-403.8" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="39" lengthAdjust="spacingAndGlyphs">视频项</text>
+</g>
+<!-- State -->
+<g id="node7" class="node">
+<title>State</title>
+<polygon fill="white" stroke="none" points="731.5,-158.6 731.5,-223.4 994.5,-223.4 994.5,-158.6 731.5,-158.6"/>
+<polygon fill="#111111" stroke="#111111" points="731.5,-189.2 731.5,-189.2 994.5,-189.2 994.5,-189.2 731.5,-189.2"/>
+<polygon fill="none" stroke="#111111" points="731.5,-158.6 731.5,-223.4 994.5,-223.4 994.5,-158.6 731.5,-158.6"/>
+<text xml:space="preserve" text-anchor="middle" x="863" y="-202" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="128" lengthAdjust="spacingAndGlyphs">发布相机界面状态</text>
+<text xml:space="preserve" text-anchor="middle" x="863" y="-169.2" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="238.5" lengthAdjust="spacingAndGlyphs">目标倍率、实测值、在线、SD、录制状态</text>
+</g>
+<!-- SDK -->
+<g id="node8" class="node">
+<title>SDK</title>
+<polygon fill="white" stroke="none" points="1078,-150.8 1078,-231.2 1230,-231.2 1230,-150.8 1078,-150.8"/>
+<polygon fill="#111111" stroke="#111111" points="1078,-197 1078,-197 1230,-197 1230,-197 1078,-197"/>
+<polygon fill="none" stroke="#111111" points="1078,-150.8 1078,-231.2 1230,-231.2 1230,-150.8 1078,-150.8"/>
+<text xml:space="preserve" text-anchor="middle" x="1154" y="-209.8" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="128" lengthAdjust="spacingAndGlyphs">编码、收发与解析</text>
+<text xml:space="preserve" text-anchor="middle" x="1154" y="-177" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="53.5" lengthAdjust="spacingAndGlyphs">SiyiSdk /</text>
+<text xml:space="preserve" text-anchor="middle" x="1154" y="-161.4" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="73.996" lengthAdjust="spacingAndGlyphs">SiyiProtocol</text>
+</g>
+<!-- Device -->
+<g id="node9" class="node">
+<title>Device</title>
+<polygon fill="white" stroke="none" points="1047,-44 1047,-108.8 1261,-108.8 1261,-44 1047,-44"/>
+<polygon fill="#111111" stroke="#111111" points="1047,-74.6 1047,-74.6 1261,-74.6 1261,-74.6 1047,-74.6"/>
+<polygon fill="none" stroke="#111111" points="1047,-44 1047,-108.8 1261,-108.8 1261,-44 1047,-44"/>
+<text xml:space="preserve" text-anchor="middle" x="1154" y="-87.4" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="90.5" lengthAdjust="spacingAndGlyphs">A8 控制端点</text>
+<text xml:space="preserve" text-anchor="middle" x="1154" y="-54.6" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="189.25" lengthAdjust="spacingAndGlyphs">A8 UDP 192.168.144.25:37260</text>
+</g>
+<g class="diagram-headings"><rect x="15" y="-571.7" width="233.75" height="24" fill="white"/><text xml:space="preserve" text-anchor="start" x="18" y="-553.2" font-family="Microsoft YaHei" font-weight="bold" font-size="18.00" textLength="227.75" lengthAdjust="spacingAndGlyphs">A8 相机控制与设备状态回读</text><rect x="35" y="-509.85" width="150" height="21.5" fill="white"/><text xml:space="preserve" text-anchor="start" x="38" y="-493.6" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" textLength="144" lengthAdjust="spacingAndGlyphs">操作输入与相机配置</text><rect x="543" y="-517.9" width="198" height="21.75" fill="white"/><text xml:space="preserve" text-anchor="start" x="546" y="-501.4" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" textLength="192" lengthAdjust="spacingAndGlyphs">相机业务、倍率策略与状态</text><rect x="1038" y="-275.5" width="152.75" height="21.75" fill="white"/><text xml:space="preserve" text-anchor="start" x="1041" y="-259" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" textLength="146.75" lengthAdjust="spacingAndGlyphs">SIYI 协议与 A8 设备</text></g><g class="wire-labels"/></g>
+</svg>

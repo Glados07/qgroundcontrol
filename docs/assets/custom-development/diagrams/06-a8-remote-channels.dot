@@ -1,0 +1,48 @@
+// Editable source for 06-a8-remote-channels.svg
+// Render with Graphviz: dot -Tsvg 06-a8-remote-channels.dot -o 06-a8-remote-channels.svg
+digraph Diagram {
+graph [rankdir=TB, bgcolor="white", splines=ortho, nodesep=0.38, ranksep=0.58, pad=0.18, compound=true, outputorder=edgesfirst, fontname="Microsoft YaHei", fontsize=18, forcelabels=true];
+node [shape=plain, fontname="Microsoft YaHei", fontcolor="#111111", color="#111111"];
+edge [color="#171717", penwidth=1, arrowsize=0.55, fontname="Microsoft YaHei", fontsize=12, fontcolor="#111111"];
+subgraph cluster_system {
+graph [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2" WIDTH="276"><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="18"><B>A8 遥控通道处理与云台姿态交替</B></FONT></TD></TR></TABLE>>, labelloc=t, labeljust=l, style="dashed", color="#111111", penwidth=1.8, margin=20];
+subgraph cluster_channel_input {
+graph [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2" WIDTH="163"><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="16"><B>SDK 输入与通道判定</B></FONT></TD></TR></TABLE>>, labelloc=t, labeljust=l, style="dashed", color="#555555", penwidth=1, fontsize=16, margin=16];
+SDK [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="216" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="214" CELLPADDING="7"><FONT POINT-SIZE="16"><B>接收遥控通道</B></FONT></TD></TR><HR/><TR><TD WIDTH="214" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">UniRC 0x42：16 路通道，20 Hz</FONT></TD></TR></TABLE>>];
+Policy [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="265" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="263" CELLPADDING="7"><FONT POINT-SIZE="16"><B>判定通道状态</B></FONT></TD></TR><HR/><TR><TD WIDTH="263" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">UniRcChannelPolicy：CH7～CH10 判定</FONT></TD></TR></TABLE>>];
+{rank=same; SDK; Policy;}
+}
+subgraph cluster_attitude_button {
+graph [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2" WIDTH="156"><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="16"><B>手动姿态与按钮联动</B></FONT></TD></TR></TABLE>>, labelloc=t, labeljust=l, style="dashed", color="#555555", penwidth=1, fontsize=16, margin=16];
+Manual [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="177" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="175" CELLPADDING="7"><FONT POINT-SIZE="16"><B>识别手动姿态输入</B></FONT></TD></TR><HR/><TR><TD WIDTH="175" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">CH7 yaw /<BR/>CH8 pitch：检测离开中位</FONT></TD></TR></TABLE>>];
+Next [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="258" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="256" CELLPADDING="7"><FONT POINT-SIZE="16"><B>设为回中并更新版本</B></FONT></TD></TR><HR/><TR><TD WIDTH="256" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">CH10 下一动作设为回中；更新 revision</FONT></TD></TR></TABLE>>];
+Button [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="189" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="187" CELLPADDING="7"><FONT POINT-SIZE="16"><B>识别按钮按下沿</B></FONT></TD></TR><HR/><TR><TD WIDTH="187" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">CH10：松开后只响应按下沿</FONT></TD></TR></TABLE>>];
+}
+subgraph cluster_zoom_execution {
+graph [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2" WIDTH="108"><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="16"><B>镜头变倍控制</B></FONT></TD></TR></TABLE>>, labelloc=t, labeljust=l, style="dashed", color="#555555", penwidth=1, fontsize=16, margin=16];
+Zoom [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="194" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="192" CELLPADDING="7"><FONT POINT-SIZE="16"><B>判定变倍方向与停止</B></FONT></TD></TR><HR/><TR><TD WIDTH="192" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">CH9：中位解锁、方向和停止</FONT></TD></TR></TABLE>>];
+A8 [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="257" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="255" CELLPADDING="7"><FONT POINT-SIZE="16"><B>执行 SIYI 变倍</B></FONT></TD></TR><HR/><TR><TD WIDTH="255" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">CH9 连续变倍 0x05<BR/>CH10 设为 1.0× 0x0F，回读 0x18</FONT></TD></TR></TABLE>>];
+}
+subgraph cluster_attitude_transaction {
+graph [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2" WIDTH="156"><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="16"><B>云台姿态请求与确认</B></FONT></TD></TR></TABLE>>, labelloc=t, labeljust=l, style="dashed", color="#555555", penwidth=1, fontsize=16, margin=16];
+Action [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="267" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="265" CELLPADDING="7"><FONT POINT-SIZE="16"><B>读取并提交下一动作</B></FONT></TD></TR><HR/><TR><TD WIDTH="265" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">GimbalCenterCoordinator 读取下一动作</FONT></TD></TR></TABLE>>];
+MAV [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="231" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="229" CELLPADDING="7"><FONT POINT-SIZE="16"><B>MAVLink 姿态控制</B></FONT></TD></TR><HR/><TR><TD WIDTH="229" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">申请控制权 1001 → 目标姿态 1000</FONT></TD></TR></TABLE>>];
+ACK [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="205" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="203" CELLPADDING="7"><FONT POINT-SIZE="16"><B>核对命令结果与版本</B></FONT></TD></TR><HR/><TR><TD WIDTH="203" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">最终成功 ACK 且 revision 一致</FONT></TD></TR></TABLE>>];
+Toggle [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="168" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="166" CELLPADDING="7"><FONT POINT-SIZE="16"><B>切换回中与俯视动作</B></FONT></TD></TR><HR/><TR><TD WIDTH="166" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">回中与俯视 90° 交替</FONT></TD></TR></TABLE>>];
+{rank=same; Action; MAV;}
+{rank=same; ACK; Toggle;}
+}
+}
+SDK -> Policy;
+Policy -> Manual;
+Manual -> Next;
+Policy -> Zoom;
+Zoom -> A8;
+Policy -> Button;
+Next -> Action;
+Button -> Action;
+Action -> A8 [constraint=false];
+Action -> MAV;
+MAV -> ACK;
+ACK -> Toggle;
+}

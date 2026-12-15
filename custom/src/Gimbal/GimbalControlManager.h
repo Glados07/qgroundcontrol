@@ -132,6 +132,7 @@ public:
     bool stopUniRcZoom();
     bool cancelUniRcZoom();
     bool uniRcZoomActive() const;
+    bool resetZoomForCh10();
 
     /// Accepts the decoded main-stream size reported by the negotiated video
     /// sink. The caller must invoke this method on the manager's Qt thread.
@@ -219,6 +220,13 @@ private:
         UniRc,
     };
 
+    enum class AbsoluteZoomSource {
+        User,
+        Ch10Reset,
+        Alignment,
+        ManualFinalize,
+    };
+
     enum class AlignmentAttemptResult {
         NotNeeded,
         CommandSent,
@@ -226,10 +234,10 @@ private:
     };
 
     void _configureSdkEndpoint();
+    bool _ch10ZoomPending() const { return _absoluteZoomPending && _absoluteZoomSource == AbsoluteZoomSource::Ch10Reset; }
     bool _sendAbsoluteZoomTarget(double zoomLevel,
-                                 bool alignmentCorrection = false,
-                                 bool replacePendingTarget = false,
-                                 bool manualFinalizeCorrection = false);
+                                 AbsoluteZoomSource source,
+                                 bool replacePendingTarget = false);
     bool _sendZoomStep(int direction);
     bool _advanceHeldZoomDisplayTarget();
     bool _heldZoomDisplayAtTerminal() const;
@@ -358,6 +366,7 @@ private:
     bool _zoomResponseBlocked = false;
     bool _zoomQueryOutstanding = false;
     bool _absoluteZoomPending = false;
+    AbsoluteZoomSource _absoluteZoomSource = AbsoluteZoomSource::User;
     bool _latestActualZoomKnown = false;
     double _latestActualZoom = kMinZoom;
     int _alignmentAttemptCount = 0;
