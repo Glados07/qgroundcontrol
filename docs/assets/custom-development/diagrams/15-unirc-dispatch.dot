@@ -26,7 +26,7 @@ Relay [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="171" COLOR
 }
 subgraph cluster_cellular {
 graph [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2" WIDTH="135"><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="16"><B>4G 飞控遥控输入</B></FONT></TD></TR></TABLE>>, labelloc=t, labeljust=l, style="dashed", color="#555555", penwidth=1, fontsize=16, margin=16];
-Override [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="200" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="198" CELLPADDING="7"><FONT POINT-SIZE="16"><B>转发通道并处理模式按钮</B></FONT></TD></TR><HR/><TR><TD WIDTH="198" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">4G：ID70 转发；CH15 变挡</FONT></TD></TR></TABLE>>];
+Override [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="200" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="198" CELLPADDING="7"><FONT POINT-SIZE="16"><B>转发 16 路遥控原值</B></FONT></TD></TR><HR/><TR><TD WIDTH="198" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">4G 链路，ID 70，最高 20 Hz</FONT></TD></TR></TABLE>>];
 }
 }
 Transport -> Parser;

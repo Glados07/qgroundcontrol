@@ -90,9 +90,8 @@
 |  | &emsp;[3.11.1 飞控与视频地址](#link-endpoints) | 列出 local 和 4G 对应的飞控 UDP 端点、A8 Mini 首路 RTSP 地址与首次启动配置。 |
 |  | &emsp;[3.11.2 链路切换与接管](#link-routing) | local 失联且 UniRC 图传强度 ≤ 20% 时自动连接 4G，核对原飞控身份后启用遥控转发。 |
 |  | &emsp;[3.11.3 4G 遥控转发](#cellular-override) | 用 `RC_CHANNELS_OVERRIDE`（ID 70）以最高 20 Hz 转发 16 路输入。样本满 350 ms 后停止转发，链路可写时释放通道。 |
-|  | &emsp;[3.11.4 CH15 悬停与返航](#cellular-ch15) | 首个有效挡位作基准。跨过 1500 时发送 `SET_MODE`（ID 11），低挡返航、高挡悬停，5 秒内核对 `HEARTBEAT`（ID 0）。 |
-|  | &emsp;[3.11.5 连接进度与资源缓存](#component-metadata) | 列出九个初始化阶段、事件元数据 CRC 校验、翻译文件缓存与强制联网更新开关的行为。 |
-|  | &emsp;[3.11.6 Android USB 串口](#android-usb) | 通过 USB Host 枚举设备、匹配驱动并申请权限，处理串口收发、关闭和重新打开。 |
+|  | &emsp;[3.11.4 连接进度与资源缓存](#component-metadata) | 列出九个初始化阶段、事件元数据 CRC 校验、翻译文件缓存与强制联网更新开关的行为。 |
+|  | &emsp;[3.11.5 Android USB 串口](#android-usb) | 通过 USB Host 枚举设备、匹配驱动并申请权限，处理串口收发、关闭和重新打开。 |
 | **飞控集成** | **[3.12 PX4 固件插件](#px4)** | 通过自定义固件插件配置可选飞行模式、设备设置页面、工具栏和参数默认值。 |
 |  | &emsp;[3.12.1 插件创建与复用](#px4-plugin) | 固件工厂按飞控类型选择并复用 PX4 固件插件，为每架飞行器单独创建自动驾驶插件。 |
 |  | &emsp;[3.12.2 飞行模式与设备页](#px4-modes) | 列出 Hold、Mission、Return 的模式编码，以及普通和高级设置页面的组件顺序。 |
@@ -145,7 +144,7 @@ custom/
 │  ├─ VideoManager/                 第二路视频、解码格式和恢复策略
 │  ├─ Gimbal/                       A8／Rouke 协议、动作、参数、媒体和姿态
 │  ├─ Android/                      UniRC 协议／串口／蓝牙、媒体 JNI
-│  ├─ Comms/                        local／4G 连接、UDP、RC_CHANNELS_OVERRIDE（ID 70）与 CH15
+│  ├─ Comms/                        local／4G 连接、UDP 与 RC_CHANNELS_OVERRIDE（ID 70）遥控转发
 │  ├─ FuelCellController/           FCS 控制请求和状态数据
 │  ├─ FuelCellMonitor/              监测快照、事件和告警过程
 │  ├─ FuelCellTelemetry/            机载电脑 UDP 扩展遥测
@@ -169,7 +168,7 @@ custom/
 | Settings／Fact | 配置类型、范围、默认值及 QSettings 持久化 | `GimbalControlSettings`、`VideoCustomSettings` |
 | QML | 控件布局、用户输入、未提交草稿、已确认状态呈现 | `RoukeCameraParameter`、`FlyViewLinkSettings` |
 | Manager／Controller | 会话、队列、命令等待、输入调度、资源生命周期 | `RoukePayloadController`、`FuelCellControllerManager` |
-| Policy | 无设备 I/O 的映射公式、阈值、状态转换 | `UniRcChannelPolicy`、`UniRcFlightModePolicy` |
+| Policy | 无设备 I/O 的映射公式、阈值、状态转换 | `UniRcChannelPolicy`、`UniRcOverridePolicy` |
 | Protocol／SDK | 消息字段、字节序、CRC、分片及收发 | `RoukeProtocol`、`SiyiSdk`、`UniRcProtocol` |
 | Provider／FactGroup | 遥测有效性、单位及参考系转换、供 QML 绑定的值 | `GimbalAzimuthProvider`、原生 Vehicle FactGroup |
 | 平台适配 | JNI、POSIX 串口、GStreamer／MediaCodec、USB Host | `AndroidMediaLibrary`、`UniRcSerialPort` |
@@ -1410,7 +1409,7 @@ F0 E0 | JSON长度 LE16 | UTF-8 JSON | 00 | F1 E1
 
 #### 3.7.3 CH1～CH16 输入范围、方向与输出
 
-`_handleChannelPacket()` 先更新 `channelValues` 并发出 `rawChannelsReceived`，再依次处理 Rouke 和 A8。表中数值为 SDK 原始 PWM，数组从 0 开始。应用在前台、4G 路由就绪、16 路均在 `[900,2100]` 且样本未满 350 ms 时，`RC_CHANNELS_OVERRIDE`（ID 70）按 50 ms 周期转发全部 16 路原值。CH7～CH15 的本地操作与原值转发并行。
+`_handleChannelPacket()` 先更新 `channelValues` 并发出 `rawChannelsReceived`，再依次处理 Rouke 和 A8。表中数值为 SDK 原始 PWM，数组从 0 开始。应用在前台、4G 路由就绪、16 路均在 `[900,2100]` 且样本未满 350 ms 时，`RC_CHANNELS_OVERRIDE`（ID 70）按最高 20 Hz 转发全部 16 路原值。CH7～CH14 同时用于 QGC 的相机和云台控制。
 
 | 通道／下标 | 用途 | 输入区间与方向 | 输出与触发条件 |
 |---|---|---|---|
@@ -1428,14 +1427,14 @@ F0 E0 | JSON长度 LE16 | UTF-8 JSON | 00 | F1 E1
 | CH12／11 | Rouke 俯仰速度 | `[900,1399]` 负，`[1400,1600]` 为 0，`[1601,2100]` 正。行程限制在 1050～1950 | `pitch_speed`，`roukePitchSpeedLimit` 默认 105（3 档），`roukePitchReversed=true` 反向 |
 | CH13／12 | Rouke 横滚速度 | `[900,1399]` 正，`[1400,1600]` 为 0，`[1601,2100]` 负。行程限制在 1050～1950 | `roll_speed`，`roukeRollSpeedLimit` 默认 350（10 档），代码固定反向 |
 | CH14／13 | Rouke 回中 | `[900,1250]` 松开，`[1251,1749]` 保持原状态，`[1750,2100]` 按下 | 先松开，按下沿停止速度输出并请求一次 `gimbal_center`。回中结束后三轴需同时回中位 |
-| CH15／14 | 4G 飞行模式 | `[900,1499]` 低挡（实测 1200），`1500` 保持原挡，`[1501,2100]` 高挡（实测 1700） | 转发建立后以首个非 1500 值为基准。高转低请求 Return，低转高请求 Hold，使用 `SET_MODE`（ID 11） |
+| CH15／14 | 4G 飞控输入，双挡按钮 | `[900,2100]`，实机按键在 `1200` 和 `1700` 之间切换 | QGC 将原始 PWM 写入 `chan15_raw`，飞控按 CH15 的通道映射执行对应功能 |
 | CH16／15 | 4G 飞控输入 | `[900,2100]`，无本地动作阈值，方向由飞控映射决定 | `chan16_raw` 原值转发 |
 
 **各组输入的有效条件**
 
 - [A8 通道](#a8-rc-channels)要求 CH9、CH10 均有效。任一路越界即复位变倍和按钮状态。CH7、CH8 分别忽略越界值，任一有效手动输入都先于同帧 CH10 按下沿处理。[云台姿态控制](#gimbal)负责确认动作并更新下一动作。
 - [Rouke 通道](#rouke-rc-channels)要求 CH11～CH13 都有效，首次操作前三轴需同时回到中位。三轴以 1500 为中心，超出 1050～1950 的有效值按满行程计算。CH14 越界仅复位回中按钮。详见[速度换算](#rouke-speed-mapping)与[停轴、回中](#rouke-gimbal-transactions)。
-- [4G 转发](#comms)在任一路越界或输入超时后停止，并清除 CH15 挡位基准。模式请求与 5 s 内的 `HEARTBEAT`（ID 0）确认见 [CH15 模式切换](#cellular-ch15)。
+- [4G 转发](#cellular-override)在任一路越界或输入超时后停止。此前正在转发且链路可写时，QGC 发送一帧通道释放报文，恢复后等待新的有效样本。
 
 <a id="unirc-video-link"></a>
 
@@ -1474,7 +1473,7 @@ F0 E0 | JSON长度 LE16 | UTF-8 JSON | 00 | F1 E1
 | [UniRcChannelPolicy.h](custom/src/Android/UniRcChannelPolicy.h)、[实现](custom/src/Android/UniRcChannelPolicy.cc) | CH7/8 手动检测、CH9 中位/方向、CH10 双阈值边沿 |
 | [RoukeGimbalController.cc](custom/src/Gimbal/RoukeGimbalController.cc)、[RoukeGimbalSpeed.h](custom/src/Gimbal/RoukeGimbalSpeed.h) | CH11～14、方向、档位、50 ms 刷新、350 ms 超时、回中仲裁 |
 | [GimbalCenterCoordinator.cc](custom/src/Gimbal/GimbalCenterCoordinator.cc)、[Ch10GimbalActionState.h](custom/src/Gimbal/Ch10GimbalActionState.h) | CH10 与 UI 共享姿态动作及下一动作状态 |
-| [UniRcOverrideController.cc](custom/src/Comms/UniRcOverrideController.cc)、[UniRcOverridePolicy.h](custom/src/Comms/UniRcOverridePolicy.h)、[UniRcFlightModePolicy.h](custom/src/Comms/UniRcFlightModePolicy.h) | 4G 整帧校验、原值转发与 CH15 挡位切换 |
+| [UniRcOverrideController.cc](custom/src/Comms/UniRcOverrideController.cc)、[UniRcOverridePolicy.h](custom/src/Comms/UniRcOverridePolicy.h) | 4G 整帧校验、16 路原值转发与通道释放 |
 | [UniRcLinkStatus.cc](custom/src/Android/UniRcLinkStatus.cc) | 图传质量分档和独立有效期 |
 | [GimbalControl.SettingsGroup.json](custom/src/Gimbal/GimbalControl.SettingsGroup.json)、[GimbalControlSettingsGroup.qml](custom/src/UI/AppSettings/GimbalControlSettingsGroup.qml) | 接口、MAC、方向、三轴速度默认值和通道显示 |
 | [UniRcLinkIndicatorPage.qml](custom/src/QmlControls/UniRcLinkIndicatorPage.qml)、[UniRcLinkIndicator.qml](custom/src/UI/toolbar/UniRcLinkIndicator.qml)、[UniRcSignalIcon.qml](custom/src/QmlControls/UniRcSignalIcon.qml) | 图传详情、信号格数与颜色 |
@@ -1918,7 +1917,7 @@ A8 未指定参考系时采用 `legacyYawReference=VehicleHeading`、`legacyYawR
 
 | 方案 | 飞控 UDP 目标 | QGC 本地绑定 | 第一路 RTSP 预设地址 | SDK 遥控转发 |
 |---|---|---|---|---|
-| `local` | `192.168.144.125:14550` | `0.0.0.0:14550` | `rtsp://192.168.144.25:8554/main.264` | 关闭转发与 CH15 模式请求 |
+| `local` | `192.168.144.125:14550` | `0.0.0.0:14550` | `rtsp://192.168.144.25:8554/main.264` | 关闭 SDK 遥控转发 |
 | 4G（`cellular`） | `119.45.168.211:62154` | `0.0.0.0:0`，系统分配源端口 | `rtsp://119.45.168.211:52154/main.264` | 控制路由和 SDK 输入就绪后转发 |
 
 **通信和视频页。** 面板从右侧设置按钮向左展开，最大宽度为默认字体像素宽的 46 倍。通信页突出当前方案，底部显示连接结果。视频页分别编辑两路 RTSP 地址。较长地址在未聚焦时省略中间部分，进入编辑时显示完整文本并支持水平滚动。切页或关闭时调用 `finishVideoEdits()` 提交草稿，关闭后释放输入焦点。两页共享竖向导航，正文高度超过[可用显示区域](#pip-camera)时可滚动。
@@ -1948,7 +1947,7 @@ Android 端的 [CustomPlugin](custom/src/CustomPlugin.cc) 将 [UniRC 图传状�
 
 两个条件可以先后出现。图传先变弱时，等到 local 失联再检查最新强度。local 先失联时，继续检查后续图传应答，期间若心跳恢复则保持 local。若飞控心跳和图传应答同时中断，图传样本在第 3 秒过期，第 4 秒判定心跳丢失时仍等待新的有效弱信号。
 
-每次 local 失联只发起一次自动切换。控制器通过 `_selectProfile()` 建立 4G 固定对端连接，同步 A8 Mini 第一路视频地址。4G 心跳的 SYSID 须与原 local 飞控一致，COMPID 须为 1。控制路由就绪后，按 [3.11.3](#cellular-override) 转发遥控输入，[CH15](#cellular-ch15) 从首个有效挡位重新建立基准。图传强度恢复后保持 4G，手动选回 local 并收到飞控心跳后重新启用自动切换。
+每次 local 失联只发起一次自动切换。控制器通过 `_selectProfile()` 建立 4G 固定对端连接，同步 A8 Mini 第一路视频地址。4G 心跳的 SYSID 须与原 local 飞控一致，COMPID 须为 1。控制路由就绪后，按 [3.11.3](#cellular-override) 转发 16 路遥控输入。图传强度恢复后保持 4G，手动选回 local 并收到飞控心跳后重新启用自动切换。
 
 **连接切换与飞控身份确认**
 
@@ -1970,7 +1969,7 @@ Android 端的 [CustomPlugin](custom/src/CustomPlugin.cc) 将 [UniRC 图传状�
 
 #### 3.11.3 4G 遥控转发与通道释放
 
-Android 上的 [UniRcChannelController.cc](custom/src/Android/UniRcChannelController.cc) 每收到一帧有效的 UniRC SDK `0x42` 通道数据就发出 `rawChannelsReceived`，数值相同也刷新输入时间。各相机和云台另按 [3.7](#unirc) 的规则处理同一帧数据。
+Android 端开启 `uniRcChannelControlEnabled` 后，[UniRcChannelController](custom/src/Android/UniRcChannelController.cc) 通过 Bluetooth 或 UART2 接收 UniRC SDK `0x42` 通道帧。每收到一帧有效数据就发出 `rawChannelsReceived`，数值相同也刷新输入时间。各相机和云台另按 [3.7](#unirc) 的规则处理同一帧数据。
 
 | 环节 | `UniRcOverrideController` 与 `UniRcOverridePolicy` 的处理 |
 |---|---|
@@ -1981,47 +1980,13 @@ Android 上的 [UniRcChannelController.cc](custom/src/Android/UniRcChannelContro
 | 释放值 | CH1～CH8 写 `0`，CH9～CH16 写 `65534`，CH17、CH18 仍为 `65535` |
 | 停止条件 | 轮询发现样本已满 `350 ms`、整帧校验失败、SDK 接口关闭、应用离开前台、路由撤销或退出时，清除样本。此前正在转发且旧链路仍可写时尝试发送一次释放帧。恢复后等待新样本 |
 
-`forwarding=true` 表示正常帧已交给 `writeBytesThreadSafe()`。飞控是否采用这些输入、各通道的作用及失联处理取决于飞控配置。
+**飞控通道映射。** `forwarding=true` 表示正常帧已交给 `writeBytesThreadSafe()`。以 CH15 为例，`UniRcOverridePolicy::packet()` 将 SDK 数组下标 `14` 的值（实机为 `1200` 或 `1700`）原样写入 `chan15_raw`。飞控根据自身的 CH15 映射执行对应功能，飞行视图显示飞控回传的实际模式。
 
 源码见 [UniRcOverrideController.cc](custom/src/Comms/UniRcOverrideController.cc)、[UniRcOverridePolicy.h](custom/src/Comms/UniRcOverridePolicy.h) 和 [CustomPlugin.cc](custom/src/CustomPlugin.cc) 的 `_ensureFlyViewLinkController()`。
 
-<a id="cellular-ch15"></a>
-
-#### 3.11.4 CH15 双挡按钮与 Hold／Return 切换
-
-CH15 是保持挡位的按钮，对应 SDK 数组下标 `14`。实机每次按下在 `1700` 和 `1200` 间切换。原始 PWM 继续随 `RC_CHANNELS_OVERRIDE`（ID 70）的 `chan15_raw` 发送，跨过 `1500` 分界时另发一次 `SET_MODE`（ID 11）。
-
-**触发前提。** Android 已开启 `uniRcChannelControlEnabled`，通过 Bluetooth 或 UART2 接收 UniRC 数据，QGC 在前台。`cellularControlReady=true`，所选 4G 链路固定指向 `119.45.168.211:62154`，活动飞控身份匹配且最近一次有效心跳距今小于 `4000 ms`。16 路输入均为 `[900,2100]` 内的整数。
-
-**变挡检测。** `updateChannels()` 调用 `_tick()` 后，只有 `forwarding=true` 才把当前样本交给 [UniRcFlightModePolicy.h](custom/src/Comms/UniRcFlightModePolicy.h)。因此每个有效 SDK 样本都参与变挡检测，无需等到下一个 `50 ms` 发送周期。
-
-<a href="docs/assets/custom-development/diagrams/21-ch15-hold-return.svg"><img src="docs/assets/custom-development/diagrams/21-ch15-hold-return.svg" alt="CH15 挡位检测与飞行模式切换" width="50%" /></a>
-
-| 已记录挡位 | 本次 CH15 值 | 新挡位与动作 |
-|---|---|---|
-| 无 | `[900,1499]`，实测 `1200` | 记为低挡，保留当前飞行模式 |
-| 无 | `[1501,2100]`，实测 `1700` | 记为高挡，保留当前飞行模式 |
-| 高挡 | `[900,1499]` | 转为低挡，发出 `flightModeRequested(true)`，请求 Return（返航） |
-| 低挡 | `[1501,2100]` | 转为高挡，发出 `flightModeRequested(false)`，请求 Hold（悬停） |
-| 已有挡位 | 连续上报同一挡位 | 刷新时间，保持原挡位，不重复请求 |
-| 任意或无 | `1500` | 刷新时间，保留原挡位。尚无基准则继续等待 |
-
-相邻样本间隔达到 `350 ms`、输入无效、应用进入后台、转发失败或控制路由改变时，清除挡位基准。恢复后第一个非 `1500` 的有效值只用于记录基准。例如依次收到 `1700 → 1200 → 1200 → 1700`，对应动作是建立高挡基准、请求一次 Return、保持低挡、请求一次 Hold。
-
-**模式编码。** [FlyViewLinkController.cc](custom/src/Comms/FlyViewLinkController.cc) 的 `requestFlightMode()` 重新检查控制路由和 MAVLink 通道，要求活动飞控为 `MAV_AUTOPILOT_PX4`，并由固件插件 `setFlightMode()` 成功解析模式名。
-
-| 变挡方向 | `Vehicle` 模式入口 | PX4 主模式／子模式 | `custom_mode` |
-|---|---|---|---|
-| 低 → 高，Hold | `pauseFlightMode()` | `AUTO=4`、`LOITER=3` | `0x03040000` |
-| 高 → 低，Return | `rtlFlightMode()` | `AUTO=4`、`RTL=5` | `0x05040000` |
-
-`SET_MODE`（ID 11）的发送方为 QGC，`target_system` 取所选链路的飞控 SYSID。`base_mode` 保留最近心跳的其他模式位，并置位 `MAV_MODE_FLAG_CUSTOM_MODE_ENABLED`。`Vehicle::sendMessageOnLinkThreadSafe()` 将报文排入所选 4G 链路，即使该机另有主链路也使用这一条。
-
-**回读确认。** 排队成功后启动 `5000 ms` 计时。同一链路、同一 SYSID 和 COMPID 的 PX4 `HEARTBEAT`（ID 0）须在窗口内同时满足自定义模式位已置位、`custom_mode` 等于请求值，才记录确认。下一次变挡会取消旧等待，控制路由失效也会结束确认。超时只记录未确认，不自动重发。界面模式以飞控回传为准。
-
 <a id="component-metadata"></a>
 
-#### 3.11.5 飞控初始化与说明资源缓存
+#### 3.11.4 飞控初始化与说明资源缓存
 
 [InitialConnectStateMachine.h](src/Vehicle/InitialConnectStateMachine.h) 定义 9 个阶段。[初始化进度](src/Vehicle/InitialConnectStateMachine.cc) 按 `(已完成权重 + 当前权重 × 子阶段进度) / 18` 计算。飞控说明资源位于第 4 阶段，飞控参数的实际数值在第 5 阶段单独读取。
 
@@ -2059,7 +2024,7 @@ CH15 是保持挡位的按钮，对应 SDK 数组下标 `14`。实机每次按�
 
 <a id="android-usb"></a>
 
-#### 3.11.6 Android USB Host 串口
+#### 3.11.5 Android USB Host 串口
 
 [QGCUsbSerialManager.java](custom/android/src/org/mavlink/qgroundcontrol/QGCUsbSerialManager.java) 分开维护已发现的驱动 `drivers` 和打开端口占用的 `deviceResourcesMap`，因此关闭串口后可以直接重开。UniRC 板载 UART2 走 [3.7](#unirc) 的 POSIX 串口路径。
 
@@ -2097,7 +2062,7 @@ CH15 是保持挡位的按钮，对应 SDK 数组下标 `14`。实机每次按�
 
 #### 3.12.2 可选飞行模式和设备页面
 
-**模式列表。** 产品在原生 PX4 预置列表中保留以下三种可选模式。其他已知模式仍能按飞控遥测显示。[CH15 双挡按钮](#cellular-ch15) 使用 Hold 和 Return。
+**模式列表。** 产品在原生 PX4 预置列表中保留以下三种可选模式。其他已知模式仍能按飞控遥测显示。
 
 | 显示名称 | PX4 枚举 | 主模式／子模式 | `custom_mode` |
 |---|---|---|---|
@@ -2153,7 +2118,7 @@ CH15 是保持挡位的按钮，对应 SDK 数组下标 `14`。实机每次按�
 | [FuelCellTelemetrySettings](custom/src/Settings/FuelCellTelemetrySettings.cc) | `FuelCellTelemetry` | QML 单例，`boxAddress` 默认 `192.168.144.110`，`saveBoxAddress()` 校验单播 IPv4 地址。`boxPort` 默认 `14602`，范围 `[1,65535]` |
 | [AppSettings](src/Settings/App.SettingsGroup.json) | 根键 `appFontPointSize` | `uint32`，允许 `[6,48] pt`，平台初值和缩放见下文 |
 
-“每次连接时联网更新”通过 `corePlugin.metadataResourceRefreshEnabled` 直接读写独立的 `QSettings` 键，生效时机见 [3.11.5](#component-metadata)。
+“每次连接时联网更新”通过 `corePlugin.metadataResourceRefreshEnabled` 直接读写独立的 `QSettings` 键，生效时机见 [3.11.4](#component-metadata)。
 
 <a id="settings-editing"></a>
 
@@ -2198,7 +2163,7 @@ CH15 是保持挡位的按钮，对应 SDK 数组下标 `14`。实机每次按�
 |---|---|
 | 产品 C++ 与 QML | [custom-lupdate.sh](custom/translations/custom-lupdate.sh) 调用 `lupdate` 提取 `tr()` 和 `qsTr()`，可用 `LUPDATE` 指定工具路径。`custom.ts` 是模板，语言文件如 [custom_zh_CN.ts](custom/translations/custom_zh_CN.ts) 由根工程的 `qt_add_translations()` 编译成 QM。[CustomPlugin::init()](custom/src/CustomPlugin.cc) 对非 `en_US` 的默认区域设置从 `:/i18n` 加载 `custom_` 译者 |
 | Settings JSON | [JsonHelper.cc](src/Utilities/JsonHelper.cc) 以 JSON 文件名为上下文，向 [QGCApplication::setLanguage()](src/QGCApplication.cc) 加载的 `qgc_json_` 译者查询 `shortDesc`、`longDesc`、`enumStrings`。[原生提取脚本](translations/qgc-lupdate-json.py) 扫描 `src/`。新增 `custom/src/` 下的 JSON 字段时，需单独核对 `qgc_json_*.ts` 中是否有对应条目，仅在 `custom_zh_CN.ts` 添加同名上下文不会进入该查询路径 |
-| 飞控参数与事件说明 | 由飞控提供翻译索引，按系统语言取得 TS 并翻译本次元数据 JSON，下载与缓存见 [3.11.5](#component-metadata) |
+| 飞控参数与事件说明 | 由飞控提供翻译索引，按系统语言取得 TS 并翻译本次元数据 JSON，下载与缓存见 [3.11.4](#component-metadata) |
 
 设置 JSON 和 QML 资源的注册路径见 [custom.qrc](custom/custom.qrc)，语言文件的构建清单见 [custom/CMakeLists.txt](custom/CMakeLists.txt)。
 
@@ -2256,8 +2221,8 @@ cmake --build build/Desktop_Qt_6_8_3-Debug --config Debug --target check_rouke_p
 | 云台姿态 | `check_gimbal_center_coordinator`、`check_gimbal_mode_sync` | 控制权、CH10 动作、模式事务和回读 |
 | 姿态遥测 | `check_gimbal_heading_telemetry`、`check_gimbal_azimuth_policy`、`check_gimbal_azimuth_provider` | 参考系转换、方位角计算和数据有效期 |
 | UniRC SDK | `check_unirc_protocol`、`check_unirc_link_status`、`check_unirc_serial_port` | 通道与图传帧、输入策略、状态超时和串口收发。伪终端用例依赖 Unix |
-| 4G 遥控 | `check_unirc_override` | `RC_CHANNELS_OVERRIDE`（ID 70）编码、CRC、`20 Hz` 限速、`350 ms` 过期与释放、CH15 基准和变挡 |
-| 方案切换 | `check_flyview_link` | [FlyViewLinkControllerTest](custom/test/Comms/FlyViewLinkControllerTest.cc) 检查失联与弱信号的先后顺序、20% 分界、样本过期、手动断开、飞控身份、URL 切换和 `SET_MODE`（ID 11）的心跳确认。[UDPFixedPeerTest](custom/test/Comms/UDPFixedPeerTest.cc) 检查固定对端与主动关闭 |
+| 4G 遥控 | `check_unirc_override` | `RC_CHANNELS_OVERRIDE`（ID 70）编码与 CRC、16 路 PWM 原值转发、`20 Hz` 限速、`350 ms` 过期与通道释放 |
+| 方案切换 | `check_flyview_link` | [FlyViewLinkControllerTest](custom/test/Comms/FlyViewLinkControllerTest.cc) 检查失联与弱信号的先后顺序、20% 分界、样本过期、手动断开、飞控身份校验和 URL 切换。[UDPFixedPeerTest](custom/test/Comms/UDPFixedPeerTest.cc) 检查固定对端与主动关闭 |
 | 燃料电池 | [FuelCellControllerManagerTest](custom/test/FuelCellController/FuelCellControllerManagerTest.cc) | ID 61000／61001 请求、状态确认、重发和会话变化，ID 61002 的 UDP 来源、字段有效位和过期逻辑 |
 | 初始化下载 | `check_file_download_recovery` | HTTP 超时、重定向、缓存命中、资源身份、强制刷新和完成回调 |
 | 元数据缓存 | `check_component_metadata_cache` | SHA-256、同标签替换、旧缓存迁移、写入和 LRU |
@@ -2302,7 +2267,7 @@ Android 持续采集 `main/system/crash/events` 四个 logcat 缓冲区的全部
 | `index-time-sync.txt` | 按 `cycle/target/trigger/serial` 找到同一校时请求和 `result/code`，再核对远端实际时钟 |
 | `index-rc.txt` | 根据 SDK 通道值、三轴速度、回中和停止命令定位遥控输入 |
 | `index-network.txt` 与网络快照 | 按端口、socket inode 和采样时刻对照套接字绑定、队列、网卡与 UDP 计数 |
-| 原始 QGC 日志 | 在 `gcs.custom.flyviewlink` 中搜索 `Automatic local to 4G switch`，核对触发时的 SYSID 和图传强度，再核对 4G 端点与飞控心跳。通过 `gcs.custom.communicationlink.rcoverride` 检查遥控转发、通道释放和 CH15 变挡 |
+| 原始 QGC 日志 | 在 `gcs.custom.flyviewlink` 中搜索 `Automatic local to 4G switch`，核对触发时的 SYSID 和图传强度，再核对 4G 端点与飞控心跳。通过 `gcs.custom.communicationlink.rcoverride` 检查遥控转发的目标系统、组件和通道释放 |
 | SSH `control.pcap*`、`journal.txt` 和进程快照 | 抓包依赖远端工具与权限，过滤条件为 UDP `8888` 及 TCP `5000/6000/30002/10086`，不覆盖独立校时端口 UDP `14603`。按 PID、程序哈希和端口核对进程及日志 |
 | SSH `clock-samples.txt`、`snapshot-start.txt`、`snapshot-finish.txt` | 校时会调整设备的系统时间。同一设备按启动标识和 `uptime` 排序，再看 `epoch/wall` 变化。跨设备用同一命令、目标和报文内容关联 |
 

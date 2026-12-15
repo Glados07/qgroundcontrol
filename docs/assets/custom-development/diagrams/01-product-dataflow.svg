@@ -181,9 +181,9 @@
 <polygon fill="white" stroke="none" points="475.5,-605.2 475.5,-685.6 638.5,-685.6 638.5,-605.2 475.5,-605.2" />
 <polygon fill="#111111" stroke="#111111" points="475.5,-651.4 475.5,-651.4 638.5,-651.4 638.5,-651.4 475.5,-651.4" />
 <polygon fill="none" stroke="#111111" points="475.5,-605.2 475.5,-685.6 638.5,-685.6 638.5,-605.2 475.5,-605.2" />
-<text xml:space="preserve" text-anchor="middle" x="557" y="-664.2" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="138.75" lengthAdjust="spacingAndGlyphs">4G 遥控与模式请求</text>
-<text xml:space="preserve" text-anchor="middle" x="557" y="-631.4" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="59.75" lengthAdjust="spacingAndGlyphs">4G ID70 /</text>
-<text xml:space="preserve" text-anchor="middle" x="557" y="-615.8" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="67.25" lengthAdjust="spacingAndGlyphs">CH15 ID11</text>
+<text xml:space="preserve" text-anchor="middle" x="557" y="-664.2" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="122.75" lengthAdjust="spacingAndGlyphs">4G 遥控通道转发</text>
+<text xml:space="preserve" text-anchor="middle" x="557" y="-631.4" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="104" lengthAdjust="spacingAndGlyphs">CH1～CH16 原值</text>
+<text xml:space="preserve" text-anchor="middle" x="557" y="-615.8" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="93" lengthAdjust="spacingAndGlyphs">MAVLink ID 70</text>
 </g>
 
 <g id="node6" class="node">

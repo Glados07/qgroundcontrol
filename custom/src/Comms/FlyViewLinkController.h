@@ -40,7 +40,6 @@ public:
     int targetComponentId() const { return _targetComponentId; }
 
     Q_INVOKABLE bool selectProfile(const QString& profile);
-    bool requestFlightMode(bool returnMode);
     void shutdown();
 
 signals:
@@ -76,9 +75,6 @@ private:
     QTimer _stateTimer;
     QElapsedTimer _phaseElapsed;
     QElapsedTimer _heartbeatElapsed;
-    QElapsedTimer _modeRequestElapsed;
-    uint32_t _requestedCustomMode = 0;
-    uint8_t _heartbeatBaseMode = 0;
     Phase _phase = Phase::Idle;
     int _targetSystemId = 0;
     int _targetComponentId = 0;
@@ -98,5 +94,4 @@ private:
     static constexpr int _connectTimeoutMs = 15000;
     static constexpr int _heartbeatTimeoutMs = 4000;
     static constexpr int _weakSignalPercent = 20;
-    static constexpr int _modeConfirmationTimeoutMs = 5000;
 };

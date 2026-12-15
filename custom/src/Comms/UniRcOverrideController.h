@@ -1,7 +1,6 @@
 #pragma once
 
 #include "LinkInterface.h"
-#include "UniRcFlightModePolicy.h"
 #include "UniRcOverridePolicy.h"
 
 #include <QtCore/QElapsedTimer>
@@ -28,7 +27,6 @@ public slots:
 
 signals:
     void forwardingChanged();
-    void flightModeRequested(bool returnMode);
 
 private:
     void _tick();
@@ -44,7 +42,6 @@ private:
     bool _applicationActive = true;
     bool _forwarding = false;
     UniRcOverridePolicy _policy;
-    UniRcFlightModePolicy _flightModePolicy;
     QTimer _timer;
     QElapsedTimer _clock;
 };

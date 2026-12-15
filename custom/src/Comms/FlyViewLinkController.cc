@@ -1,7 +1,6 @@
 #include "FlyViewLinkController.h"
 
 #include "AutoConnectSettings.h"
-#include "FirmwarePlugin.h"
 #include "LinkManager.h"
 #include "MAVLinkProtocol.h"
 #include "MultiVehicleManager.h"
@@ -114,46 +113,6 @@ QString FlyViewLinkController::communicationEndpoint() const
         ? QStringLiteral("119.45.168.211:62154") : QStringLiteral("192.168.144.125:14550");
 }
 
-bool FlyViewLinkController::requestFlightMode(bool returnMode)
-{
-    _modeRequestElapsed.invalidate();
-    _checkState();
-    auto* vehicle = MultiVehicleManager::instance()->activeVehicle();
-    if (!_cellularControlReady || !vehicle || !_link->mavlinkChannelIsSet()) {
-        qCWarning(FlyViewLinkLog) << "CH15 mode request skipped: 4G control route not ready";
-        return false;
-    }
-    if (vehicle->firmwareType() != MAV_AUTOPILOT_PX4) {
-        qCWarning(FlyViewLinkLog) << "CH15 Hold/Return requires PX4 mode mapping";
-        return false;
-    }
-    const QString mode = returnMode ? vehicle->rtlFlightMode() : vehicle->pauseFlightMode();
-    uint8_t baseMode = 0;
-    uint32_t customMode = 0;
-    if (mode.isEmpty() || !vehicle->firmwarePlugin()->setFlightMode(mode, &baseMode, &customMode)) {
-        qCWarning(FlyViewLinkLog) << "CH15 mode mapping unavailable" << mode;
-        return false;
-    }
-
-    // Match Vehicle::setFlightMode for PX4, using the selected 4G route even
-    // when the vehicle has another primary link. Preserve its other mode bits.
-    const auto newBaseMode = uint8_t((_heartbeatBaseMode & ~MAV_MODE_FLAG_DECODE_POSITION_CUSTOM_MODE) | baseMode);
-    auto* protocol = MAVLinkProtocol::instance();
-    mavlink_message_t message{};
-    mavlink_msg_set_mode_pack_chan(uint8_t(protocol->getSystemId()), uint8_t(protocol->getComponentId()),
-                                  _link->mavlinkChannel(), &message, uint8_t(_targetSystemId),
-                                  newBaseMode, customMode);
-    if (!vehicle->sendMessageOnLinkThreadSafe(_link.get(), message)) {
-        qCWarning(FlyViewLinkLog) << "CH15 SET_MODE could not be queued" << mode;
-        return false;
-    }
-    _requestedCustomMode = customMode;
-    _modeRequestElapsed.start();
-    qCInfo(FlyViewLinkLog) << "CH15 SET_MODE queued" << mode << "custom_mode" << customMode
-                         << "target" << _targetSystemId << "endpoint" << communicationEndpoint();
-    return true;
-}
-
 QString FlyViewLinkController::_profileForLink(const SharedLinkInterfacePtr& link)
 {
     const auto config = udpConfiguration(link);
@@ -218,7 +177,6 @@ bool FlyViewLinkController::_selectProfile(const QString& profile, int expectedS
     }
 
     emit overrideRouteAboutToChange();
-    _modeRequestElapsed.invalidate();
     _cellularControlReady = false;
     _selectionMade = true;
     _localSessionSystemId = 0;
@@ -373,7 +331,6 @@ void FlyViewLinkController::_onMessage(LinkInterface* link, const mavlink_messag
     _localSessionSystemId = _selectedProfile == QStringLiteral("local") ? message.sysid : 0;
     _targetSystemId = message.sysid;
     _targetComponentId = message.compid;
-    _heartbeatBaseMode = heartbeat.base_mode;
     _heartbeatElapsed.restart();
     _connected = true;
     _switching = false;
@@ -382,14 +339,6 @@ void FlyViewLinkController::_onMessage(LinkInterface* link, const mavlink_messag
         && !_link->linkConfiguration()->property("customFixedPeer").toBool()
         ? tr("Connected; select 4G to enable remote control") : tr("Connected");
     _updateControlRoute();
-    if (_modeRequestElapsed.isValid() && _modeRequestElapsed.elapsed() < _modeConfirmationTimeoutMs
-        && heartbeat.autopilot == MAV_AUTOPILOT_PX4
-        && (heartbeat.base_mode & MAV_MODE_FLAG_CUSTOM_MODE_ENABLED)
-        && heartbeat.custom_mode == _requestedCustomMode) {
-        qCInfo(FlyViewLinkLog) << "CH15 mode confirmed by HEARTBEAT" << "custom_mode" << heartbeat.custom_mode
-                             << "target" << message.sysid << message.compid;
-        _modeRequestElapsed.invalidate();
-    }
     if (!wasConnected) {
         qCInfo(FlyViewLinkLog) << "Flight controller heartbeat on" << _selectedProfile
                              << "system" << _targetSystemId << "component" << _targetComponentId;
@@ -430,10 +379,6 @@ void FlyViewLinkController::_checkState()
         _setDisconnected(tr("Flight controller heartbeat lost"));
     }
     _updateControlRoute();
-    if (_modeRequestElapsed.isValid() && _modeRequestElapsed.elapsed() >= _modeConfirmationTimeoutMs) {
-        qCWarning(FlyViewLinkLog) << "CH15 mode not confirmed by HEARTBEAT" << "custom_mode" << _requestedCustomMode;
-        _modeRequestElapsed.invalidate();
-    }
     _checkLocalFailover();
 }
 
@@ -483,7 +428,6 @@ void FlyViewLinkController::_updateControlRoute()
         emit overrideRouteAboutToChange();
     }
     _cellularControlReady = ready;
-    if (!ready) _modeRequestElapsed.invalidate();
     emit stateChanged();
 }
 
@@ -493,7 +437,6 @@ void FlyViewLinkController::_setDisconnected(const QString& status)
         emit overrideRouteAboutToChange();
     }
     _cellularControlReady = false;
-    _modeRequestElapsed.invalidate();
     _connected = false;
     _statusText = status;
     emit stateChanged();
@@ -556,7 +499,6 @@ void FlyViewLinkController::shutdown()
     }
     emit overrideRouteAboutToChange();
     _shutdown = true;
-    _modeRequestElapsed.invalidate();
     _stateTimer.stop();
     _cellularControlReady = false;
     _connected = false;

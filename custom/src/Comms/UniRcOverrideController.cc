@@ -44,7 +44,6 @@ void UniRcOverrideController::setRoute(SharedLinkInterfacePtr link, int targetSy
 
 void UniRcOverrideController::clearRoute()
 {
-    _flightModePolicy.invalidate();
     _policy.setEnabled(false);
     _tick(); // Release on the old route before the caller disconnects it.
     _timer.stop();
@@ -74,28 +73,15 @@ void UniRcOverrideController::updateChannels(const QVariantList &channels)
             return;
         }
     }
-    const auto now = _clock.elapsed();
-    if (!_policy.update(sample, now)) {
+    if (!_policy.update(sample, _clock.elapsed())) {
         invalidateChannels();
         return;
     }
     _tick();
-    if (!_forwarding) {
-        _flightModePolicy.invalidate();
-        return;
-    }
-    const auto mode = _flightModePolicy.update(sample[UniRcFlightModePolicy::ChannelIndex], now);
-    if (mode != UniRcFlightModePolicy::Action::None) {
-        const bool returnMode = mode == UniRcFlightModePolicy::Action::Return;
-        qCInfo(UniRcOverrideLog) << "CH15 transition PWM" << sample[UniRcFlightModePolicy::ChannelIndex]
-                               << "requested mode" << (returnMode ? "Return" : "Hold");
-        emit flightModeRequested(returnMode);
-    }
 }
 
 void UniRcOverrideController::invalidateChannels()
 {
-    _flightModePolicy.invalidate();
     _policy.invalidate();
     _tick();
 }
@@ -103,7 +89,6 @@ void UniRcOverrideController::invalidateChannels()
 void UniRcOverrideController::_applicationStateChanged(Qt::ApplicationState state)
 {
     _applicationActive = state == Qt::ApplicationActive;
-    if (!_applicationActive) _flightModePolicy.invalidate();
     _policy.setEnabled(_routeEnabled && _applicationActive);
     _tick();
 }
@@ -114,12 +99,10 @@ void UniRcOverrideController::_tick()
     const auto action = _policy.poll(_clock.elapsed());
     if (action == UniRcOverridePolicy::Action::None) return;
     const bool release = action == UniRcOverridePolicy::Action::Release;
-    if (release) _flightModePolicy.invalidate();
     const bool sent = _send(release);
     _setForwarding(!release && sent);
     if (!sent) {
         _policy.invalidate();
-        _flightModePolicy.invalidate();
     }
 }
 

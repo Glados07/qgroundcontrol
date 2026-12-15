@@ -28,7 +28,10 @@ bool decode(const QByteArray &wire, mavlink_message_t &message, mavlink_rc_chann
     mavlink_reset_channel_status(MAVLINK_COMM_15);
     mavlink_status_t status{};
     bool complete = false;
-    for (const char byte : wire) complete = mavlink_parse_char(MAVLINK_COMM_15, uint8_t(byte), &message, &status) || complete;
+    for (const char byte : wire) {
+        if (complete) return false; // A write must contain exactly one frame.
+        complete = mavlink_parse_char(MAVLINK_COMM_15, uint8_t(byte), &message, &status) == MAVLINK_FRAMING_OK;
+    }
     if (!complete || message.msgid != MAVLINK_MSG_ID_RC_CHANNELS_OVERRIDE) return false;
     mavlink_msg_rc_channels_override_decode(&message, &packet);
     return true;
@@ -48,10 +51,7 @@ private slots:
     void disconnectedLinkAndShutdownStopForwarding();
     void freshUnchangedSamplesKeepForwarding();
     void timerStopsWhenSdkStopsProducingSamples();
-    void ch15ThresholdAndFreshness();
-    void ch15OnlyChangedPositionRequestsMode();
-    void ch15InvalidInputAndBackgroundResetBaseline();
-    void ch15RouteChangesAndSdkTimeoutResetBaseline();
+    void ch15ChangesOnlySendRawOverrides();
 };
 
 void UniRcOverrideTest::policyFreshnessAndRate()
@@ -261,154 +261,44 @@ void UniRcOverrideTest::timerStopsWhenSdkStopsProducingSamples()
     QCOMPARE(link->writes.size(), count);
 }
 
-void UniRcOverrideTest::ch15ThresholdAndFreshness()
-{
-    UniRcFlightModePolicy policy;
-    using Action = UniRcFlightModePolicy::Action;
-    QCOMPARE(policy.update(1500, 0), Action::None);
-    QCOMPARE(policy.update(1700, 10), Action::None);
-    QCOMPARE(policy.update(1501, 20), Action::None);
-    QCOMPARE(policy.update(1500, 30), Action::None);
-    QCOMPARE(policy.update(1499, 40), Action::Return);
-    QCOMPARE(policy.update(1200, 50), Action::None);
-    QCOMPARE(policy.update(1700, 60), Action::Hold);
-    QCOMPARE(policy.update(1200, 409), Action::Return); // 349 ms is still fresh
-    QCOMPARE(policy.update(1700, 759), Action::None); // 350 ms starts a new session
-    QCOMPARE(policy.update(1200, 760), Action::Return);
-    QCOMPARE(policy.update(1700, 759), Action::None); // clock regression also re-baselines
-    QCOMPARE(policy.update(1200, 760), Action::Return);
-    QCOMPARE(policy.update(899, 761), Action::None);
-    QCOMPARE(policy.update(1700, 762), Action::None);
-    QCOMPARE(policy.update(2101, 763), Action::None);
-    QCOMPARE(policy.update(1200, 764), Action::None);
-    policy.invalidate();
-    QCOMPARE(policy.update(1700, 765), Action::None);
-    QCOMPARE(policy.update(1200, 766), Action::Return);
-}
-
-void UniRcOverrideTest::ch15OnlyChangedPositionRequestsMode()
+void UniRcOverrideTest::ch15ChangesOnlySendRawOverrides()
 {
     UniRcOverrideController controller;
     setApplicationActive(true);
     auto link = std::make_shared<LinkInterface>();
-    QSignalSpy requests(&controller, &UniRcOverrideController::flightModeRequested);
+    controller.setRoute(link, 42, 1, true);
     auto values = sample();
-    values[14] = 1700;
-    controller.updateChannels(values);
-    values[14] = 1200;
-    controller.updateChannels(values);
-    QCOMPARE(requests.count(), 0); // no selected 4G route
-    controller.setRoute(link, 42, 1, true);
-    values[14] = 1500;
-    controller.updateChannels(values);
-    values[14] = 1700;
-    controller.updateChannels(values);
-    QCOMPARE(requests.count(), 0);
-    controller.setRoute(link, 42, 1, true); // regular heartbeat keeps this baseline
-    values[13] = 1200; values[15] = 1200; // CH14/16 cannot trigger CH15 actions
-    controller.updateChannels(values);
-    QCOMPARE(requests.count(), 0);
-    values[14] = 1200;
-    controller.updateChannels(values);
-    QCOMPARE(requests.count(), 1);
-    QCOMPARE(requests.at(0).at(0).toBool(), true);
-    for (int i = 0; i < 10; ++i) controller.updateChannels(values);
-    QCOMPARE(requests.count(), 1);
-    values[14] = 1500;
-    controller.updateChannels(values);
-    QCOMPARE(requests.count(), 1);
-    values[14] = 1700;
-    controller.updateChannels(values);
-    QCOMPARE(requests.count(), 2);
-    QCOMPARE(requests.at(1).at(0).toBool(), false);
-}
+    int expectedWrites = 0;
+    for (const int pwm : {1700, 1200, 1500, 1700, 1200, 1700}) {
+        // Advance past the rate limiter without running the periodic timer.
+        if (expectedWrites) QTest::qSleep(UniRcOverridePolicy::PeriodMs + 1);
+        values[14] = pwm;
+        controller.updateChannels(values);
+        ++expectedWrites;
+        QCOMPARE(link->writes.size(), expectedWrites);
+        mavlink_message_t message{};
+        mavlink_rc_channels_override_t packet{};
+        QVERIFY(decode(link->writes.last(), message, packet));
+        QCOMPARE(packet.chan14_raw, uint16_t(1513));
+        QCOMPARE(packet.chan15_raw, uint16_t(pwm));
+        QCOMPARE(packet.chan16_raw, uint16_t(1515));
+    }
+    controller.clearRoute();
+    QCOMPARE(link->writes.size(), expectedWrites + 1);
+    mavlink_message_t message{};
+    mavlink_rc_channels_override_t release{};
+    QVERIFY(decode(link->writes.last(), message, release));
+    QCOMPARE(release.chan15_raw, uint16_t(65534));
 
-void UniRcOverrideTest::ch15InvalidInputAndBackgroundResetBaseline()
-{
-    UniRcOverrideController controller;
-    setApplicationActive(true);
-    auto link = std::make_shared<LinkInterface>();
+    // Reconnecting forwards the new button position on the first fresh frame.
     controller.setRoute(link, 42, 1, true);
-    QSignalSpy requests(&controller, &UniRcOverrideController::flightModeRequested);
-    auto values = sample(); values[14] = 1700;
-    controller.updateChannels(values);
-    values[0] = 0; values[14] = 1200;
-    controller.updateChannels(values);
-    values[0] = 1500;
-    controller.updateChannels(values);
-    QCOMPARE(requests.count(), 0);
-    values[14] = 1700;
-    controller.updateChannels(values);
-    QCOMPARE(requests.count(), 1);
-    controller.updateChannels(QVariantList{});
+    QCOMPARE(link->writes.size(), expectedWrites + 1);
     values[14] = 1200;
     controller.updateChannels(values);
-    QCOMPARE(requests.count(), 1);
-    values[14] = 1700.5;
-    controller.updateChannels(values);
-    values[14] = 1700;
-    controller.updateChannels(values);
-    QCOMPARE(requests.count(), 1);
-    setApplicationActive(false);
-    values[14] = 1200;
-    controller.updateChannels(values);
-    setApplicationActive(true);
-    controller.updateChannels(values);
-    QCOMPARE(requests.count(), 1);
-    values[14] = 1700;
-    controller.updateChannels(values);
-    QCOMPARE(requests.count(), 2);
-    controller.invalidateChannels();
-    values[14] = 1200;
-    controller.updateChannels(values);
-    QCOMPARE(requests.count(), 2);
-    controller.invalidateChannels();
-    link->channelSet = false;
-    values[14] = 1700;
-    controller.updateChannels(values);
-    values[14] = 1200;
-    controller.updateChannels(values);
-    QCOMPARE(requests.count(), 2); // transport cannot encode/send the RC session
-    link->channelSet = true;
-    values[14] = 1700;
-    controller.updateChannels(values);
-    QCOMPARE(requests.count(), 2);
-}
-
-void UniRcOverrideTest::ch15RouteChangesAndSdkTimeoutResetBaseline()
-{
-    UniRcOverrideController controller;
-    setApplicationActive(true);
-    auto first = std::make_shared<LinkInterface>();
-    auto second = std::make_shared<LinkInterface>(); second->channel = 1;
-    controller.setRoute(first, 42, 1, true);
-    QSignalSpy requests(&controller, &UniRcOverrideController::flightModeRequested);
-    auto values = sample(); values[14] = 1700;
-    controller.updateChannels(values);
-    controller.setRoute(second, 43, 1, true);
-    values[14] = 1200;
-    controller.updateChannels(values);
-    QCOMPARE(requests.count(), 0);
-    values[14] = 1700;
-    controller.updateChannels(values);
-    QCOMPARE(requests.count(), 1);
-    QTRY_VERIFY_WITH_TIMEOUT(!controller.forwarding(), 1000);
-    values[14] = 1200;
-    controller.updateChannels(values);
-    QCOMPARE(requests.count(), 1);
-    second->drop();
-    second->connected = true;
-    controller.setRoute(second, 43, 1, true);
-    values[14] = 1700;
-    controller.updateChannels(values);
-    QCOMPARE(requests.count(), 1);
-    values[14] = 1200;
-    controller.updateChannels(values);
-    QCOMPARE(requests.count(), 2);
-    controller.shutdown();
-    values[14] = 1700;
-    controller.updateChannels(values);
-    QCOMPARE(requests.count(), 2);
+    QCOMPARE(link->writes.size(), expectedWrites + 2);
+    mavlink_rc_channels_override_t resumed{};
+    QVERIFY(decode(link->writes.last(), message, resumed));
+    QCOMPARE(resumed.chan15_raw, uint16_t(1200));
 }
 
 int main(int argc, char **argv)

@@ -90,16 +90,10 @@ public:
     explicit LinkInterface(const SharedLinkConfigurationPtr& config) : _config(config) {}
     SharedLinkConfigurationPtr linkConfiguration() const { return _config; }
     bool isConnected() const { return open; }
-    bool mavlinkChannelIsSet() const { return channelSet; }
-    uint8_t mavlinkChannel() const { return channel; }
-    void writeBytesThreadSafe(const char* bytes, int length) { writes.append(QByteArray(bytes, length)); }
     void disconnect() { ++disconnectCalls; }
     void finishConnecting() { open = true; emit connected(); }
     void finishDisconnecting() { open = false; emit disconnected(); }
     bool open = false;
-    bool channelSet = true;
-    uint8_t channel = 0;
-    QList<QByteArray> writes;
     int disconnectCalls = 0;
 signals:
     void connected();
@@ -140,39 +134,15 @@ public:
     bool containsLink(LinkInterface* link) const { return links.contains(link); }
     QList<LinkInterface*> links;
 };
-class FirmwarePlugin {
-public:
-    bool setFlightMode(const QString& mode, uint8_t* baseMode, uint32_t* customMode) {
-        if (!modeAvailable || (mode != QStringLiteral("Hold") && mode != QStringLiteral("Return"))) return false;
-        *baseMode = MAV_MODE_FLAG_CUSTOM_MODE_ENABLED;
-        *customMode = mode == QStringLiteral("Hold") ? 0x03040000 : 0x05040000;
-        return true;
-    }
-    bool modeAvailable = true;
-};
 class Vehicle : public QObject {
 public:
     explicit Vehicle(int id = 1, int component = 1) : _id(id), _component(component) {}
     int id() const { return _id; }
     int defaultComponentId() const { return _component; }
     VehicleLinkManager* vehicleLinkManager() { return &_links; }
-    MAV_AUTOPILOT firmwareType() const { return firmware; }
-    QString pauseFlightMode() const { return QStringLiteral("Hold"); }
-    QString rtlFlightMode() const { return QStringLiteral("Return"); }
-    FirmwarePlugin* firmwarePlugin() { return &_firmware; }
-    bool sendMessageOnLinkThreadSafe(LinkInterface* link, mavlink_message_t message) {
-        if (failSend || !link || !link->isConnected()) return false;
-        uint8_t bytes[MAVLINK_MAX_PACKET_LEN];
-        const auto size = mavlink_msg_to_send_buffer(bytes, &message);
-        link->writeBytesThreadSafe(reinterpret_cast<const char*>(bytes), size);
-        return true;
-    }
-    MAV_AUTOPILOT firmware = MAV_AUTOPILOT_PX4;
-    bool failSend = false;
 private:
     int _id;
     int _component;
-    FirmwarePlugin _firmware;
     VehicleLinkManager _links;
 };
 class MultiVehicleManager : public QObject {
@@ -190,8 +160,6 @@ class MAVLinkProtocol : public QObject {
     Q_OBJECT
 public:
     static MAVLinkProtocol* instance() { static MAVLinkProtocol protocol; return &protocol; }
-    int getSystemId() const { return 243; }
-    static int getComponentId() { return 190; }
 signals:
     void messageReceived(LinkInterface* link, const mavlink_message_t& message);
 };

@@ -604,7 +604,6 @@ if(QGC_BUILD_TESTING AND NOT ANDROID AND NOT IOS)
         src/Comms/UniRcOverrideController.cc
         src/Comms/UniRcOverrideController.h
         src/Comms/UniRcOverridePolicy.h
-        src/Comms/UniRcFlightModePolicy.h
     )
     target_include_directories(UniRcOverrideTest BEFORE PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/test/Comms/RCOverrideStubs

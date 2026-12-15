@@ -611,8 +611,6 @@ void CustomPlugin::_ensureFlyViewLinkController()
     _uniRcOverrideController = new UniRcOverrideController(this);
     connect(_flyViewLinkController, &FlyViewLinkController::overrideRouteAboutToChange,
             _uniRcOverrideController, &UniRcOverrideController::clearRoute);
-    connect(_uniRcOverrideController, &UniRcOverrideController::flightModeRequested,
-            _flyViewLinkController, &FlyViewLinkController::requestFlightMode);
     connect(_flyViewLinkController, &FlyViewLinkController::stateChanged, this, [this]() {
         _uniRcOverrideController->setRoute(_flyViewLinkController->currentLink(),
                                          _flyViewLinkController->targetSystemId(),
