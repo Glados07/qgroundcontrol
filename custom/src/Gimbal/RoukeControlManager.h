@@ -24,6 +24,7 @@ class RoukeControlManager : public QObject
     Q_PROPERTY(bool pending READ pending NOTIFY stateChanged)
     Q_PROPERTY(bool photoCaptureModePending READ photoCaptureModePending NOTIFY stateChanged)
     Q_PROPERTY(bool gimbalCenterPending READ gimbalCenterPending NOTIFY stateChanged)
+    Q_PROPERTY(QString gimbalCenterStatus READ gimbalCenterStatus NOTIFY stateChanged)
     Q_PROPERTY(bool recording READ recording NOTIFY stateChanged)
     Q_PROPERTY(bool recordingKnown READ recordingKnown NOTIFY stateChanged)
     Q_PROPERTY(bool cameraRecordingPending READ cameraRecordingPending NOTIFY stateChanged)
@@ -62,6 +63,7 @@ public:
     bool pending() const { return _controller.pending(); }
     bool photoCaptureModePending() const { return _controller.photoCaptureModePending(); }
     bool gimbalCenterPending() const { return _controller.gimbalCenterPending(); }
+    QString gimbalCenterStatus() const { return _controller.gimbalCenterStatus(); }
     bool recording() const { return _controller.recording(); }
     bool recordingKnown() const { return _controller.recordingKnown(); }
     bool cameraRecordingPending() const { return _controller.recordingStopQueued() || _controller.pendingCommand() == QStringLiteral("lr1_record"); }
@@ -96,6 +98,7 @@ public:
     Q_INVOKABLE bool stopRecording();
     Q_INVOKABLE bool toggleRecording();
     Q_INVOKABLE bool toggleVideoRecording() { return toggleRecording(); }
+    Q_INVOKABLE bool switchView() { return _controller.switchView(); }
     Q_INVOKABLE bool setView(int viewType) { return _controller.setView(viewType); }
     Q_INVOKABLE bool autoFocus() { return _controller.autoFocus(); }
     Q_INVOKABLE bool setCameraParameter(const QString &key, const QVariant &value)

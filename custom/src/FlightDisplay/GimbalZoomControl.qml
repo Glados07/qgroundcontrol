@@ -29,10 +29,10 @@ Item {
                                       ScreenTools.isMobile ? ScreenTools.minTouchPixels : 0)
     property real iconSize: ScreenTools.defaultFontPixelHeight * 1.2
     property real controlSpacing: ScreenTools.defaultFontPixelHeight * 0.22
-    property color accentColor: "#176b83"
+    property color accentColor: "#334550"
     property color buttonColor: "transparent"
     property color buttonHoverColor: "transparent"
-    property color buttonPressedColor: "#c5e1e9"
+    property color buttonPressedColor: "#cdd5db"
     property color buttonBorderColor: "transparent"
     property real buttonCornerRadius: ScreenTools.defaultFontPixelHeight * 0.4
     property var _previousManager: null
@@ -207,7 +207,7 @@ Item {
                 height: width
                 kind: "zoomOut"
                 color: !zoomOutButton.enabled ? "#8795a3" : zoomOutMouseArea.pressed ? "#152733"
-                       : zoomOutMouseArea.containsMouse ? "#176b83" : "#152733"
+                       : zoomOutMouseArea.containsMouse ? root.accentColor : "#152733"
                 scale: zoomOutMouseArea.pressed ? 0.94 : 1.0
                 Behavior on scale { NumberAnimation { duration: 90 } }
             }
@@ -215,7 +215,7 @@ Item {
             Accessible.role: Accessible.Button
             Accessible.name: qsTr("Zoom out")
             CameraControlToolTip {
-                visible: zoomOutMouseArea.containsMouse && !zoomOutMouseArea.pressed
+                visible: zoomOutMouseArea.visible && zoomOutMouseArea.containsMouse && !zoomOutMouseArea.pressed
                 text: qsTr("Zoom out · hold for continuous zoom")
             }
 
@@ -382,8 +382,8 @@ Item {
             Layout.preferredHeight: root.controlSize
                                     * (root.showActualZoom ? 1.08 : 0.65)
             Layout.alignment: Qt.AlignHCenter
-            radius: ScreenTools.defaultFontPixelHeight * 0.35
-            color: "#e9eff4"
+            radius: ScreenTools.defaultFontPixelHeight * 0.32
+            color: "#80ffffff"
             border.width: 0
 
             QGCLabel {
@@ -454,7 +454,7 @@ Item {
                 height: width
                 kind: "zoomIn"
                 color: !zoomInButton.enabled ? "#8795a3" : zoomInMouseArea.pressed ? "#152733"
-                       : zoomInMouseArea.containsMouse ? "#176b83" : "#152733"
+                       : zoomInMouseArea.containsMouse ? root.accentColor : "#152733"
                 scale: zoomInMouseArea.pressed ? 0.94 : 1.0
                 Behavior on scale { NumberAnimation { duration: 90 } }
             }
@@ -462,7 +462,7 @@ Item {
             Accessible.role: Accessible.Button
             Accessible.name: qsTr("Zoom in")
             CameraControlToolTip {
-                visible: zoomInMouseArea.containsMouse && !zoomInMouseArea.pressed
+                visible: zoomInMouseArea.visible && zoomInMouseArea.containsMouse && !zoomInMouseArea.pressed
                 text: qsTr("Zoom in · hold for continuous zoom")
             }
 

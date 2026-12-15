@@ -1,0 +1,43 @@
+// Editable source for 11-local-media-pipeline.svg
+// Render with Graphviz: dot -Tsvg 11-local-media-pipeline.dot -o 11-local-media-pipeline.svg
+digraph Diagram {
+graph [rankdir=TB, bgcolor="white", splines=ortho, nodesep=0.38, ranksep=0.58, pad=0.18, compound=true, outputorder=edgesfirst, fontname="Microsoft YaHei", fontsize=18, forcelabels=true];
+node [shape=plain, fontname="Microsoft YaHei", fontcolor="#111111", color="#111111"];
+edge [color="#171717", penwidth=1, arrowsize=0.55, fontname="Microsoft YaHei", fontsize=12, fontcolor="#111111"];
+subgraph cluster_system {
+graph [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2" WIDTH="246"><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="18"><B>相机文件生成与本地图库发布</B></FONT></TD></TR></TABLE>>, labelloc=t, labeljust=l, style="dashed", color="#111111", penwidth=1.8, margin=20];
+subgraph cluster_capture {
+graph [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2" WIDTH="172"><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="16"><B>相机操作与设备原文件</B></FONT></TD></TR></TABLE>>, labelloc=t, labeljust=l, style="dashed", color="#555555", penwidth=1, fontsize=16, margin=16];
+Action [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="136" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="134" CELLPADDING="7"><FONT POINT-SIZE="16"><B>发起拍照或录像</B></FONT></TD></TR><HR/><TR><TD WIDTH="134" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">相机拍照 /<BR/>录像动作</FONT></TD></TR></TABLE>>];
+Remote [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="174" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="172" CELLPADDING="7"><FONT POINT-SIZE="16"><B>保存相机原文件</B></FONT></TD></TR><HR/><TR><TD WIDTH="172" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">设备协议 → 相机 SD 文件</FONT></TD></TR></TABLE>>];
+}
+subgraph cluster_local {
+graph [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2" WIDTH="149"><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="16"><B>QGC 本地媒体生成</B></FONT></TD></TR></TABLE>>, labelloc=t, labeljust=l, style="dashed", color="#555555", penwidth=1, fontsize=16, margin=16];
+Local [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="201" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="199" CELLPADDING="7"><FONT POINT-SIZE="16"><B>建立本地保存意图</B></FONT></TD></TR><HR/><TR><TD WIDTH="199" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">本路 Manager：本地保存意图</FONT></TD></TR></TABLE>>];
+Photo [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="213" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="211" CELLPADDING="7"><FONT POINT-SIZE="16"><B>抓取视频帧并保存照片</B></FONT></TD></TR><HR/><TR><TD WIDTH="211" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">本路视频项 → 异步抓图 → JPEG<BR/>worker → QSaveFile</FONT></TD></TR></TABLE>>];
+Video [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="235" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="233" CELLPADDING="7"><FONT POINT-SIZE="16"><B>封装码流并写入录像</B></FONT></TD></TR><HR/><TR><TD WIDTH="233" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">本路 receiver → 压缩码流 → parser<BR/>/<BR/>mux → filesink</FONT></TD></TR></TABLE>>];
+Completed [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="168" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="166" CELLPADDING="7"><FONT POINT-SIZE="16"><B>完成文件写入与关闭</B></FONT></TD></TR><HR/><TR><TD WIDTH="166" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">成品已写入并关闭</FONT></TD></TR></TABLE>>];
+}
+subgraph cluster_desktop {
+graph [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2" WIDTH="108"><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="16"><B>桌面文件存储</B></FONT></TD></TR></TABLE>>, labelloc=t, labeljust=l, style="dashed", color="#555555", penwidth=1, fontsize=16, margin=16];
+Desktop [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="152" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="150" CELLPADDING="7"><FONT POINT-SIZE="16"><B>存入桌面媒体目录</B></FONT></TD></TR><HR/><TR><TD WIDTH="150" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">桌面 Photo /<BR/>Video 目录</FONT></TD></TR></TABLE>>];
+}
+subgraph cluster_android {
+graph [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2" WIDTH="179"><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="16"><B>Android 公共图库发布</B></FONT></TD></TR></TABLE>>, labelloc=t, labeljust=l, style="dashed", color="#555555", penwidth=1, fontsize=16, margin=16];
+Staging [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="196" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="194" CELLPADDING="7"><FONT POINT-SIZE="16"><B>暂存 Android 成品文件</B></FONT></TD></TR><HR/><TR><TD WIDTH="194" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">Android Staging</FONT></TD></TR></TABLE>>];
+Publish [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="248" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="246" CELLPADDING="7"><FONT POINT-SIZE="16"><B>发布并登记公共媒体</B></FONT></TD></TR><HR/><TR><TD WIDTH="246" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">JNI → 单线程发布队列 → MediaStore<BR/>/<BR/>MediaScanner</FONT></TD></TR></TABLE>>];
+Gallery [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="168" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="166" CELLPADDING="7"><FONT POINT-SIZE="16"><B>展示本地照片与视频</B></FONT></TD></TR><HR/><TR><TD WIDTH="166" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">Pictures /<BR/>Movies 公共图库</FONT></TD></TR></TABLE>>];
+{rank=same; Staging; Publish; Gallery;}
+}
+}
+Action -> Remote;
+Action -> Local;
+Local -> Photo;
+Local -> Video;
+Photo -> Completed;
+Video -> Completed;
+Completed -> Desktop;
+Completed -> Staging;
+Staging -> Publish;
+Publish -> Gallery;
+}

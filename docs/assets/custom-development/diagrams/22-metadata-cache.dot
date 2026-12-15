@@ -1,0 +1,42 @@
+// Editable source for 22-metadata-cache.svg
+// Render with Graphviz: dot -Tsvg 22-metadata-cache.dot -o 22-metadata-cache.svg
+digraph Diagram {
+graph [rankdir=TB, bgcolor="white", splines=ortho, nodesep=0.38, ranksep=0.58, pad=0.18, compound=true, outputorder=edgesfirst, fontname="Microsoft YaHei", fontsize=18, forcelabels=true];
+node [shape=plain, fontname="Microsoft YaHei", fontcolor="#111111", color="#111111"];
+edge [color="#171717", penwidth=1, arrowsize=0.55, fontname="Microsoft YaHei", fontsize=12, fontcolor="#111111"];
+subgraph cluster_system {
+graph [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2" WIDTH="246"><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="18"><B>飞控说明资源缓存与联网更新</B></FONT></TD></TR></TABLE>>, labelloc=t, labeljust=l, style="dashed", color="#111111", penwidth=1.8, margin=20];
+subgraph cluster_policy {
+graph [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2" WIDTH="156"><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="16"><B>会话资源与更新策略</B></FONT></TD></TR></TABLE>>, labelloc=t, labeljust=l, style="dashed", color="#555555", penwidth=1, fontsize=16, margin=16];
+A [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="219" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="217" CELLPADDING="7"><FONT POINT-SIZE="16"><B>读取资源会话配置</B></FONT></TD></TR><HR/><TR><TD WIDTH="217" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">读取会话更新开关和飞控资源身份</FONT></TD></TR></TABLE>>];
+B [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="120" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="118" CELLPADDING="7"><FONT POINT-SIZE="16"><B>确定更新模式</B></FONT></TD></TR><HR/><TR><TD WIDTH="118" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">强制更新?</FONT></TD></TR></TABLE>>];
+}
+subgraph cluster_cache {
+graph [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2" WIDTH="156"><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="16"><B>本地缓存校验与读取</B></FONT></TD></TR></TABLE>>, labelloc=t, labeljust=l, style="dashed", color="#555555", penwidth=1, fontsize=16, margin=16];
+C [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="161" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="159" CELLPADDING="7"><FONT POINT-SIZE="16"><B>验证缓存内容</B></FONT></TD></TR><HR/><TR><TD WIDTH="159" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">主或备用缓存校验通过?</FONT></TD></TR></TABLE>>];
+D [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="128" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="126" CELLPADDING="7"><FONT POINT-SIZE="16"><B>加载本地资源</B></FONT></TD></TR><HR/><TR><TD WIDTH="126" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">直接读取本地内容</FONT></TD></TR></TABLE>>];
+}
+subgraph cluster_download {
+graph [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2" WIDTH="188"><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="16"><B>远端资源获取与缓存提交</B></FONT></TD></TR></TABLE>>, labelloc=t, labeljust=l, style="dashed", color="#555555", penwidth=1, fontsize=16, margin=16];
+E [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="120" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="118" CELLPADDING="7"><FONT POINT-SIZE="16"><B>获取远端资源</B></FONT></TD></TR><HR/><TR><TD WIDTH="118" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">按资源 URI 获取</FONT></TD></TR></TABLE>>];
+F [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="148" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="146" CELLPADDING="7"><FONT POINT-SIZE="16"><B>校验下载结果</B></FONT></TD></TR><HR/><TR><TD WIDTH="146" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">下载及内容校验成功?</FONT></TD></TR></TABLE>>];
+G [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="167" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="165" CELLPADDING="7"><FONT POINT-SIZE="16"><B>提交缓存与资源</B></FONT></TD></TR><HR/><TR><TD WIDTH="165" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">原子更新缓存并返回资源</FONT></TD></TR></TABLE>>];
+H [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="206" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="204" CELLPADDING="7"><FONT POINT-SIZE="16"><B>处理备用资源</B></FONT></TD></TR><HR/><TR><TD WIDTH="204" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">尝试备用资源或结束本资源步骤</FONT></TD></TR></TABLE>>];
+}
+subgraph cluster_initialization {
+graph [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2" WIDTH="156"><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="16"><B>车辆初始化后续流程</B></FONT></TD></TR></TABLE>>, labelloc=t, labeljust=l, style="dashed", color="#555555", penwidth=1, fontsize=16, margin=16];
+I [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="154" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="152" CELLPADDING="7"><FONT POINT-SIZE="16"><B>继续车辆初始化</B></FONT></TD></TR><HR/><TR><TD WIDTH="152" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">继续参数和任务初始化</FONT></TD></TR></TABLE>>];
+}
+}
+A -> B;
+B -> C [xlabel=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3" WIDTH="24" BGCOLOR="white"><TR><TD><FONT POINT-SIZE="12">否</FONT></TD></TR></TABLE>>];
+C -> D [xlabel=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3" WIDTH="24" BGCOLOR="white"><TR><TD><FONT POINT-SIZE="12">是</FONT></TD></TR></TABLE>>];
+C -> E [xlabel=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3" WIDTH="24" BGCOLOR="white"><TR><TD><FONT POINT-SIZE="12">否</FONT></TD></TR></TABLE>>];
+B -> E [xlabel=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3" WIDTH="24" BGCOLOR="white"><TR><TD><FONT POINT-SIZE="12">是</FONT></TD></TR></TABLE>>];
+E -> F;
+F -> G [xlabel=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3" WIDTH="24" BGCOLOR="white"><TR><TD><FONT POINT-SIZE="12">是</FONT></TD></TR></TABLE>>];
+F -> H [xlabel=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3" WIDTH="24" BGCOLOR="white"><TR><TD><FONT POINT-SIZE="12">否</FONT></TD></TR></TABLE>>];
+D -> I;
+G -> I;
+H -> I;
+}

@@ -841,7 +841,7 @@ bool GimbalControlManager::_sendZoomStep(int direction)
     // target immediately instead of building a seconds-long FIFO.
     const bool replacePendingTarget = _absoluteZoomPending;
     if (!_sendAbsoluteZoomTarget(targetZoom,
-                                 false,
+                                 AbsoluteZoomSource::User,
                                  replacePendingTarget)) {
         return false;
     }
@@ -977,7 +977,7 @@ bool GimbalControlManager::setZoom(double zoomLevel)
     }
     _cancelManualZoomFinalize();
     if (!_sendAbsoluteZoomTarget(boundedTargetZoom,
-                                 false,
+                                 AbsoluteZoomSource::User,
                                  _absoluteZoomPending)) {
         return false;
     }
@@ -1040,6 +1040,22 @@ bool GimbalControlManager::uniRcZoomActive() const
 {
     return _continuousZoomActive
         && _continuousZoomOwner == ContinuousZoomOwner::UniRc;
+}
+
+bool GimbalControlManager::resetZoomForCh10()
+{
+    // The minimum is fixed for every A8 recording mode. A new CH10 action
+    // can reset it while video, recording limits or a prior target are settling.
+    if (!enabled() || !_sdk || !_stopContinuousZoom(false)) {
+        return false;
+    }
+    _cancelManualZoomFinalize();
+    if (!_sendAbsoluteZoomTarget(kMinZoom, AbsoluteZoomSource::Ch10Reset, _absoluteZoomPending)) {
+        return false;
+    }
+    _nativeHoldTargetLatched = false;
+    qCInfo(GimbalControlLog) << "CH10 A8 Mini absolute zoom sent: 1.0x";
+    return true;
 }
 
 bool GimbalControlManager::_startZoomWithPressDuration(
@@ -1122,7 +1138,7 @@ bool GimbalControlManager::_startZoomWithPressDuration(
         // endpoint. A single absolute endpoint command is monotonic from the
         // current legal reference and cannot overshoot then reverse.
         if (!_sendAbsoluteZoomTarget(firstTarget,
-                                     false,
+                                     AbsoluteZoomSource::User,
                                      _absoluteZoomPending)) {
             return false;
         }
@@ -1554,6 +1570,11 @@ void GimbalControlManager::_expireRecordingResolutionCapability()
 
     qCWarning(GimbalControlLog)
         << "SIYI recording-stream parameters timed out; invalidating zoom capability";
+    if (_ch10ZoomPending()) {
+        // The 1x target remains valid while the recording limit is unknown.
+        _resetMaximumZoomCapability();
+        return;
+    }
     if (_continuousZoomActive) {
         _stopContinuousZoom(false);
     }
@@ -1591,6 +1612,9 @@ void GimbalControlManager::_handleVideoDecodingChanged()
         _videoManagerFallbackCandidate = QSize();
         _negotiatedPulledVideoSize = QSize();
         _setVideoStreamAvailable(false);
+        if (_ch10ZoomPending()) {
+            return;
+        }
         _stopContinuousZoom(false);
         _nativeHoldFeedbackLogPending = false;
         _cancelManualZoomFinalize();
@@ -2223,6 +2247,10 @@ void GimbalControlManager::_invalidatePulledVideoResolutionCapability(
     // size locks the controls, but it must not replace or erase the independent
     // recording-resolution zoom capability.
     _pulledVideoResolutionConfirmed = false;
+    if (_ch10ZoomPending()) {
+        _schedulePulledVideoResolutionFallback();
+        return;
+    }
     _stopContinuousZoom(false);
     _nativeHoldFeedbackLogPending = false;
     _cancelManualZoomFinalize();
@@ -2272,7 +2300,7 @@ void GimbalControlManager::_applyMaximumZoomCapability(double maximumZoom)
     _capabilityMaximumZoom = normalizedCapabilityMaximum;
     _setMaximumZoom(alignedMaximum);
     _setMaximumZoomKnown(true);
-    if (!effectiveCapabilityChanged) {
+    if (!effectiveCapabilityChanged || _ch10ZoomPending()) {
         return;
     }
 
@@ -2411,7 +2439,7 @@ void GimbalControlManager::_handleCurrentZoom(double zoomLevel)
         emit zoomAvailabilityChanged();
     }
 
-    if (!_maximumZoomKnown) {
+    if (!_maximumZoomKnown && !_ch10ZoomPending()) {
         _setZoomStatusKnown(false);
         return;
     }
@@ -3072,7 +3100,7 @@ void GimbalControlManager::_requestZoomAfterSettle()
 {
     _zoomResponseBlocked = false;
     if (!enabled()
-        || !_maximumZoomKnown
+        || (!_maximumZoomKnown && !_ch10ZoomPending())
         || (!_absoluteZoomPending
             && !_stableZoomConfirmationPending
             && _zoomStatusKnown
@@ -3281,13 +3309,15 @@ void GimbalControlManager::_cancelOutstandingZoomQuery()
 }
 
 bool GimbalControlManager::_sendAbsoluteZoomTarget(double zoomLevel,
-                                                   bool alignmentCorrection,
-                                                   bool replacePendingTarget,
-                                                   bool manualFinalizeCorrection)
+                                                   AbsoluteZoomSource source,
+                                                   bool replacePendingTarget)
 {
+    const bool alignmentCorrection = source == AbsoluteZoomSource::Alignment;
+    const bool manualFinalizeCorrection = source == AbsoluteZoomSource::ManualFinalize;
+    const bool ch10Reset = source == AbsoluteZoomSource::Ch10Reset;
     const bool replacingPendingTarget = _absoluteZoomPending;
     if (!_sdk
-        || !_maximumZoomKnown
+        || (ch10Reset ? zoomLevel != kMinZoom : !_maximumZoomKnown)
         || (manualFinalizeCorrection
             && (replacingPendingTarget
                 || !_manualZoomFinalizeDeadlineOpen()))
@@ -3359,6 +3389,7 @@ bool GimbalControlManager::_sendAbsoluteZoomTarget(double zoomLevel,
         _alignmentAttemptCount = 0;
     }
     _requestedZoom = targetZoom;
+    _absoluteZoomSource = source;
     _absoluteZoomPending = true;
     _absoluteZoomTracker.reset(targetZoom);
 
@@ -3385,10 +3416,7 @@ bool GimbalControlManager::_sendAlignmentCorrection(double targetZoom,
 {
     _alignmentSourceZoom = qRound(sourceZoom * 10.0) / 10.0;
     _alignmentSourceZoomValid = true;
-    const bool sent = _sendAbsoluteZoomTarget(targetZoom,
-                                               true,
-                                               false,
-                                               false);
+    const bool sent = _sendAbsoluteZoomTarget(targetZoom, AbsoluteZoomSource::Alignment);
     if (!sent) {
         _alignmentSourceZoomValid = false;
     }

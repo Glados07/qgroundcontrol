@@ -1,0 +1,40 @@
+// Editable source for 16-dual-compass.svg
+// Render with Graphviz: dot -Tsvg 16-dual-compass.dot -o 16-dual-compass.svg
+digraph Diagram {
+graph [rankdir=TB, bgcolor="white", splines=ortho, nodesep=0.38, ranksep=0.58, pad=0.18, compound=true, outputorder=edgesfirst, fontname="Microsoft YaHei", fontsize=18, forcelabels=true];
+node [shape=plain, fontname="Microsoft YaHei", fontcolor="#111111", color="#111111"];
+edge [color="#171717", penwidth=1, arrowsize=0.55, fontname="Microsoft YaHei", fontsize=12, fontcolor="#111111"];
+subgraph cluster_system {
+graph [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2" WIDTH="246"><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="18"><B>云台绝对方位与飞控航向显示</B></FONT></TD></TR></TABLE>>, labelloc=t, labeljust=l, style="dashed", color="#111111", penwidth=1.8, margin=20];
+subgraph cluster_telemetry {
+graph [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2" WIDTH="156"><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="16"><B>飞控与云台姿态遥测</B></FONT></TD></TR></TABLE>>, labelloc=t, labeljust=l, style="dashed", color="#555555", penwidth=1, fontsize=16, margin=16];
+FC [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="249" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="247" CELLPADDING="7"><FONT POINT-SIZE="16"><B>接收飞控姿态与航向</B></FONT></TD></TR><HR/><TR><TD WIDTH="247" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">ATTITUDE（ID 30） /<BR/>ATTITUDE_QUATERNION（ID 31） /<BR/>HIGH_LATENCY（ID 234） /<BR/>HIGH_LATENCY2（ID 235）</FONT></TD></TR></TABLE>>];
+G [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="276" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="274" CELLPADDING="7"><FONT POINT-SIZE="16"><B>接收云台姿态状态</B></FONT></TD></TR><HR/><TR><TD WIDTH="274" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">GIMBAL_DEVICE_ATTITUDE_STATUS（ID<BR/>285）</FONT></TD></TR></TABLE>>];
+}
+subgraph cluster_fusion {
+graph [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2" WIDTH="172"><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="16"><B>数据匹配与参考系转换</B></FONT></TD></TR></TABLE>>, labelloc=t, labeljust=l, style="dashed", color="#555555", penwidth=1, fontsize=16, margin=16];
+H [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="266" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="264" CELLPADDING="7"><FONT POINT-SIZE="16"><B>选择新鲜航向样本</B></FONT></TD></TR><HR/><TR><TD WIDTH="264" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">GimbalHeadingTelemetry 选择新鲜航向</FONT></TD></TR></TABLE>>];
+P [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="184" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="182" CELLPADDING="7"><FONT POINT-SIZE="16"><B>匹配车辆与云台来源</B></FONT></TD></TR><HR/><TR><TD WIDTH="182" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">Provider 按车辆和云台匹配</FONT></TD></TR></TABLE>>];
+Q [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="200" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="198" CELLPADDING="7"><FONT POINT-SIZE="16"><B>归一化姿态并转换参考系</B></FONT></TD></TR><HR/><TR><TD WIDTH="198" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">四元数归一化与参考系转换</FONT></TD></TR></TABLE>>];
+R [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="184" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="182" CELLPADDING="7"><FONT POINT-SIZE="16"><B>发布绝对方位与有效性</B></FONT></TD></TR><HR/><TR><TD WIDTH="182" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">absoluteYaw /<BR/>valid /<BR/>referenceSource</FONT></TD></TR></TABLE>>];
+}
+subgraph cluster_gimbal_display {
+graph [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2" WIDTH="108"><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="16"><B>云台方向显示</B></FONT></TD></TR></TABLE>>, labelloc=t, labeljust=l, style="dashed", color="#555555", penwidth=1, fontsize=16, margin=16];
+TOP [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="168" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="166" CELLPADDING="7"><FONT POINT-SIZE="16"><B>显示顶部云台方位角</B></FONT></TD></TR><HR/><TR><TD WIDTH="166" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">顶部云台方位角条</FONT></TD></TR></TABLE>>];
+TOOL [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="152" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="150" CELLPADDING="7"><FONT POINT-SIZE="16"><B>显示云台姿态数据</B></FONT></TD></TR><HR/><TR><TD WIDTH="150" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">云台姿态显示</FONT></TD></TR></TABLE>>];
+}
+subgraph cluster_vehicle_heading {
+graph [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2" WIDTH="108"><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="16"><B>飞控航向显示</B></FONT></TD></TR></TABLE>>, labelloc=t, labeljust=l, style="dashed", color="#555555", penwidth=1, fontsize=16, margin=16];
+VH [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="152" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="150" CELLPADDING="7"><FONT POINT-SIZE="16"><B>读取飞控航向状态</B></FONT></TD></TR><HR/><TR><TD WIDTH="150" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">Vehicle.heading</FONT></TD></TR></TABLE>>];
+BOTTOM [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="152" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="150" CELLPADDING="7"><FONT POINT-SIZE="16"><B>显示底部飞控航向</B></FONT></TD></TR><HR/><TR><TD WIDTH="150" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">底部飞控航向条</FONT></TD></TR></TABLE>>];
+}
+}
+FC -> H;
+G -> P;
+H -> P;
+P -> Q;
+Q -> R;
+R -> TOP;
+R -> TOOL;
+VH -> BOTTOM;
+}

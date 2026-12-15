@@ -108,7 +108,7 @@ void RoukeGimbalController::updateChannels(qint16 channel11, qint16 channel12, q
 
     _yawSpeed = _speed(channel11, _yawLimit, _yawReversed);
     _pitchSpeed = _speed(channel12, _pitchLimit, _pitchReversed);
-    _rollSpeed = _speed(channel13, _rollLimit, false);
+    _rollSpeed = _speed(channel13, _rollLimit, true);
     _traceChannels(channel11, channel12, channel13, channel14,
                    (!_yawSpeed && !_pitchSpeed && !_rollSpeed) ? "neutral-stop" : "motion");
     if (!_yawSpeed && !_pitchSpeed && !_rollSpeed) {

@@ -1,0 +1,55 @@
+// Editable source for 01-product-dataflow.svg
+// Render with Graphviz: dot -Tsvg 01-product-dataflow.dot -o 01-product-dataflow.svg
+digraph Diagram {
+graph [rankdir=TB, bgcolor="white", splines=ortho, nodesep=0.38, ranksep=0.58, pad=0.18, compound=true, outputorder=edgesfirst, fontname="Microsoft YaHei", fontsize=18, forcelabels=true];
+node [shape=plain, fontname="Microsoft YaHei", fontcolor="#111111", color="#111111"];
+edge [color="#171717", penwidth=1, arrowsize=0.55, fontname="Microsoft YaHei", fontsize=12, fontcolor="#111111"];
+subgraph cluster_system {
+graph [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2" WIDTH="300"><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="18"><B>产品控制、设备通信与视频显示总览</B></FONT></TD></TR></TABLE>>, labelloc=t, labeljust=l, style="dashed", color="#111111", penwidth=1.8, margin=20];
+subgraph cluster_input_control {
+graph [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2" WIDTH="156"><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="16"><B>遥控输入与产品控制</B></FONT></TD></TR></TABLE>>, labelloc=t, labeljust=l, style="dashed", color="#555555", penwidth=1, fontsize=16, margin=16];
+RC [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="104" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="102" CELLPADDING="7"><FONT POINT-SIZE="16"><B>遥控器输入</B></FONT></TD></TR><HR/><TR><TD WIDTH="102" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">遥控器 SDK</FONT></TD></TR></TABLE>>];
+UC [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="174" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="172" CELLPADDING="7"><FONT POINT-SIZE="16"><B>通道解析与分发</B></FONT></TD></TR><HR/><TR><TD WIDTH="172" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">UniRcChannelController</FONT></TD></TR></TABLE>>];
+A8 [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="181" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="179" CELLPADDING="7"><FONT POINT-SIZE="16"><B>A8 相机控制</B></FONT></TD></TR><HR/><TR><TD WIDTH="179" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">GimbalControlManager /<BR/>SiyiSdk</FONT></TD></TR></TABLE>>];
+RK [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="180" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="178" CELLPADDING="7"><FONT POINT-SIZE="16"><B>Rouke 载荷控制</B></FONT></TD></TR><HR/><TR><TD WIDTH="178" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">RoukeGimbalController /<BR/>RoukeControlManager</FONT></TD></TR></TABLE>>];
+CELL [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="163" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="161" CELLPADDING="7"><FONT POINT-SIZE="16"><B>4G 遥控通道转发</B></FONT></TD></TR><HR/><TR><TD WIDTH="161" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">CH1～CH16 原值<BR/>MAVLink ID 70</FONT></TD></TR></TABLE>>];
+}
+subgraph cluster_vehicle_services {
+graph [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2" WIDTH="156"><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="16"><B>飞控通信与设备状态</B></FONT></TD></TR></TABLE>>, labelloc=t, labeljust=l, style="dashed", color="#555555", penwidth=1, fontsize=16, margin=16];
+LM [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="168" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="166" CELLPADDING="7"><FONT POINT-SIZE="16"><B>飞控链路与车辆模型</B></FONT></TD></TR><HR/><TR><TD WIDTH="166" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">LinkManager /<BR/>MAVLinkProtocol /<BR/>Vehicle</FONT></TD></TR></TABLE>>];
+GM [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="136" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="134" CELLPADDING="7"><FONT POINT-SIZE="16"><B>云台姿态与模式</B></FONT></TD></TR><HR/><TR><TD WIDTH="134" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">云台姿态和模式</FONT></TD></TR></TABLE>>];
+FC [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="184" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="182" CELLPADDING="7"><FONT POINT-SIZE="16"><B>电源、燃料与距离状态</B></FONT></TD></TR><HR/><TR><TD WIDTH="182" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">FCS 控制和监测 /<BR/>电源与距离</FONT></TD></TR></TABLE>>];
+}
+subgraph cluster_onboard_devices {
+graph [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2" WIDTH="124"><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="16"><B>机载设备与相机</B></FONT></TD></TR></TABLE>>, labelloc=t, labeljust=l, style="dashed", color="#555555", penwidth=1, fontsize=16, margin=16];
+CAM1 [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="115" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="113" CELLPADDING="7"><FONT POINT-SIZE="16"><B>A8 相机设备</B></FONT></TD></TR><HR/><TR><TD WIDTH="113" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">A8 Mini</FONT></TD></TR></TABLE>>];
+BOX [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="120" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="118" CELLPADDING="7"><FONT POINT-SIZE="16"><B>机载消息路由</B></FONT></TD></TR><HR/><TR><TD WIDTH="118" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">机载电脑 /<BR/>载荷路由</FONT></TD></TR></TABLE>>];
+CAM2 [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="144" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="142" CELLPADDING="7"><FONT POINT-SIZE="16"><B>Rouke 载荷设备</B></FONT></TD></TR><HR/><TR><TD WIDTH="142" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">Rouke 载荷</FONT></TD></TR></TABLE>>];
+}
+subgraph cluster_media_display {
+graph [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2" WIDTH="172"><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="16"><B>视频、媒体与飞行显示</B></FONT></TD></TR></TABLE>>, labelloc=t, labeljust=l, style="dashed", color="#555555", penwidth=1, fontsize=16, margin=16];
+V1 [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="136" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="134" CELLPADDING="7"><FONT POINT-SIZE="16"><B>第一路视频接收</B></FONT></TD></TR><HR/><TR><TD WIDTH="134" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">VideoManager /<BR/>Video 1</FONT></TD></TR></TABLE>>];
+V2 [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="155" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="153" CELLPADDING="7"><FONT POINT-SIZE="16"><B>第二路视频接收</B></FONT></TD></TR><HR/><TR><TD WIDTH="153" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">DualVideoManager /<BR/>Video 2</FONT></TD></TR></TABLE>>];
+MEDIA [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="136" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="134" CELLPADDING="7"><FONT POINT-SIZE="16"><B>本地媒体与图库</B></FONT></TD></TR><HR/><TR><TD WIDTH="134" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">照片和录像 /<BR/>Android 图库</FONT></TD></TR></TABLE>>];
+PIP [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="152" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="150" CELLPADDING="7"><FONT POINT-SIZE="16"><B>主辅画面与相机栏</B></FONT></TD></TR><HR/><TR><TD WIDTH="150" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">PIP 与相机栏</FONT></TD></TR></TABLE>>];
+SCENE [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="168" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="166" CELLPADDING="7"><FONT POINT-SIZE="16"><B>地图与三维飞行场景</B></FONT></TD></TR><HR/><TR><TD WIDTH="166" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">地图 /<BR/>Viewer3D</FONT></TD></TR></TABLE>>];
+}
+}
+RC -> UC;
+UC -> A8;
+UC -> RK;
+UC -> CELL;
+CELL -> LM;
+LM -> GM;
+LM -> FC;
+A8 -> CAM1 [xlabel=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3" WIDTH="65" BGCOLOR="white"><TR><TD><FONT POINT-SIZE="12">UDP SDK</FONT></TD></TR></TABLE>>];
+RK -> BOX [xlabel=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3" WIDTH="76" BGCOLOR="white"><TR><TD><FONT POINT-SIZE="12">ID 53022</FONT></TD></TR></TABLE>>];
+BOX -> CAM2;
+CAM1 -> V1 [xlabel=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3" WIDTH="41" BGCOLOR="white"><TR><TD><FONT POINT-SIZE="12">RTSP</FONT></TD></TR></TABLE>>];
+CAM2 -> V2 [xlabel=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3" WIDTH="41" BGCOLOR="white"><TR><TD><FONT POINT-SIZE="12">RTSP</FONT></TD></TR></TABLE>>];
+V1 -> MEDIA;
+V2 -> MEDIA;
+V1 -> PIP;
+V2 -> PIP;
+LM -> SCENE;
+}

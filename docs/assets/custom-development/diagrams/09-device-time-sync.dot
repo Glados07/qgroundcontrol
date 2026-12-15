@@ -1,0 +1,49 @@
+// Editable source for 09-device-time-sync.svg
+// Render with Graphviz: dot -Tsvg 09-device-time-sync.dot -o 09-device-time-sync.svg
+digraph Diagram {
+graph [rankdir=TB, bgcolor="white", splines=ortho, nodesep=0.38, ranksep=0.58, pad=0.18, compound=true, outputorder=edgesfirst, fontname="Microsoft YaHei", fontsize=18, forcelabels=true];
+node [shape=plain, fontname="Microsoft YaHei", fontcolor="#111111", color="#111111"];
+edge [color="#171717", penwidth=1, arrowsize=0.55, fontname="Microsoft YaHei", fontsize=12, fontcolor="#111111"];
+subgraph cluster_system {
+graph [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2" WIDTH="246"><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="18"><B>机载电脑与载荷设备自动校时</B></FONT></TD></TR></TABLE>>, labelloc=t, labeljust=l, style="dashed", color="#111111", penwidth=1.8, margin=20];
+subgraph cluster_discover {
+graph [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2" WIDTH="108"><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="16"><B>独立通信发现</B></FONT></TD></TR></TABLE>>, labelloc=t, labeljust=l, style="dashed", color="#555555", penwidth=1, fontsize=16, margin=16];
+Discover [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="199" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="197" CELLPADDING="7"><FONT POINT-SIZE="16"><B>发送双端口发现请求</B></FONT></TD></TR><HR/><TR><TD WIDTH="197" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">每 5 s：两个端口 get_version</FONT></TD></TR></TABLE>>];
+O [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="163" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="161" CELLPADDING="7"><FONT POINT-SIZE="16"><B>确认机载电脑心跳</B></FONT></TD></TR><HR/><TR><TD WIDTH="161" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">收到 14603 OSDK 心跳</FONT></TD></TR></TABLE>>];
+{rank=same; Discover; O;}
+}
+subgraph cluster_observe {
+graph [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2" WIDTH="108"><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="16"><B>载荷在线观察</B></FONT></TD></TR></TABLE>>, labelloc=t, labeljust=l, style="dashed", color="#555555", penwidth=1, fontsize=16, margin=16];
+Wait [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="161" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="159" CELLPADDING="7"><FONT POINT-SIZE="16"><B>启动载荷观察窗口</B></FONT></TD></TR><HR/><TR><TD WIDTH="159" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">开始 10 s 载荷观察窗口</FONT></TD></TR></TABLE>>];
+P [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="152" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="150" CELLPADDING="7"><FONT POINT-SIZE="16"><B>判断载荷心跳在线</B></FONT></TD></TR><HR/><TR><TD WIDTH="150" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">载荷 PSDK 心跳在线</FONT></TD></TR></TABLE>>];
+{rank=same; Wait; P;}
+}
+subgraph cluster_synchronize {
+graph [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2" WIDTH="156"><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="16"><B>按设备状态提交校时</B></FONT></TD></TR></TABLE>>, labelloc=t, labeljust=l, style="dashed", color="#555555", penwidth=1, fontsize=16, margin=16];
+Both [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="258" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="256" CELLPADDING="7"><FONT POINT-SIZE="16"><B>分别提交双设备校时</B></FONT></TD></TR><HR/><TR><TD WIDTH="256" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">机载电脑经控制端口校时一次；载荷校时<BR/>一次</FONT></TD></TR></TABLE>>];
+Direct [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="188" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="186" CELLPADDING="7"><FONT POINT-SIZE="16"><B>机载电脑独立校时</B></FONT></TD></TR><HR/><TR><TD WIDTH="186" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">机载电脑经 14603 校时一次</FONT></TD></TR></TABLE>>];
+Later [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="219" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="217" CELLPADDING="7"><FONT POINT-SIZE="16"><B>载荷上线后补交校时</B></FONT></TD></TR><HR/><TR><TD WIDTH="217" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">之后载荷心跳出现：载荷校时一次</FONT></TD></TR></TABLE>>];
+{rank=same; Both; Direct;}
+}
+subgraph cluster_cycle {
+graph [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2" WIDTH="188"><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="16"><B>持续监听与通信周期管理</B></FONT></TD></TR></TABLE>>, labelloc=t, labeljust=l, style="dashed", color="#555555", penwidth=1, fontsize=16, margin=16];
+Monitor [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="251" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="249" CELLPADDING="7"><FONT POINT-SIZE="16"><B>持续发现与监听</B></FONT></TD></TR><HR/><TR><TD WIDTH="249" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">继续发现与监听，保留 submitted 标志</FONT></TD></TR></TABLE>>];
+Quiet [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="196" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="194" CELLPADDING="7"><FONT POINT-SIZE="16"><B>判断设备通信离线</B></FONT></TD></TR><HR/><TR><TD WIDTH="194" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">对应设备心跳静默 10 s：离线</FONT></TD></TR></TABLE>>];
+Cycle [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="191" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="189" CELLPADDING="7"><FONT POINT-SIZE="16"><B>建立新的通信周期</B></FONT></TD></TR><HR/><TR><TD WIDTH="189" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">对应 cycle 加 1，重置该设备<BR/>submitted</FONT></TD></TR></TABLE>>];
+Schedule [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="219" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="217" CELLPADDING="7"><FONT POINT-SIZE="16"><B>重新调度自动校时</B></FONT></TD></TR><HR/><TR><TD WIDTH="217" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">按当前两个设备在线状态重新调度</FONT></TD></TR></TABLE>>];
+{rank=same; Monitor; Quiet;}
+{rank=same; Cycle; Schedule;}
+}
+}
+Discover -> O;
+O -> Wait [xlabel=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3" WIDTH="72" BGCOLOR="white"><TR><TD><FONT POINT-SIZE="12">新通信周期</FONT></TD></TR></TABLE>>];
+Wait -> P;
+P -> Both [xlabel=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3" WIDTH="24" BGCOLOR="white"><TR><TD><FONT POINT-SIZE="12">是</FONT></TD></TR></TABLE>>];
+P -> Direct [xlabel=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3" WIDTH="84" BGCOLOR="white"><TR><TD><FONT POINT-SIZE="12">否且窗口结束</FONT></TD></TR></TABLE>>];
+Direct -> Later;
+Both -> Monitor;
+Later -> Monitor;
+Monitor -> Quiet;
+Quiet -> Cycle [xlabel=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3" WIDTH="84" BGCOLOR="white"><TR><TD><FONT POINT-SIZE="12">新的合法心跳</FONT></TD></TR></TABLE>>];
+Cycle -> Schedule;
+}

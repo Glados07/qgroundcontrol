@@ -1,0 +1,184 @@
+<svg width="986pt" height="864pt" viewBox="0.00 0.00 986.00 864.00" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" role="img" aria-label="电源与燃料遥测功能框图">
+<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(12.96 851.36)">
+<title>Diagram</title>
+<polygon fill="white" stroke="none" points="-12.96,12.96 -12.96,-851.36 972.96,-851.36 972.96,12.96 -12.96,12.96"/>
+<g id="clust1" class="cluster">
+<title>cluster_system</title>
+<polygon fill="white" stroke="#111111" stroke-width="1.8" stroke-dasharray="5,2" points="8,-8 8,-830.4 952,-830.4 952,-8 8,-8"/>
+
+</g>
+<g id="clust2" class="cluster">
+<title>cluster_battery</title>
+<polygon fill="white" stroke="#555555" stroke-dasharray="5,2" points="28,-528.8 28,-776.8 443,-776.8 443,-528.8 28,-528.8"/>
+
+</g>
+<g id="clust3" class="cluster">
+<title>cluster_fuel_cell</title>
+<polygon fill="white" stroke="#555555" stroke-dasharray="5,2" points="463,-422 463,-656.8 932,-656.8 932,-422 463,-422"/>
+
+</g>
+<g id="clust4" class="cluster">
+<title>cluster_fuel</title>
+<polygon fill="white" stroke="#555555" stroke-dasharray="5,2" points="186,-134.8 186,-414 412,-414 412,-134.8 186,-134.8"/>
+
+</g>
+<g id="clust5" class="cluster">
+<title>cluster_generator</title>
+<polygon fill="white" stroke="#555555" stroke-dasharray="5,2" points="440,-28 440,-278.4 891,-278.4 891,-28 440,-28"/>
+
+</g>
+<!-- B&#45;&gt;P -->
+<g id="edge3" class="edge">
+<title>B-&gt;P</title>
+<path fill="none" stroke="#171717" d="M196.25,-665.04C196.25,-665.04 196.25,-616.46 196.25,-616.46"/>
+<polygon fill="#171717" stroke="#171717" points="198.18,-616.46 196.25,-610.96 194.33,-616.46 198.18,-616.46"/>
+</g>
+<!-- FP&#45;&gt;P -->
+<g id="edge4" class="edge">
+<title>FP-&gt;P</title>
+<path fill="none" stroke="#171717" d="M338,-665.04C338,-665.04 338,-616.46 338,-616.46"/>
+<polygon fill="#171717" stroke="#171717" points="339.93,-616.46 338,-610.96 336.08,-616.46 339.93,-616.46"/>
+</g>
+<!-- P&#45;&gt;PAGE -->
+<g id="edge5" class="edge">
+<title>P-&gt;PAGE</title>
+<path fill="none" stroke="#171717" d="M411.25,-545.04C411.25,-513.46 411.25,-470 411.25,-470 411.25,-470 472.61,-470 472.61,-470"/>
+<polygon fill="#171717" stroke="#171717" points="472.61,-471.93 478.11,-470 472.61,-468.08 472.61,-471.93"/>
+</g>
+<!-- P&#45;&gt;F -->
+<!-- FC&#45;&gt;PAGE -->
+<g id="edge6" class="edge">
+<title>FC-&gt;PAGE</title>
+<path fill="none" stroke="#171717" d="M575.25,-544.87C575.25,-544.87 575.25,-509.64 575.25,-509.64"/>
+<polygon fill="#171717" stroke="#171717" points="577.18,-509.64 575.25,-504.14 573.33,-509.64 577.18,-509.64"/>
+</g>
+<!-- AI&#45;&gt;PAGE -->
+<g id="edge7" class="edge">
+<title>AI-&gt;PAGE</title>
+<path fill="none" stroke="#171717" d="M711.5,-545.04C711.5,-513.46 711.5,-470 711.5,-470 711.5,-470 681.4,-470 681.4,-470"/>
+<polygon fill="#171717" stroke="#171717" points="681.4,-468.08 675.9,-470 681.4,-471.93 681.4,-468.08"/>
+</g>
+<!-- PAGE&#45;&gt;G -->
+<!-- F&#45;&gt;FI -->
+<g id="edge8" class="edge">
+<title>F-&gt;FI</title>
+<path fill="none" stroke="#171717" d="M299,-286.65C299,-286.65 299,-238.15 299,-238.15"/>
+<polygon fill="#171717" stroke="#171717" points="300.93,-238.15 299,-232.65 297.08,-238.15 300.93,-238.15"/>
+</g>
+<!-- G&#45;&gt;A -->
+<g id="edge9" class="edge">
+<title>G-&gt;A</title>
+<path fill="none" stroke="#171717" d="M641.5,-150.92C641.5,-150.92 641.5,-115.72 641.5,-115.72"/>
+<polygon fill="#171717" stroke="#171717" points="643.43,-115.72 641.5,-110.22 639.58,-115.72 643.43,-115.72"/>
+</g>
+<!-- GP&#45;&gt;A -->
+<g id="edge10" class="edge">
+<title>GP-&gt;A</title>
+<path fill="none" stroke="#171717" d="M749,-150.92C749,-150.92 749,-115.72 749,-115.72"/>
+<polygon fill="#171717" stroke="#171717" points="750.93,-115.72 749,-110.22 747.08,-115.72 750.93,-115.72"/>
+</g>
+<!-- B -->
+<g id="node1" class="node">
+<title>B</title>
+<polygon fill="white" stroke="none" points="44.5,-664.8 44.5,-729.6 221.5,-729.6 221.5,-664.8 44.5,-664.8"/>
+<polygon fill="#111111" stroke="#111111" points="44.5,-695.4 44.5,-695.4 221.5,-695.4 221.5,-695.4 44.5,-695.4"/>
+<polygon fill="none" stroke="#111111" points="44.5,-664.8 44.5,-729.6 221.5,-729.6 221.5,-664.8 44.5,-664.8"/>
+<text xml:space="preserve" text-anchor="middle" x="133" y="-708.2" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="96" lengthAdjust="spacingAndGlyphs">电池测量数据</text>
+<text xml:space="preserve" text-anchor="middle" x="133" y="-675.4" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="152.484" lengthAdjust="spacingAndGlyphs">Vehicle 首块 Battery Fact</text>
+</g>
+<!-- FP -->
+<g id="node2" class="node">
+<title>FP</title>
+<polygon fill="white" stroke="none" points="249,-664.8 249,-729.6 427,-729.6 427,-664.8 249,-664.8"/>
+<polygon fill="#111111" stroke="#111111" points="249,-695.4 249,-695.4 427,-695.4 427,-695.4 249,-695.4"/>
+<polygon fill="none" stroke="#111111" points="249,-664.8 249,-729.6 427,-729.6 427,-664.8 249,-664.8"/>
+<text xml:space="preserve" text-anchor="middle" x="338" y="-708.2" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="96" lengthAdjust="spacingAndGlyphs">电池低压阈值</text>
+<text xml:space="preserve" text-anchor="middle" x="338" y="-675.4" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="153.23" lengthAdjust="spacingAndGlyphs">飞控 UAVCAN_POW 参数</text>
+</g>
+<!-- P -->
+<g id="node3" class="node">
+<title>P</title>
+<polygon fill="white" stroke="none" points="171,-544.8 171,-609.6 427,-609.6 427,-544.8 171,-544.8"/>
+<polygon fill="#111111" stroke="#111111" points="171,-575.4 171,-575.4 427,-575.4 427,-575.4 171,-575.4"/>
+<polygon fill="none" stroke="#111111" points="171,-544.8 171,-609.6 427,-609.6 427,-544.8 171,-544.8"/>
+<text xml:space="preserve" text-anchor="middle" x="299" y="-588.2" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="96" lengthAdjust="spacingAndGlyphs">供电状态显示</text>
+<text xml:space="preserve" text-anchor="middle" x="299" y="-555.4" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="231.988" lengthAdjust="spacingAndGlyphs">PowerSystemIndicator 电压/功率/颜色</text>
+</g>
+<!-- FC -->
+<g id="node4" class="node">
+<title>FC</title>
+<polygon fill="white" stroke="none" points="479,-544.8 479,-609.6 671,-609.6 671,-544.8 479,-544.8"/>
+<polygon fill="#111111" stroke="#111111" points="479,-575.4 479,-575.4 671,-575.4 671,-575.4 479,-575.4"/>
+<polygon fill="none" stroke="#111111" points="479,-544.8 479,-609.6 671,-609.6 671,-544.8 479,-544.8"/>
+<text xml:space="preserve" text-anchor="middle" x="575" y="-588.2" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="96" lengthAdjust="spacingAndGlyphs">燃料电池控制</text>
+<text xml:space="preserve" text-anchor="middle" x="575" y="-555.4" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="167.746" lengthAdjust="spacingAndGlyphs">FuelCellControllerManager</text>
+</g>
+<!-- AI -->
+<g id="node5" class="node">
+<title>AI</title>
+<polygon fill="white" stroke="none" points="698,-544.8 698,-609.6 916,-609.6 916,-544.8 698,-544.8"/>
+<polygon fill="#111111" stroke="#111111" points="698,-575.4 698,-575.4 916,-575.4 916,-575.4 698,-575.4"/>
+<polygon fill="none" stroke="#111111" points="698,-544.8 698,-609.6 916,-609.6 916,-544.8 698,-544.8"/>
+<text xml:space="preserve" text-anchor="middle" x="807" y="-588.2" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="96" lengthAdjust="spacingAndGlyphs">机载扩展遥测</text>
+<text xml:space="preserve" text-anchor="middle" x="807" y="-555.4" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="193.484" lengthAdjust="spacingAndGlyphs">FuelCellTelemetry 机载电脑直连</text>
+</g>
+<!-- PAGE -->
+<g id="node6" class="node">
+<title>PAGE</title>
+<polygon fill="white" stroke="none" points="479.5,-438 479.5,-502.8 674.5,-502.8 674.5,-438 479.5,-438"/>
+<polygon fill="#111111" stroke="#111111" points="479.5,-468.6 479.5,-468.6 674.5,-468.6 674.5,-468.6 479.5,-468.6"/>
+<polygon fill="none" stroke="#111111" points="479.5,-438 479.5,-502.8 674.5,-502.8 674.5,-438 479.5,-438"/>
+<text xml:space="preserve" text-anchor="middle" x="577" y="-481.4" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="96" lengthAdjust="spacingAndGlyphs">电源系统详情</text>
+<text xml:space="preserve" text-anchor="middle" x="577" y="-448.6" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="170.23" lengthAdjust="spacingAndGlyphs">PowerSystemIndicatorPage</text>
+</g>
+<!-- F -->
+<g id="node7" class="node">
+<title>F</title>
+<polygon fill="white" stroke="none" points="202.5,-286.4 202.5,-366.8 395.5,-366.8 395.5,-286.4 202.5,-286.4"/>
+<polygon fill="#111111" stroke="#111111" points="202.5,-332.6 202.5,-332.6 395.5,-332.6 395.5,-332.6 202.5,-332.6"/>
+<polygon fill="none" stroke="#111111" points="202.5,-286.4 202.5,-366.8 395.5,-366.8 395.5,-286.4 202.5,-286.4"/>
+<text xml:space="preserve" text-anchor="middle" x="299" y="-345.4" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="96" lengthAdjust="spacingAndGlyphs">燃料余量遥测</text>
+<text xml:space="preserve" text-anchor="middle" x="299" y="-312.6" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="168.969" lengthAdjust="spacingAndGlyphs">FUEL_STATUS（ID 371） →</text>
+<text xml:space="preserve" text-anchor="middle" x="299" y="-297" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="110.227" lengthAdjust="spacingAndGlyphs">Vehicle.fuelStatus</text>
+</g>
+<!-- FI -->
+<g id="node8" class="node">
+<title>FI</title>
+<polygon fill="white" stroke="none" points="222.5,-150.8 222.5,-231.2 375.5,-231.2 375.5,-150.8 222.5,-150.8"/>
+<polygon fill="#111111" stroke="#111111" points="222.5,-197 222.5,-197 375.5,-197 375.5,-197 222.5,-197"/>
+<polygon fill="none" stroke="#111111" points="222.5,-150.8 222.5,-231.2 375.5,-231.2 375.5,-150.8 222.5,-150.8"/>
+<text xml:space="preserve" text-anchor="middle" x="299" y="-209.8" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="96" lengthAdjust="spacingAndGlyphs">燃料状态显示</text>
+<text xml:space="preserve" text-anchor="middle" x="299" y="-177" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="128.742" lengthAdjust="spacingAndGlyphs">FuelStatusIndicator /</text>
+<text xml:space="preserve" text-anchor="middle" x="299" y="-161.4" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="26" lengthAdjust="spacingAndGlyphs">详情</text>
+</g>
+<!-- G -->
+<g id="node9" class="node">
+<title>G</title>
+<polygon fill="white" stroke="none" points="456,-150.8 456,-231.2 698,-231.2 698,-150.8 456,-150.8"/>
+<polygon fill="#111111" stroke="#111111" points="456,-197 456,-197 698,-197 698,-197 456,-197"/>
+<polygon fill="none" stroke="#111111" points="456,-150.8 456,-231.2 698,-231.2 698,-150.8 456,-150.8"/>
+<text xml:space="preserve" text-anchor="middle" x="577" y="-209.8" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="96" lengthAdjust="spacingAndGlyphs">母线电压遥测</text>
+<text xml:space="preserve" text-anchor="middle" x="577" y="-177" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="217.191" lengthAdjust="spacingAndGlyphs">GENERATOR_STATUS（ID 373） →</text>
+<text xml:space="preserve" text-anchor="middle" x="577" y="-161.4" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="70.484" lengthAdjust="spacingAndGlyphs">busVoltage</text>
+</g>
+<!-- GP -->
+<g id="node10" class="node">
+<title>GP</title>
+<polygon fill="white" stroke="none" points="725,-150.8 725,-231.2 875,-231.2 875,-150.8 725,-150.8"/>
+<polygon fill="#111111" stroke="#111111" points="725,-197 725,-197 875,-197 875,-197 725,-197"/>
+<polygon fill="none" stroke="#111111" points="725,-150.8 725,-231.2 875,-231.2 875,-150.8 725,-150.8"/>
+<text xml:space="preserve" text-anchor="middle" x="800" y="-209.8" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="96" lengthAdjust="spacingAndGlyphs">母线告警参数</text>
+<text xml:space="preserve" text-anchor="middle" x="800" y="-177" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="125.238" lengthAdjust="spacingAndGlyphs">COM_GEN_V_LOW /</text>
+<text xml:space="preserve" text-anchor="middle" x="800" y="-161.4" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="114.738" lengthAdjust="spacingAndGlyphs">COM_GEN_LOW_T</text>
+</g>
+<!-- A -->
+<g id="node11" class="node">
+<title>A</title>
+<polygon fill="white" stroke="none" points="585,-44 585,-108.8 773,-108.8 773,-44 585,-44"/>
+<polygon fill="#111111" stroke="#111111" points="585,-74.6 585,-74.6 773,-74.6 773,-74.6 585,-74.6"/>
+<polygon fill="none" stroke="#111111" points="585,-44 585,-108.8 773,-108.8 773,-44 585,-44"/>
+<text xml:space="preserve" text-anchor="middle" x="679" y="-87.4" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="96" lengthAdjust="spacingAndGlyphs">母线低压告警</text>
+<text xml:space="preserve" text-anchor="middle" x="679" y="-54.6" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="163.492" lengthAdjust="spacingAndGlyphs">GeneratorBusVoltageAlert</text>
+</g>
+<g class="diagram-headings"><rect x="15" y="-827.2" width="204" height="23.5" fill="white"/><text xml:space="preserve" text-anchor="start" x="18" y="-809.2" font-family="Microsoft YaHei" font-weight="bold" font-size="18.00" textLength="198" lengthAdjust="spacingAndGlyphs">电源与燃料遥测功能框图</text><rect x="35" y="-773.9" width="150" height="21.75" fill="white"/><text xml:space="preserve" text-anchor="start" x="38" y="-757.4" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" textLength="144" lengthAdjust="spacingAndGlyphs">电池测量与低压显示</text><rect x="470" y="-653.9" width="182" height="21.75" fill="white"/><text xml:space="preserve" text-anchor="start" x="473" y="-637.4" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" textLength="176" lengthAdjust="spacingAndGlyphs">燃料电池控制与综合详情</text><rect x="193" y="-410.85" width="102" height="21.5" fill="white"/><text xml:space="preserve" text-anchor="start" x="196" y="-394.6" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" textLength="96" lengthAdjust="spacingAndGlyphs">燃料余量显示</text><rect x="447" y="-275.5" width="118" height="21.75" fill="white"/><text xml:space="preserve" text-anchor="start" x="450" y="-259" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" textLength="112" lengthAdjust="spacingAndGlyphs">发电机母线监测</text></g><g class="wire-labels"/></g>
+</svg>

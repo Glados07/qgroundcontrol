@@ -1,0 +1,37 @@
+// Editable source for 14-gimbal-mode-feedback.svg
+// Render with Graphviz: dot -Tsvg 14-gimbal-mode-feedback.dot -o 14-gimbal-mode-feedback.svg
+digraph Diagram {
+graph [rankdir=TB, bgcolor="white", splines=ortho, nodesep=0.38, ranksep=0.58, pad=0.18, compound=true, outputorder=edgesfirst, fontname="Microsoft YaHei", fontsize=18, forcelabels=true];
+node [shape=plain, fontname="Microsoft YaHei", fontcolor="#111111", color="#111111"];
+edge [color="#171717", penwidth=1, arrowsize=0.55, fontname="Microsoft YaHei", fontsize=12, fontcolor="#111111"];
+subgraph cluster_system {
+graph [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2" WIDTH="240"><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="18"><B>A8 云台偏航锁定与跟随控制</B></FONT></TD></TR></TABLE>>, labelloc=t, labeljust=l, style="dashed", color="#111111", penwidth=1.8, margin=20];
+subgraph cluster_ui {
+graph [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2" WIDTH="108"><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="16"><B>飞行视图操作</B></FONT></TD></TR></TABLE>>, labelloc=t, labeljust=l, style="dashed", color="#555555", penwidth=1, fontsize=16, margin=16];
+UI [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="152" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="150" CELLPADDING="7"><FONT POINT-SIZE="16"><B>顶部云台模式控件</B></FONT></TD></TR><HR/><TR><TD WIDTH="150" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">顶部云台栏</FONT></TD></TR></TABLE>>];
+}
+subgraph cluster_transaction {
+graph [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2" WIDTH="156"><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="16"><B>模式事务与结果核对</B></FONT></TD></TR></TABLE>>, labelloc=t, labeljust=l, style="dashed", color="#555555", penwidth=1, fontsize=16, margin=16];
+Mode [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="168" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="166" CELLPADDING="7"><FONT POINT-SIZE="16"><B>协调偏航模式事务</B></FONT></TD></TR><HR/><TR><TD WIDTH="166" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">GimbalModeController</FONT></TD></TR></TABLE>>];
+}
+subgraph cluster_flight_controller {
+graph [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2" WIDTH="140"><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="16"><B>飞控云台管理通信</B></FONT></TD></TR></TABLE>>, labelloc=t, labeljust=l, style="dashed", color="#555555", penwidth=1, fontsize=16, margin=16];
+FC [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="188" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="186" CELLPADDING="7"><FONT POINT-SIZE="16"><B>管理控制权与偏航标志</B></FONT></TD></TR><HR/><TR><TD WIDTH="186" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">MAVLink Gimbal Manager</FONT></TD></TR></TABLE>>];
+}
+subgraph cluster_camera {
+graph [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2" WIDTH="183"><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="16"><B>A8 运动模式执行与回读</B></FONT></TD></TR></TABLE>>, labelloc=t, labeljust=l, style="dashed", color="#555555", penwidth=1, fontsize=16, margin=16];
+SDK [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="200" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="198" CELLPADDING="7"><FONT POINT-SIZE="16"><B>执行并报告相机运动模式</B></FONT></TD></TR><HR/><TR><TD WIDTH="198" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">A8 SDK</FONT></TD></TR></TABLE>>];
+}
+SequenceSteps [label=<<TABLE BORDER="1" CELLBORDER="1" CELLSPACING="0" CELLPADDING="8" COLOR="#111111" BGCOLOR="white"><TR><TD COLSPAN="3" ALIGN="LEFT"><FONT POINT-SIZE="16"><B>交互步骤与协议字段</B></FONT></TD></TR><TR><TD WIDTH="40" ALIGN="LEFT"><FONT POINT-SIZE="13">01</FONT></TD><TD WIDTH="190" ALIGN="LEFT"><FONT POINT-SIZE="13">顶部云台栏 → 飞控云台管<BR ALIGN="LEFT"/>理端</FONT></TD><TD WIDTH="340" ALIGN="LEFT"><FONT POINT-SIZE="13">必要时申请控制权</FONT></TD></TR><TR><TD WIDTH="40" ALIGN="LEFT"><FONT POINT-SIZE="13">02</FONT></TD><TD WIDTH="190" ALIGN="LEFT"><FONT POINT-SIZE="13">飞控云台管理端 → 顶部云<BR ALIGN="LEFT"/>台栏</FONT></TD><TD WIDTH="340" ALIGN="LEFT"><FONT POINT-SIZE="13">控制权状态</FONT></TD></TR><TR><TD WIDTH="40" ALIGN="LEFT"><FONT POINT-SIZE="13">03</FONT></TD><TD WIDTH="190" ALIGN="LEFT"><FONT POINT-SIZE="13">顶部云台栏 → 模式事务控<BR ALIGN="LEFT"/>制器</FONT></TD><TD WIDTH="340" ALIGN="LEFT"><FONT POINT-SIZE="13">requestYawLock(locked, sessionRevision)</FONT></TD></TR><TR><TD WIDTH="40" ALIGN="LEFT"><FONT POINT-SIZE="13">04</FONT></TD><TD WIDTH="190" ALIGN="LEFT"><FONT POINT-SIZE="13">模式事务控制器 → 飞控云<BR ALIGN="LEFT"/>台管理端</FONT></TD><TD WIDTH="340" ALIGN="LEFT"><FONT POINT-SIZE="13">COMMAND_LONG（ID 76）<BR ALIGN="LEFT"/>MAV_CMD_DO_GIMBAL_MANAGER_PITCHYAW<BR ALIGN="LEFT"/>命令编号 1000：零角速度和目标 yaw flag</FONT></TD></TR><TR><TD WIDTH="40" ALIGN="LEFT"><FONT POINT-SIZE="13">05</FONT></TD><TD WIDTH="190" ALIGN="LEFT"><FONT POINT-SIZE="13">飞控云台管理端 → 模式事<BR ALIGN="LEFT"/>务控制器</FONT></TD><TD WIDTH="340" ALIGN="LEFT"><FONT POINT-SIZE="13">COMMAND_ACK（ID 77）<BR ALIGN="LEFT"/>成功 command result</FONT></TD></TR><TR><TD WIDTH="40" ALIGN="LEFT"><FONT POINT-SIZE="13">06</FONT></TD><TD WIDTH="190" ALIGN="LEFT"><FONT POINT-SIZE="13">模式事务控制器 → A8 SDK</FONT></TD><TD WIDTH="340" ALIGN="LEFT"><FONT POINT-SIZE="13">产品 A8 路由：0x0C function=3/4</FONT></TD></TR><TR><TD WIDTH="40" ALIGN="LEFT"><FONT POINT-SIZE="13">07</FONT></TD><TD WIDTH="190" ALIGN="LEFT"><FONT POINT-SIZE="13">模式事务控制器 → A8 SDK</FONT></TD><TD WIDTH="340" ALIGN="LEFT"><FONT POINT-SIZE="13">稳定等待 400 ms 后<BR ALIGN="LEFT"/>独立 0x0A 模式查询</FONT></TD></TR><TR><TD WIDTH="40" ALIGN="LEFT"><FONT POINT-SIZE="13">08</FONT></TD><TD WIDTH="190" ALIGN="LEFT"><FONT POINT-SIZE="13">A8 SDK → 模式事务控制器</FONT></TD><TD WIDTH="340" ALIGN="LEFT"><FONT POINT-SIZE="13">requestId + 实际运动模式</FONT></TD></TR><TR><TD WIDTH="40" ALIGN="LEFT"><FONT POINT-SIZE="13">09</FONT></TD><TD WIDTH="190" ALIGN="LEFT"><FONT POINT-SIZE="13">模式事务控制器 → 顶部云<BR ALIGN="LEFT"/>台栏</FONT></TD><TD WIDTH="340" ALIGN="LEFT"><FONT POINT-SIZE="13">匹配目标，结束 pending</FONT></TD></TR></TABLE>>];
+SDK -> SequenceSteps [style=invis, minlen=2];
+}
+UI -> FC [xlabel=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3" WIDTH="26" BGCOLOR="white"><TR><TD><FONT POINT-SIZE="12">01</FONT></TD></TR></TABLE>>];
+FC -> UI [xlabel=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3" WIDTH="26" BGCOLOR="white"><TR><TD><FONT POINT-SIZE="12">02</FONT></TD></TR></TABLE>>];
+UI -> Mode [xlabel=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3" WIDTH="26" BGCOLOR="white"><TR><TD><FONT POINT-SIZE="12">03</FONT></TD></TR></TABLE>>];
+Mode -> FC [xlabel=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3" WIDTH="26" BGCOLOR="white"><TR><TD><FONT POINT-SIZE="12">04</FONT></TD></TR></TABLE>>];
+FC -> Mode [xlabel=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3" WIDTH="26" BGCOLOR="white"><TR><TD><FONT POINT-SIZE="12">05</FONT></TD></TR></TABLE>>];
+Mode -> SDK [xlabel=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3" WIDTH="26" BGCOLOR="white"><TR><TD><FONT POINT-SIZE="12">06</FONT></TD></TR></TABLE>>];
+Mode -> SDK [xlabel=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3" WIDTH="26" BGCOLOR="white"><TR><TD><FONT POINT-SIZE="12">07</FONT></TD></TR></TABLE>>];
+SDK -> Mode [xlabel=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3" WIDTH="26" BGCOLOR="white"><TR><TD><FONT POINT-SIZE="12">08</FONT></TD></TR></TABLE>>];
+Mode -> UI [xlabel=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3" WIDTH="26" BGCOLOR="white"><TR><TD><FONT POINT-SIZE="12">09</FONT></TD></TR></TABLE>>];
+}

@@ -1,0 +1,206 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="589pt" height="896pt" viewBox="0.00 0.00 589.00 896.00" role="img" aria-label="机载电脑与载荷设备自动校时">
+<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(12.96 883.36)">
+<title>Diagram</title>
+<polygon fill="white" stroke="none" points="-12.96,12.96 -12.96,-883.36 575.96,-883.36 575.96,12.96 -12.96,12.96" />
+<g id="clust1" class="cluster">
+<title>cluster_system</title>
+<polygon fill="white" stroke="#111111" stroke-width="1.8" stroke-dasharray="5,2" points="8,-8 8,-862.4 555,-862.4 555,-8 8,-8" />
+
+</g>
+<g id="clust2" class="cluster">
+<title>cluster_discover</title>
+<polygon fill="white" stroke="#555555" stroke-dasharray="5,2" points="28,-680.8 28,-808.8 450,-808.8 450,-680.8 28,-680.8" />
+
+</g>
+<g id="clust4" class="cluster">
+<title>cluster_observe</title>
+<polygon fill="white" stroke="#555555" stroke-dasharray="5,2" points="109,-544.8 109,-672.8 482,-672.8 482,-544.8 109,-544.8" />
+
+</g>
+<g id="clust6" class="cluster">
+<title>cluster_synchronize</title>
+<polygon fill="white" stroke="#555555" stroke-dasharray="5,2" points="30,-286.4 30,-536.8 535,-536.8 535,-286.4 30,-286.4" />
+
+</g>
+<g id="clust8" class="cluster">
+<title>cluster_cycle</title>
+<polygon fill="white" stroke="#555555" stroke-dasharray="5,2" points="28,-28 28,-278.4 535,-278.4 535,-28 28,-28" />
+
+</g>
+
+<g id="edge1" class="edge">
+<title>Discover-&gt;O</title>
+<path fill="none" stroke="#171717" d="M243.43,-729C243.43,-729 263.54,-729 263.54,-729" />
+<polygon fill="#171717" stroke="#171717" points="263.54,-730.93 269.04,-729 263.54,-727.08 263.54,-730.93" />
+</g>
+
+<g id="edge2" class="edge">
+<title>O-&gt;Wait</title>
+<path fill="none" stroke="#171717" d="M278.5,-696.97C278.5,-696.97 278.5,-632.21 278.5,-632.21" />
+<polygon fill="#171717" stroke="#171717" points="280.43,-632.21 278.5,-626.71 276.58,-632.21 280.43,-632.21" />
+
+
+</g>
+
+<g id="edge3" class="edge">
+<title>Wait-&gt;P</title>
+<path fill="none" stroke="#171717" d="M286.44,-593C286.44,-593 307.08,-593 307.08,-593" />
+<polygon fill="#171717" stroke="#171717" points="307.08,-594.93 312.58,-593 307.08,-591.08 307.08,-594.93" />
+</g>
+
+<g id="edge4" class="edge">
+<title>P-&gt;Both</title>
+<path fill="none" stroke="#171717" d="M415.33,-560.93C415.33,-560.93 415.33,-496.54 415.33,-496.54" />
+<polygon fill="#171717" stroke="#171717" points="417.26,-496.54 415.33,-491.04 413.41,-496.54 417.26,-496.54" />
+
+
+</g>
+
+<g id="edge5" class="edge">
+<title>P-&gt;Direct</title>
+<path fill="none" stroke="#171717" d="M364.67,-561.10 L364.67,-494.47 L179.75,-494.47 L179.75,-488.47" />
+<polygon fill="#171717" stroke="#171717" points="181.68,-488.47 179.75,-482.97 177.83,-488.47 181.68,-488.47" />
+
+
+</g>
+
+<g id="edge7" class="edge">
+<title>Both-&gt;Monitor</title>
+<path fill="none" stroke="#171717" d="M284,-409.41C284,-409.41 284,-238.09 284,-238.09" />
+<polygon fill="#171717" stroke="#171717" points="285.93,-238.09 284,-232.59 282.08,-238.09 285.93,-238.09" />
+</g>
+
+<g id="edge6" class="edge">
+<title>Direct-&gt;Later</title>
+<path fill="none" stroke="#171717" d="M143.75,-417.17C143.75,-417.17 143.75,-374.2 143.75,-374.2" />
+<polygon fill="#171717" stroke="#171717" points="145.68,-374.2 143.75,-368.7 141.83,-374.2 145.68,-374.2" />
+</g>
+
+<g id="edge8" class="edge">
+<title>Later-&gt;Monitor</title>
+<path fill="none" stroke="#171717" d="M163.00,-302.57 L163.00,-296.57 L226.00,-296.57 L226.00,-243.81 L163.00,-243.81 L163.00,-237.81" />
+<polygon fill="#171717" stroke="#171717" points="164.93,-237.81 163,-232.31 161.08,-237.81 164.93,-237.81" />
+</g>
+
+<g id="edge9" class="edge">
+<title>Monitor-&gt;Quiet</title>
+<path fill="none" stroke="#171717" d="M295.5,-199C295.5,-199 316.22,-199 316.22,-199" />
+<polygon fill="#171717" stroke="#171717" points="316.22,-200.93 321.72,-199 316.22,-197.08 316.22,-200.93" />
+</g>
+
+<g id="edge10" class="edge">
+<title>Quiet-&gt;Cycle</title>
+<path fill="none" stroke="#171717" d="M420.75,-166.71C420.75,-145.28 420.75,-121 420.75,-121 420.75,-121 279.3,-121 279.3,-121" />
+<polygon fill="#171717" stroke="#171717" points="279.3,-119.08 273.8,-121 279.3,-122.93 279.3,-119.08" />
+
+
+</g>
+
+<g id="edge11" class="edge">
+<title>Cycle-&gt;Schedule</title>
+<path fill="none" stroke="#171717" d="M272.37,-84C272.37,-84 292.64,-84 292.64,-84" />
+<polygon fill="#171717" stroke="#171717" points="292.64,-85.93 298.14,-84 292.64,-82.08 292.64,-85.93" />
+</g>
+
+<g id="node1" class="node">
+<title>Discover</title>
+<polygon fill="white" stroke="none" points="44.5,-696.8 44.5,-761.6 243.5,-761.6 243.5,-696.8 44.5,-696.8" />
+<polygon fill="#111111" stroke="#111111" points="44.5,-727.4 44.5,-727.4 243.5,-727.4 243.5,-727.4 44.5,-727.4" />
+<polygon fill="none" stroke="#111111" points="44.5,-696.8 44.5,-761.6 243.5,-761.6 243.5,-696.8 44.5,-696.8" />
+<text xml:space="preserve" text-anchor="middle" x="144" y="-740.2" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="144" lengthAdjust="spacingAndGlyphs">发送双端口发现请求</text>
+<text xml:space="preserve" text-anchor="middle" x="144" y="-707.4" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="174.25" lengthAdjust="spacingAndGlyphs">每 5 s：两个端口 get_version</text>
+</g>
+
+<g id="node2" class="node">
+<title>O</title>
+<polygon fill="white" stroke="none" points="270.5,-696.8 270.5,-761.6 433.5,-761.6 433.5,-696.8 270.5,-696.8" />
+<polygon fill="#111111" stroke="#111111" points="270.5,-727.4 270.5,-727.4 433.5,-727.4 433.5,-727.4 270.5,-727.4" />
+<polygon fill="none" stroke="#111111" points="270.5,-696.8 270.5,-761.6 433.5,-761.6 433.5,-696.8 270.5,-696.8" />
+<text xml:space="preserve" text-anchor="middle" x="352" y="-740.2" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="128" lengthAdjust="spacingAndGlyphs">确认机载电脑心跳</text>
+<text xml:space="preserve" text-anchor="middle" x="352" y="-707.4" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="138.25" lengthAdjust="spacingAndGlyphs">收到 14603 OSDK 心跳</text>
+</g>
+
+<g id="node3" class="node">
+<title>Wait</title>
+<polygon fill="white" stroke="none" points="125.5,-560.8 125.5,-625.6 286.5,-625.6 286.5,-560.8 125.5,-560.8" />
+<polygon fill="#111111" stroke="#111111" points="125.5,-591.4 125.5,-591.4 286.5,-591.4 286.5,-591.4 125.5,-591.4" />
+<polygon fill="none" stroke="#111111" points="125.5,-560.8 125.5,-625.6 286.5,-625.6 286.5,-560.8 125.5,-560.8" />
+<text xml:space="preserve" text-anchor="middle" x="206" y="-604.2" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="128" lengthAdjust="spacingAndGlyphs">启动载荷观察窗口</text>
+<text xml:space="preserve" text-anchor="middle" x="206" y="-571.4" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="136.75" lengthAdjust="spacingAndGlyphs">开始 10 s 载荷观察窗口</text>
+</g>
+
+<g id="node4" class="node">
+<title>P</title>
+<polygon fill="white" stroke="none" points="314,-560.8 314,-625.6 466,-625.6 466,-560.8 314,-560.8" />
+<polygon fill="#111111" stroke="#111111" points="314,-591.4 314,-591.4 466,-591.4 466,-591.4 314,-591.4" />
+<polygon fill="none" stroke="#111111" points="314,-560.8 314,-625.6 466,-625.6 466,-560.8 314,-560.8" />
+<text xml:space="preserve" text-anchor="middle" x="390" y="-604.2" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="128" lengthAdjust="spacingAndGlyphs">判断载荷心跳在线</text>
+<text xml:space="preserve" text-anchor="middle" x="390" y="-571.4" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="119.25" lengthAdjust="spacingAndGlyphs">载荷 PSDK 心跳在线</text>
+</g>
+
+<g id="node5" class="node">
+<title>Both</title>
+<polygon fill="white" stroke="none" points="261,-409.2 261,-489.6 519,-489.6 519,-409.2 261,-409.2" />
+<polygon fill="#111111" stroke="#111111" points="261,-455.4 261,-455.4 519,-455.4 519,-455.4 261,-455.4" />
+<polygon fill="none" stroke="#111111" points="261,-409.2 261,-489.6 519,-489.6 519,-409.2 261,-409.2" />
+<text xml:space="preserve" text-anchor="middle" x="390" y="-468.2" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="144" lengthAdjust="spacingAndGlyphs">分别提交双设备校时</text>
+<text xml:space="preserve" text-anchor="middle" x="390" y="-435.4" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="234" lengthAdjust="spacingAndGlyphs">机载电脑经控制端口校时一次；载荷校时</text>
+<text xml:space="preserve" text-anchor="middle" x="390" y="-419.8" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="26" lengthAdjust="spacingAndGlyphs">一次</text>
+</g>
+
+<g id="node6" class="node">
+<title>Direct</title>
+<polygon fill="white" stroke="none" points="46,-417 46,-481.8 234,-481.8 234,-417 46,-417" />
+<polygon fill="#111111" stroke="#111111" points="46,-447.6 46,-447.6 234,-447.6 234,-447.6 46,-447.6" />
+<polygon fill="none" stroke="#111111" points="46,-417 46,-481.8 234,-481.8 234,-417 46,-417" />
+<text xml:space="preserve" text-anchor="middle" x="140" y="-460.4" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="128" lengthAdjust="spacingAndGlyphs">机载电脑独立校时</text>
+<text xml:space="preserve" text-anchor="middle" x="140" y="-427.6" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="163.25" lengthAdjust="spacingAndGlyphs">机载电脑经 14603 校时一次</text>
+</g>
+
+<g id="node7" class="node">
+<title>Later</title>
+<polygon fill="white" stroke="none" points="53.5,-302.4 53.5,-367.2 272.5,-367.2 272.5,-302.4 53.5,-302.4" />
+<polygon fill="#111111" stroke="#111111" points="53.5,-333 53.5,-333 272.5,-333 272.5,-333 53.5,-333" />
+<polygon fill="none" stroke="#111111" points="53.5,-302.4 53.5,-367.2 272.5,-367.2 272.5,-302.4 53.5,-302.4" />
+<text xml:space="preserve" text-anchor="middle" x="163" y="-345.8" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="144" lengthAdjust="spacingAndGlyphs">载荷上线后补交校时</text>
+<text xml:space="preserve" text-anchor="middle" x="163" y="-313" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="195" lengthAdjust="spacingAndGlyphs">之后载荷心跳出现：载荷校时一次</text>
+</g>
+
+<g id="node8" class="node">
+<title>Monitor</title>
+<polygon fill="white" stroke="none" points="44.5,-166.4 44.5,-231.2 295.5,-231.2 295.5,-166.4 44.5,-166.4" />
+<polygon fill="#111111" stroke="#111111" points="44.5,-197 44.5,-197 295.5,-197 295.5,-197 44.5,-197" />
+<polygon fill="none" stroke="#111111" points="44.5,-166.4 44.5,-231.2 295.5,-231.2 295.5,-166.4 44.5,-166.4" />
+<text xml:space="preserve" text-anchor="middle" x="170" y="-209.8" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="112" lengthAdjust="spacingAndGlyphs">持续发现与监听</text>
+<text xml:space="preserve" text-anchor="middle" x="170" y="-177" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="226.75" lengthAdjust="spacingAndGlyphs">继续发现与监听，保留 submitted 标志</text>
+</g>
+
+<g id="node9" class="node">
+<title>Quiet</title>
+<polygon fill="white" stroke="none" points="323,-166.4 323,-231.2 519,-231.2 519,-166.4 323,-166.4" />
+<polygon fill="#111111" stroke="#111111" points="323,-197 323,-197 519,-197 519,-197 323,-197" />
+<polygon fill="none" stroke="#111111" points="323,-166.4 323,-231.2 519,-231.2 519,-166.4 323,-166.4" />
+<text xml:space="preserve" text-anchor="middle" x="421" y="-209.8" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="128" lengthAdjust="spacingAndGlyphs">判断设备通信离线</text>
+<text xml:space="preserve" text-anchor="middle" x="421" y="-177" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="172" lengthAdjust="spacingAndGlyphs">对应设备心跳静默 10 s：离线</text>
+</g>
+
+<g id="node10" class="node">
+<title>Cycle</title>
+<polygon fill="white" stroke="none" points="81.5,-44 81.5,-124.4 272.5,-124.4 272.5,-44 81.5,-44" />
+<polygon fill="#111111" stroke="#111111" points="81.5,-90.2 81.5,-90.2 272.5,-90.2 272.5,-90.2 81.5,-90.2" />
+<polygon fill="none" stroke="#111111" points="81.5,-44 81.5,-124.4 272.5,-124.4 272.5,-44 81.5,-44" />
+<text xml:space="preserve" text-anchor="middle" x="177" y="-103" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="128" lengthAdjust="spacingAndGlyphs">建立新的通信周期</text>
+<text xml:space="preserve" text-anchor="middle" x="177" y="-70.2" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="167" lengthAdjust="spacingAndGlyphs">对应 cycle 加 1，重置该设备</text>
+<text xml:space="preserve" text-anchor="middle" x="177" y="-54.6" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="63.25" lengthAdjust="spacingAndGlyphs">submitted</text>
+</g>
+
+<g id="node11" class="node">
+<title>Schedule</title>
+<polygon fill="white" stroke="none" points="299.5,-51.8 299.5,-116.6 518.5,-116.6 518.5,-51.8 299.5,-51.8" />
+<polygon fill="#111111" stroke="#111111" points="299.5,-82.4 299.5,-82.4 518.5,-82.4 518.5,-82.4 299.5,-82.4" />
+<polygon fill="none" stroke="#111111" points="299.5,-51.8 299.5,-116.6 518.5,-116.6 518.5,-51.8 299.5,-51.8" />
+<text xml:space="preserve" text-anchor="middle" x="409" y="-95.2" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="128" lengthAdjust="spacingAndGlyphs">重新调度自动校时</text>
+<text xml:space="preserve" text-anchor="middle" x="409" y="-62.4" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="195" lengthAdjust="spacingAndGlyphs">按当前两个设备在线状态重新调度</text>
+</g>
+<g class="diagram-headings"><rect x="15" y="-859.7" width="240" height="24.25" fill="white" /><text xml:space="preserve" text-anchor="start" x="18" y="-841.2" font-family="Microsoft YaHei" font-weight="bold" font-size="18.00" textLength="234" lengthAdjust="spacingAndGlyphs">机载电脑与载荷设备自动校时</text><rect x="35" y="-805.9" width="102" height="21.75" fill="white" /><text xml:space="preserve" text-anchor="start" x="38" y="-789.4" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" textLength="96" lengthAdjust="spacingAndGlyphs">独立通信发现</text><rect x="116" y="-669.9" width="102" height="21.75" fill="white" /><text xml:space="preserve" text-anchor="start" x="119" y="-653.4" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" textLength="96" lengthAdjust="spacingAndGlyphs">载荷在线观察</text><rect x="37" y="-533.9" width="150" height="21.75" fill="white" /><text xml:space="preserve" text-anchor="start" x="40" y="-517.4" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" textLength="144" lengthAdjust="spacingAndGlyphs">按设备状态提交校时</text><rect x="35" y="-275.5" width="182" height="22" fill="white" /><text xml:space="preserve" text-anchor="start" x="38" y="-259" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" textLength="176" lengthAdjust="spacingAndGlyphs">持续监听与通信周期管理</text></g><g class="wire-labels"><g data-edge="O-&gt;Wait"><polygon fill="white" stroke="none" points="278.5,-664.59 278.5,-684.99 350.5,-684.99 350.5,-664.59 278.5,-664.59" /><text xml:space="preserve" text-anchor="middle" x="314.5" y="-669.99" font-family="Microsoft YaHei" font-size="12.00" fill="#111111" textLength="60" lengthAdjust="spacingAndGlyphs">新通信周期</text></g><g data-edge="P-&gt;Both"><polygon fill="white" stroke="none" points="391.33,-528.74 391.33,-549.14 415.33,-549.14 415.33,-528.74 391.33,-528.74" /><text xml:space="preserve" text-anchor="middle" x="403.33" y="-534.14" font-family="Microsoft YaHei" font-size="12.00" fill="#111111" textLength="12" lengthAdjust="spacingAndGlyphs">是</text></g><g data-edge="P-&gt;Direct"><polygon fill="white" stroke="none" points="271.99,-525 271.99,-545.4 355.99,-545.4 355.99,-525 271.99,-525" /><text xml:space="preserve" text-anchor="middle" x="313.99" y="-530.4" font-family="Microsoft YaHei" font-size="12.00" fill="#111111" textLength="72" lengthAdjust="spacingAndGlyphs">否且窗口结束</text></g><g data-edge="Quiet-&gt;Cycle" transform="translate(-4 -4)"><polygon fill="white" stroke="none" points="288.88,-121 288.88,-141.4 372.88,-141.4 372.88,-121 288.88,-121" /><text xml:space="preserve" text-anchor="middle" x="330.88" y="-126.4" font-family="Microsoft YaHei" font-size="12.00" fill="#111111" textLength="72" lengthAdjust="spacingAndGlyphs">新的合法心跳</text></g></g></g>
+</svg>

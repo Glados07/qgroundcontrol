@@ -404,12 +404,12 @@
     <message>
         <location filename="../src/UI/AppSettings/VideoSettings.qml" line="78"/>
         <source>RTSP URL 1</source>
-        <translation>RTSP地址1</translation>
+        <translation>RTSP 地址 1</translation>
     </message>
     <message>
         <location filename="../src/UI/AppSettings/VideoSettings.qml" line="86"/>
         <source>RTSP URL 2</source>
-        <translation>RTSP地址2</translation>
+        <translation>RTSP 地址 2</translation>
     </message>
     <message>
         <location filename="../src/UI/AppSettings/VideoSettings.qml" line="112"/>
@@ -470,6 +470,14 @@
 <context>
     <name>FlyViewTopRightColumnLayout</name>
     <message>
+        <source>Expand camera controls</source>
+        <translation>展开相机控制栏</translation>
+    </message>
+    <message>
+        <source>Collapse camera controls</source>
+        <translation>收起相机控制栏</translation>
+    </message>
+    <message>
         <location filename="../src/FlightDisplay/FlyViewTopRightColumnLayout.qml" line="173"/>
         <source>A8 Mini</source>
         <translation>A8 Mini</translation>
@@ -482,6 +490,30 @@
     <message>
         <source>Rouke</source>
         <translation>Rouke</translation>
+    </message>
+    <message>
+        <source>Expand link settings</source>
+        <translation>展开链路设置</translation>
+    </message>
+    <message>
+        <source>Collapse link settings</source>
+        <translation>收起链路设置</translation>
+    </message>
+    <message>
+        <source>Comms</source>
+        <translation>通信</translation>
+    </message>
+    <message>
+        <source>Video</source>
+        <translation>视频</translation>
+    </message>
+    <message>
+        <source>Communication link</source>
+        <translation>通信链路</translation>
+    </message>
+    <message>
+        <source>Video link</source>
+        <translation>视频链路</translation>
     </message>
 </context>
 <context>
@@ -1646,7 +1678,7 @@
     </message>
     <message>
         <source>Waiting for payload</source>
-        <translation>等待负载回执</translation>
+        <translation>等待载荷回执</translation>
     </message>
     <message>
         <source>Rouke connected</source>
@@ -1654,7 +1686,7 @@
     </message>
     <message>
         <source>Awaiting payload response</source>
-        <translation>等待负载回应</translation>
+        <translation>等待载荷响应</translation>
     </message>
     <message>
         <source>Focus</source>
@@ -1702,7 +1734,7 @@
     </message>
     <message>
         <source>Switch camera</source>
-        <translation>切换相机</translation>
+        <translation>切换视角</translation>
     </message>
     <message>
         <source>Camera settings</source>
@@ -1883,7 +1915,7 @@
     </message>
     <message>
         <source>Waiting for payload…</source>
-        <translation>等待负载确认…</translation>
+        <translation>等待载荷确认…</translation>
     </message>
     <message>
         <source>Confirmed: %1</source>
@@ -1938,7 +1970,7 @@
     <name>RoukeCameraSettings</name>
     <message>
         <source>Payload settings</source>
-        <translation>负载设置</translation>
+        <translation>载荷设置</translation>
     </message>
     <message>
         <source>Close settings</source>
@@ -1973,24 +2005,8 @@
         <translation>白平衡</translation>
     </message>
     <message>
-        <source>Index 0–14</source>
-        <translation>索引范围：0–14</translation>
-    </message>
-    <message>
-        <source>Index 0–34</source>
-        <translation>索引范围：0–34</translation>
-    </message>
-    <message>
-        <source>Index 0–4</source>
-        <translation>索引范围：0–4</translation>
-    </message>
-    <message>
-        <source>Index 1–4</source>
-        <translation>索引范围：1–4</translation>
-    </message>
-    <message>
-        <source>Index 0–3</source>
-        <translation>索引范围：0–3</translation>
+        <source>Index %1–%2</source>
+        <translation>索引：%1–%2</translation>
     </message>
     <message>
         <source>Shutter speed</source>
@@ -2110,15 +2126,15 @@
     </message>
     <message>
         <source>Waiting for payload…</source>
-        <translation>等待负载确认…</translation>
+        <translation>等待载荷确认…</translation>
     </message>
     <message>
         <source>Payload connected</source>
-        <translation>负载已连接</translation>
+        <translation>载荷已连接</translation>
     </message>
     <message>
         <source>Awaiting payload response</source>
-        <translation>等待负载回应</translation>
+        <translation>等待载荷响应</translation>
     </message>
     <message>
         <source>Camera</source>
@@ -2185,10 +2201,6 @@
         <translation>校时</translation>
     </message>
     <message>
-        <source>Synchronizing…</source>
-        <translation>校时中…</translation>
-    </message>
-    <message>
         <source>Waiting for device response</source>
         <translation>等待设备回执</translation>
     </message>
@@ -2202,7 +2214,7 @@
     </message>
     <message>
         <source>Each device is synchronized once per online cycle. You can synchronize again here.</source>
-        <translation>每轮设备上线后自动校时一次，也可在此手动同步。</translation>
+        <translation>设备上线时自动校时一次，也可手动同步。</translation>
     </message>
     <message>
         <source>Ground station time</source>
@@ -2272,6 +2284,26 @@
         <source>Exit result unconfirmed. Check the device backend.</source>
         <translation>退出结果尚未确认，请核对设备后台。</translation>
     </message>
+    <message>
+        <source>Waiting for acknowledgement…</source>
+        <translation>等待指令回执…</translation>
+    </message>
+    <message>
+        <source>Command not confirmed</source>
+        <translation>指令未确认</translation>
+    </message>
+    <message>
+        <source>Center command acknowledged</source>
+        <translation>回中指令已确认</translation>
+    </message>
+    <message>
+        <source>No center acknowledgement</source>
+        <translation>回中未收到回执</translation>
+    </message>
+    <message>
+        <source>Center command not confirmed</source>
+        <translation>回中指令未确认</translation>
+    </message>
 </context>
 <context>
     <name>CameraPayloadSelector</name>
@@ -2310,6 +2342,120 @@
         <location filename="../src/UI/AppSettings/GeneralSettings.qml" line="170"/>
         <source>Update Online on Every Connection</source>
         <translation>每次连接时联网更新</translation>
+    </message>
+</context>
+<context>
+    <name>FlyViewLinkSettings</name>
+    <message>
+        <source>Communication link</source>
+        <translation>通信链路</translation>
+    </message>
+    <message>
+        <source>Video link</source>
+        <translation>视频链路</translation>
+    </message>
+    <message>
+        <source>Selected</source>
+        <translation>已选择</translation>
+    </message>
+    <message>
+        <source>Connect</source>
+        <translation>连接</translation>
+    </message>
+    <message>
+        <source>Close settings</source>
+        <translation>关闭设置</translation>
+    </message>
+    <message>
+        <source>Follows the communication link</source>
+        <translation>随通信链路切换</translation>
+    </message>
+    <message>
+        <source>Link unavailable</source>
+        <translation>链路不可用</translation>
+    </message>
+    <message>
+        <source>Comms</source>
+        <translation>通信</translation>
+    </message>
+    <message>
+        <source>Video</source>
+        <translation>视频</translation>
+    </message>
+    <message>
+        <source>RTSP URL 1</source>
+        <translation>RTSP 地址 1</translation>
+    </message>
+    <message>
+        <source>RTSP URL 2</source>
+        <translation>RTSP 地址 2</translation>
+    </message>
+</context>
+<context>
+    <name>FlyViewLinkController</name>
+    <message>
+        <source>Port 14550 is used by another automatic UDP connection</source>
+        <translation>其他自动 UDP 链路正在使用端口 14550</translation>
+    </message>
+    <message>
+        <source>Connected; select 4G to enable remote control</source>
+        <translation>已连接，点击 4G 启用遥控转发</translation>
+    </message>
+    <message>
+        <source>Not connected</source>
+        <translation>未连接</translation>
+    </message>
+    <message>
+        <source>Automatic UDP connection changed; select the link again</source>
+        <translation>自动 UDP 配置已变更，请重新选择链路</translation>
+    </message>
+    <message>
+        <source>Conflicting UDP link: %1</source>
+        <translation>UDP 链路冲突：%1</translation>
+    </message>
+    <message>
+        <source>Switching link</source>
+        <translation>正在切换链路</translation>
+    </message>
+    <message>
+        <source>Waiting for flight controller heartbeat</source>
+        <translation>等待飞控心跳</translation>
+    </message>
+    <message>
+        <source>Connecting</source>
+        <translation>正在连接</translation>
+    </message>
+    <message>
+        <source>Disconnected; select the link to reconnect</source>
+        <translation>已断开，点击链路重新连接</translation>
+    </message>
+    <message>
+        <source>Connection failed: %1</source>
+        <translation>连接失败：%1</translation>
+    </message>
+    <message>
+        <source>Could not create the communication link</source>
+        <translation>无法创建通信链路</translation>
+    </message>
+    <message>
+        <source>Multiple flight controllers detected; check the link routing</source>
+        <translation>检测到多个飞控，请检查链路路由</translation>
+    </message>
+    <message>
+        <source>Connected</source>
+        <translation>已连接</translation>
+    </message>
+    <message>
+        <source>The previous link is still disconnecting; retry shortly</source>
+        <translation>原链路正在断开，请稍后重试</translation>
+    </message>
+    <message>
+        <source>No flight controller heartbeat; check the link</source>
+        <translation>未收到飞控心跳，请检查链路</translation>
+    </message>
+    <message>
+        <source>Flight controller heartbeat lost</source>
+        <translation>飞控心跳已中断</translation>
     </message>
 </context>
 </TS>

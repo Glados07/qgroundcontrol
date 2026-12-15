@@ -21,7 +21,7 @@ sys.path.insert(0, str(STUBS))
 import run as ui
 import PySide6
 from PySide6.QtCore import QObject, Property, Signal, Slot, QResource, QUrl, QPoint, QPointF, Qt, QTranslator, QMetaObject
-from PySide6.QtGui import QGuiApplication, QFontDatabase, QFontMetricsF, QRawFont
+from PySide6.QtGui import QColor, QGuiApplication, QFontDatabase, QFontMetricsF, QRawFont
 from PySide6.QtQml import QQmlExpression, qmlRegisterSingletonInstance
 from PySide6.QtQuick import QQuickItem, QQuickView
 from PySide6.QtTest import QTest
@@ -41,6 +41,7 @@ class Manager(QObject):
     pending = Property(bool, lambda self: self.values["pending"], notify=changed)
     photoCaptureModePending = Property(bool, lambda self: self.values["photoCaptureModePending"], notify=changed)
     gimbalCenterPending = Property(bool, lambda self: self.values["gimbalCenterPending"], notify=changed)
+    gimbalCenterStatus = Property(str, lambda self: self.values["gimbalCenterStatus"], notify=changed)
     localMediaStorageEnabled = Property(bool, lambda self: self.values["localMediaStorageEnabled"], notify=changed)
     recordingSessionActive = Property(bool, lambda self: self.values["recordingSessionActive"], notify=changed)
     recordingSessionCapturing = Property(bool, lambda self: self.values["recordingSessionCapturing"], notify=changed)
@@ -72,7 +73,8 @@ class Manager(QObject):
         super().__init__()
         self.values = dict(enabled=True, controlAvailable=False, sdkResponding=False,
                            tofDistanceKnown=False, tofDistanceMeters=0,
-                           pending=False, photoCaptureModePending=False, gimbalCenterPending=False, localMediaStorageEnabled=True,
+                           pending=False, photoCaptureModePending=False, gimbalCenterPending=False,
+                           gimbalCenterStatus="idle", localMediaStorageEnabled=True,
                            recordingSessionActive=False, recordingSessionCapturing=False,
                            cameraRecordingPending=False, recordingStopRequired=False,
                            sdCardStatusKnown=False, sdCardInserted=False, recording=False,
@@ -142,8 +144,11 @@ class Manager(QObject):
     @Slot()
     def centerGimbal(self): self.actions.append("center")
 
-    @Slot(int)
-    def setView(self, value): self.actions.append(value)
+    @Slot(result=bool)
+    def switchView(self):
+        self.actions.append(5 if self.values["viewKnown"] and self.values["viewType"] == 4 else 4)
+        self.update(pending=True)
+        return True
 
     @Slot(str, "QVariant", result=bool)
     def setCameraParameter(self, key, value):
@@ -355,6 +360,24 @@ Rectangle {
     def click(text):
         click_item(button(text))
 
+    def assert_action_frame(control, active):
+        background = control.property("background")
+        assert background.property("selected") == active, control.objectName()
+        width = QQmlExpression(view.engine().rootContext(), background, "border.width").evaluate()
+        width = width[0] if isinstance(width, tuple) else width
+        assert (width >= 2) == active, (control.objectName(), width)
+
+    def press_action(control):
+        assert control.isEnabled() and control.isVisible()
+        point = control.mapToScene(QPointF(control.width() / 2, control.height() / 2)).toPoint()
+        QTest.mousePress(view, Qt.LeftButton, Qt.NoModifier, point)
+        QTest.qWait(130)
+        assert control.property("down")
+        assert_action_frame(control, True)
+        assert control.property("background").property("color").name() == "#cbd2d7"
+        QTest.mouseRelease(view, Qt.LeftButton, Qt.NoModifier, point)
+        QTest.qWait(60)
+
     def assert_status_indicator(control_name, succeeded):
         # Allow visual bindings to settle after the synchronous result capture.
         QTest.qWait(20)
@@ -362,6 +385,7 @@ Rectangle {
         assert control.property("showApplyIndicator"), control_name
         assert control.property("iconName") != "apply", "Apply must not retain its checkmark"
         assert control.property("applySucceeded") == succeeded, control_name
+        assert_action_frame(control, succeeded or control.property("waitingForResult"))
         dot = next(item for item in ui.descendants(control.property("contentItem"))
                    if item.objectName() == "applyIndicator")
         assert dot.property("color").name() == ("#23835f" if succeeded else "#a3afb8"), control_name
@@ -535,7 +559,7 @@ Rectangle {
         width, height = popup.property("width"), popup.property("height")
         assert x >= 0 and y >= 0
         assert x + width <= view.width() + 1 and y + height <= view.height() + 1
-        assert width <= 416 * style.scale_value + 1, "Settings should retain the compact width"
+        assert width <= 384 * style.scale_value + 1, "Settings should retain the compact width"
         assert height <= 480 * style.scale_value + 1, "Long forms scroll inside the compact panel"
         anchor = root.property("settingsAnchorItem")
         anchor_top = anchor.mapToScene(QPointF()).y()
@@ -548,6 +572,7 @@ Rectangle {
             assert y <= max(margin, anchor_top) + 1, "Constrained pages may shift upward to stay usable"
 
     assert not button("Focus").isEnabled() and not named("viewButton").isEnabled()
+    assert named("viewButton").property("caption") == "LR1"
     assert not button("Take Photo").isEnabled(), "Offline UI must not offer local-only photography"
     assert manager.actions == []
 
@@ -589,16 +614,19 @@ Rectangle {
     range_keys = ("photoMode", "triggerPhoto", "distanceThreshold")
     for key in camera_keys + range_keys:
         assert "Set only; no read command." not in named("hint_" + key).property("text"), key
-    for key in ("shutterSpeed", "aperture", "focusValue", "photoMode", "triggerPhoto"):
+    for key in ("focusValue", "photoMode", "triggerPhoto"):
         assert named("hint_" + key).property("text") == "", "Rows without a defined index range omit supplementary notes"
     assert named("hint_distanceThreshold").property("text") == "Integer: 30–15000 cm", "Distance hints only show the range and unit"
     camera_index_ranges = (("iso", "0–34"), ("whiteBalance", "0–14"),
+                           ("shutterSpeed", "52–54"), ("aperture", "0–22"),
                            ("focusMode", "0–4"), ("imageQuality", "1–4"), ("imageSize", "0–3"))
     for key, bounds in camera_index_ranges:
         assert named("hint_" + key).property("text") == "Index " + bounds, (key, bounds)
-    for key in ("shutterSpeed", "aperture"):
-        assert "2147483647" not in named("hint_" + key).property("text"), "Software int bounds are not device ranges"
     option_labels = {
+        "shutterSpeed": (52, ("1/4000", "1/6000", "1/8000")),
+        "aperture": (0, ("F/1.8", "F/2", "F/2.2", "F/2.5", "F/2.8", "F/3.2", "F/3.5",
+                         "F/4", "F/4.5", "F/5", "F/5.6", "F/6.3", "F/7.1", "F/8", "F/9",
+                         "F/10", "F/11", "F/13", "F/14", "F/16", "F/18", "F/20", "F/22")),
         "focusMode": (0, ("AF-S", "AF-A", "AF-C", "DMF", "MF")),
         "imageQuality": (1, ("Light", "Standard", "Fine", "Extra fine")),
         "imageSize": (0, ("Large", "Medium", "Small", "VGA")),
@@ -613,18 +641,28 @@ Rectangle {
             "Options show names while retaining numeric protocol values", key, options)
     for key in camera_keys + range_keys:
         assert not named("parameter_" + key).property("known"), key
-        assert not named("parameter_" + key).property("valid"), "Unconfirmed parameters have no default selection"
+        if key == "shutterSpeed":
+            assert named("parameter_shutterSpeed").property("draftValue") == 54
+            assert named("parameter_shutterSpeed").property("valid")
+            assert not named("parameter_shutterSpeed").property("dirty")
+            assert named("choice_shutterSpeed").property("currentIndex") == 2
+            assert named("choice_shutterSpeed").property("displayText") == "1/8000"
+            assert named("confirmed_shutterSpeed").property("text") == "Not confirmed"
+            assert_apply_indicator("shutterSpeed", False)
+            continue
+        assert not named("parameter_" + key).property("valid"), key
         assert named("editor_" + key).property("placeholderText") == "", key
         if key in option_labels:
             assert named("choice_" + key).property("currentIndex") == -1, key
             assert named("choice_" + key).property("contentItem").property("text") == "", key
         else:
             assert named("editor_" + key).property("text") == "", key
-    for key, value in (("whiteBalance", 5), ("shutterSpeed", 8), ("aperture", 3), ("focusValue", 1200)):
+    for key, value in (("whiteBalance", 5), ("focusValue", 1200)):
         manager.acknowledge(key, value)
         assert named("editor_" + key).property("text") == str(value), "Confirmed raw values populate untouched editors"
         assert not named("parameter_" + key).property("dirty")
-    for key, value, label in (("focusMode", 2, "AF-C"), ("imageQuality", 3, "Fine"),
+    for key, value, label in (("shutterSpeed", 52, "1/4000"), ("aperture", 6, "F/3.5"),
+                              ("focusMode", 2, "AF-C"), ("imageQuality", 3, "Fine"),
                               ("imageSize", 0, "Large"), ("photoMode", 1, "TOF capture"),
                               ("triggerPhoto", 0, "Off")):
         manager.acknowledge(key, value)
@@ -642,6 +680,8 @@ Rectangle {
     assert named("parameter_iso").property("confirmedValue") == 20
     assert named("editor_iso").property("text") == ""
     manager.update(cameraParameters={})
+    assert named("choice_shutterSpeed").property("displayText") == "1/8000"
+    assert named("choice_aperture").property("currentIndex") == -1
     type_value(named("editor_iso"), "12")
     assert named("parameter_iso").property("draftValue") == 12
     assert_offline_dispatch_disabled()
@@ -752,20 +792,23 @@ Rectangle {
     manager.finish_recording_stop()
     click("Focus")
     click("Center")
-    click_item(named("viewButton"))
-    assert named("viewMenu").property("visible")
-    click_item(named("viewButton"))
-    assert not named("viewMenu").property("visible"), "Repeating the menu action must close it"
-    QTest.qWait(300)
-    click_item(named("viewButton"))
-    click_item(named("view_5"))
-    assert manager.actions == ["photo", "start", "stop", "focus", "center", 5]
-    manager.update(viewKnown=True, viewType=5, recordingKnown=True,
+    switch = named("viewButton")
+    assert switch.property("caption") == "LR1" and not manager.values["viewKnown"]
+    click_item(switch)
+    click_disabled(switch)
+    assert manager.actions == ["photo", "start", "stop", "focus", "center", 4]
+    assert switch.property("caption") == "LR1"
+    manager.update(pending=False, viewKnown=True, viewType=4)
+    click_item(switch)
+    assert manager.actions[-1] == 5 and switch.property("caption") == "LR1"
+    manager.update(pending=False, viewType=5, recordingKnown=True,
                    recording=True, recordingSessionActive=True, recordingSessionCapturing=True,
                    recordingStopRequired=True, localRecording=True)
-    QTest.qWait(300)
-    click_item(named("viewButton"))
-    assert named("view_5").property("checked") and not named("view_4").property("checked")
+    assert switch.property("caption") == "OV"
+    click_item(switch)
+    assert manager.actions[-3:] == [4, 5, 4] and switch.property("caption") == "OV"
+    manager.update(pending=False, viewType=4)
+    assert switch.property("caption") == "LR1"
     invoke(root, "closeTransientUi")
     assert named("recordButton").isEnabled()
     manager.update(pending=True)
@@ -817,16 +860,38 @@ Rectangle {
     badge = named("confirmed_iso")
     assert badge.property("paintedWidth") <= badge.width() + 1, "The compact confirmation line remains readable"
 
+    # Device acknowledgements have a short status; protocol diagnostics remain
+    # available to logs instead of filling the settings footer.
+    footer = named("settingsStatusText")
+    for status, message in (("pending", "Waiting for acknowledgement…"),
+                            ("timeout", "No center acknowledgement"),
+                            ("failed", "Center command not confirmed"),
+                            ("success", "Center command acknowledged")):
+        manager.update(gimbalCenterStatus=status)
+        assert footer.property("text") == message, (status, footer.property("text"))
+    assert footer.property("color") == QColor("#23835f")
+    manager.update(lastError="Rouke command gimbal_center has an earlier timeout or partial send.")
+    assert footer.property("text") == "Command not confirmed"
+    assert "gimbal_center" not in footer.property("text")
+    manager.update(lastError="", pending=True)
+    assert footer.property("text") == "Waiting for acknowledgement…", "An earlier ACK must not mask a current request"
+    manager.update(pending=False, sdkResponding=False)
+    assert footer.property("text") == "Awaiting payload response", "An old center ACK must not imply an online payload"
+    manager.update(gimbalCenterStatus="idle", sdkResponding=True)
+    assert footer.property("text") == "Payload connected"
+
     # An ISO SET reads back the physical ISO without comparing it with the
     # submitted setting code or silently settling the editor's draft.
     type_value(named("editor_iso"), "20")
     assert_apply_indicator("iso", False)
-    click_item(named("apply_iso"))
+    press_action(named("apply_iso"))
+    assert named("apply_iso").property("waitingForResult")
     assert_apply_indicator("iso", False)
     assert manager.actions[-1] == ("set", "iso", 20)
     assert "Applying" in named("confirmed_iso").property("text")
     assert named("read_iso").isVisible() and not named("read_iso").isEnabled()
     manager.accept_write("iso")
+    assert named("apply_iso").property("waitingForResult")
     assert_apply_indicator("iso", False)
     assert "Verifying" in named("confirmed_iso").property("text")
     apply_position = named("apply_iso").mapToScene(QPointF()).x()
@@ -949,17 +1014,89 @@ Rectangle {
     assert camera_scroll.property("contentY") > 0, (
         "Camera page must scroll", camera_scroll.width(), camera_scroll.height(),
         camera_scroll.property("contentHeight"), point, popup.property("visible"))
-    for key, label in (("focusMode", "MF"), ("imageQuality", "Extra fine")):
+    def check_aperture_menu():
+        editor = named("choice_aperture")
+        options = named("options_aperture")
+        assert options.property("visible")
+        items = options.property("contentItem")
+        top = items.mapToItem(camera_scroll, QPointF()).y()
+        bottom = editor.mapToItem(camera_scroll, QPointF(0, editor.height())).y()
+        assert top >= bottom, ("Aperture list must open below its field", top, bottom)
+        assert top + items.height() <= camera_scroll.height() + 1
+        row_height = options.property("rowHeight")
+        if camera_scroll.height() >= editor.height() + row_height * 3 + 8:
+            assert abs(items.height() - row_height * 3) <= 1, (items.height(), row_height)
+        else:
+            assert 0 < items.height() <= row_height * 3
+
+    # Browsing a long menu must leave the page and its draft in place.
+    before_exposure = list(manager.actions)
+    scroll_to(camera_scroll, named("choice_aperture"))
+    page_y = camera_scroll.property("contentY")
+    click_item(named("choice_aperture"))
+    check_aperture_menu()
+    menu = named("options_aperture")
+    items = menu.property("contentItem")
+    assert items.property("contentHeight") > items.height()
+    list_y = items.property("contentY")
+    touch = QTest.createTouchDevice()
+    gesture = QTest.touchEvent(view, touch, False)
+    start = items.mapToScene(QPointF(items.width() / 2, items.height() * 0.8)).toPoint()
+    gesture.press(0, start, view).commit()
+    for step in range(1, 6):
+        QTest.qWait(30)
+        point = start - QPoint(0, round(step * items.height() * 0.1))
+        gesture.move(0, point, view).commit()
+    QTest.qWait(120)
+    gesture.release(0, point, view).commit()
+    QTest.qWait(180)
+    assert menu.property("visible") and items.property("contentY") > list_y
+    assert abs(camera_scroll.property("contentY") - page_y) < 1
+    assert named("choice_aperture").property("currentIndex") == -1
+    items.setProperty("contentY", list_y)
+    QTest.qWait(80)
+    point = items.mapToScene(QPointF(items.width() / 2, items.height() / 2))
+    QTest.wheelEvent(view, point, QPoint(0, -480))
+    QTest.qWait(280)
+    assert menu.property("visible") and items.property("contentY") > list_y
+    assert abs(camera_scroll.property("contentY") - page_y) < 1
+    QTest.keyClick(view, Qt.Key_Escape)
+    QTest.qWait(120)
+    assert not menu.property("visible") and not named("apply_aperture").isEnabled()
+    assert manager.actions == before_exposure
+    scroll_to(camera_scroll, named("choice_shutterSpeed"))
+    click_item(named("apply_shutterSpeed"))
+    assert manager.actions == before_exposure + [("set", "shutterSpeed", 54)]
+    assert_apply_indicator("shutterSpeed", False)
+    manager.acknowledge("shutterSpeed", 54)
+    assert_apply_indicator("shutterSpeed", True)
+
+    for key, label, value in (("shutterSpeed", "1/4000", 52), ("shutterSpeed", "1/6000", 53),
+                              ("aperture", "F/22", 22), ("aperture", "F/3.5", 6),
+                              ("focusMode", "MF", 4), ("imageQuality", "Extra fine", 4)):
+        before_choice = list(manager.actions)
         scroll_to(camera_scroll, named("choice_" + key))
         click_item(named("choice_" + key))
-        QTest.keyClick(view, Qt.Key_End)
+        first_value, labels = option_labels[key]
+        if value == first_value + len(labels) - 1:
+            QTest.keyClick(view, Qt.Key_End)
+        else:
+            QTest.keyClick(view, Qt.Key_Home)
+            for _ in range(value - first_value):
+                QTest.keyClick(view, Qt.Key_Down)
+        QTest.qWait(70)
+        option_list = named("options_" + key).property("contentItem")
+        current = option_list.property("currentItem")
+        top = current.mapToItem(option_list, QPointF()).y()
+        assert top >= -1 and top + current.height() <= option_list.height() + 1, (key, value, top)
         QTest.keyClick(view, Qt.Key_Return)
         QTest.qWait(60)
         assert named("choice_" + key).property("displayText") == label
+        assert manager.actions == before_choice
         click_item(named("apply_" + key))
-        assert manager.actions[-1] == ("set", key, 4), "Name-only options retain the encoded SET value"
-        manager.acknowledge(key, 4)
-        assert named("confirmed_" + key).property("text") == "Confirmed: 4 · " + label
+        assert manager.actions == before_choice + [("set", key, value)]
+        manager.acknowledge(key, value)
+        assert named("confirmed_" + key).property("text") == f"Confirmed: {value} · {label}"
         assert_apply_indicator(key, True)
     scroll_to(camera_scroll, named("editor_focusValue"))
     type_value(named("editor_focusValue"), "2147483647")
@@ -1108,7 +1245,11 @@ Rectangle {
     assert named("syncTime_osdk").isEnabled() and named("syncTime_psdk").isEnabled()
     assert manager.actions == before_time_sync
     scroll_to(time_scroll, named("syncTime_osdk"))
-    click_item(named("syncTime_osdk"))
+    clock_button = named("syncTime_osdk")
+    clock_label = clock_button.property("text")
+    press_action(clock_button)
+    assert clock_button.property("text") == clock_label
+    assert clock_button.property("waitingForResult") and not named("syncTime_psdk").property("waitingForResult")
     assert manager.actions[-1] == ("time-sync", "osdk")
     assert not named("syncTime_osdk").isEnabled() and named("syncTime_psdk").isEnabled()
     assert_status_indicator("syncTime_osdk", False)
@@ -1304,10 +1445,10 @@ Rectangle {
         for key in camera_keys + range_keys:
             assert "仅支持设置，协议无读取命令。" not in named("hint_" + key).property("text"), key
         for key, bounds in camera_index_ranges:
-            assert named("hint_" + key).property("text") == "索引范围：" + bounds, (key, bounds)
-        for key in ("shutterSpeed", "aperture", "focusValue"):
-            assert named("hint_" + key).property("text") == ""
-        for key, value, label in (("focusMode", 4, "MF"), ("imageQuality", 4, "超精细"), ("imageSize", 0, "大")):
+            assert named("hint_" + key).property("text") == "索引：" + bounds, (key, bounds)
+        assert named("hint_focusValue").property("text") == ""
+        for key, value, label in (("shutterSpeed", 53, "1/6000"), ("aperture", 6, "F/3.5"),
+                                  ("focusMode", 4, "MF"), ("imageQuality", 4, "超精细"), ("imageSize", 0, "大")):
             assert named("choice_" + key).property("displayText") == label
             assert named("confirmed_" + key).property("text") == f"已确认：{value} · {label}"
         assert named("choice_photoMode").property("displayText") == "TOF 触发拍照"
@@ -1323,7 +1464,7 @@ Rectangle {
         assert "尚未完成核对" in named("confirmed_whiteBalance").property("text")
         assert "已读回" in named("confirmed_iso").property("text")
         assert "上次确认：1600" in named("confirmed_iso").property("text")
-        assert named("hint_iso").property("text") == "索引范围：0–34"
+        assert named("hint_iso").property("text") == "索引：0–34"
         assert_control_fonts(named)
         manager.update(sdkResponding=True)
     view.grabWindow().save(str(output / "rouke-panel.png"))
@@ -1371,7 +1512,9 @@ Rectangle {
         assert_popup_layout(popup)
         fixed_page_geometry = tuple(popup.property(key) for key in ("x", "y", "width", "height"))
         page_geometry = []
-        assert abs(named("cameraTab").height() - named("rangeTab").height()) < 1, "Page tabs must align"
+        assert abs(named("cameraTab").height() - named("rangeTab").height()) < 1, (
+            "Page tabs must align", width, height, scale,
+            named("cameraTab").height(), named("rangeTab").height())
         for name in ("cameraTab", "rangeTab", "timeTab", "controlTab"):
             content = named(name).property("contentItem")
             labels = [item for item in [content, *ui.descendants(content)]
@@ -1391,6 +1534,34 @@ Rectangle {
             if tab_name == "cameraTab":
                 named("editor_focusValue").setProperty("text", "2147483647")
                 assert_input_fits(named("editor_focusValue"))
+                index_starts = []
+                for key, _ in camera_index_ranges:
+                    row = named("parameter_" + key)
+                    badge = named("confirmed_" + key)
+                    hint = named("hint_" + key)
+                    assert_left_aligned(badge)
+                    assert_left_aligned(hint)
+                    inset = row.property("horizontalInset")
+                    assert abs(badge.mapToItem(row, QPointF()).x() - inset) <= 1, key
+                    pos = hint.mapToItem(row, QPointF())
+                    assert abs(pos.x() + hint.width() - (row.width() - inset)) <= 1, (key, pos, hint.width(), row.width())
+                    index_starts.append(hint.mapToScene(QPointF()).x())
+                    for item in (badge, named("read_" + key)):
+                        if not item.isVisible():
+                            continue
+                        origin = item.mapToItem(row, QPointF())
+                        assert origin.x() + item.width() <= pos.x() + 1 or origin.y() + item.height() <= pos.y() + 1, key
+                assert max(index_starts) - min(index_starts) <= 1, ("Index labels must share a left edge", index_starts)
+                # Start with the aperture near the bottom so the page must make room below it.
+                aperture = named("choice_aperture")
+                y = aperture.mapToItem(flick.property("contentItem"), QPointF()).y()
+                flick.setProperty("contentY", max(0, y + aperture.height() + 5 - flick.height()))
+                QTest.qWait(70)
+                click_item(aperture)
+                check_aperture_menu()
+                QTest.keyClick(view, Qt.Key_Escape)
+                QTest.qWait(100)
+                flick.setProperty("contentY", 0)
             elif tab_name == "rangeTab":
                 assert_input_fits(named("editor_distanceThreshold"))
                 if range_scroll.property("contentHeight") > range_scroll.height():
@@ -1631,7 +1802,7 @@ Rectangle {
     view.setSource(QUrl())
     QTest.qWait(30)
     assert_no_qml_warnings(warnings)
-    print("PASS: primary photo-mode transactions with confirmed-pair selection, pending/failure/offline gating, two-way detailed-settings synchronization and draft retention; camera actions, cache-only page lifecycle, offline GET-only probe, SET/readback states, separate ISO report/setting domains, retained drafts, explicit parameter dispatch, independent photo mode/trigger with manual capture available, blank unconfirmed editors, compact range page with mode/trigger/threshold and push-only TOF display with left values/right units and blank unknown state, "
+    print("PASS: primary photo-mode transactions with confirmed-pair selection, pending/failure/offline gating, two-way detailed-settings synchronization and draft retention; single-click LR1/OV selection, camera actions, cache-only page lifecycle, offline GET-only probe, SET/readback states, separate ISO report/setting domains, retained drafts, explicit parameter dispatch, independent photo mode/trigger with manual capture available, unconfirmed shutter preset, scrollable aperture scale, blank unconfirmed editors, compact range page with mode/trigger/threshold and push-only TOF display with left values/right units and blank unknown state, "
           "range validation, index-only camera hints and name-only options with encoded dispatch, indexed confirmation badges and confirmed-value editor synchronization, confirmed refresh hiding and recovery, apply status dots after successful confirmation/local save with pending/failure/edit resets, independent time-sync actions/status, shared yaw/pitch/roll speed Facts with bounded apply/Enter and offline editing, payload exit action/results with pending-request gating and no restart control, four-page navigation with content-sized fields and readable controls, scrolling, compact top-aligned popup/low-anchor fallback, popup lifecycle, resize/font layouts, bundled control glyphs; no QML warnings")
     view.close()
 

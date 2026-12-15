@@ -1,0 +1,47 @@
+// Editable source for 08-rouke-parameter-confirmation.svg
+// Render with Graphviz: dot -Tsvg 08-rouke-parameter-confirmation.dot -o 08-rouke-parameter-confirmation.svg
+digraph Diagram {
+graph [rankdir=TB, bgcolor="white", splines=ortho, nodesep=0.38, ranksep=0.58, pad=0.18, compound=true, outputorder=edgesfirst, fontname="Microsoft YaHei", fontsize=18, forcelabels=true];
+node [shape=plain, fontname="Microsoft YaHei", fontcolor="#111111", color="#111111"];
+edge [color="#171717", penwidth=1, arrowsize=0.55, fontname="Microsoft YaHei", fontsize=12, fontcolor="#111111"];
+subgraph cluster_system {
+graph [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2" WIDTH="300"><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="18"><B>载荷参数应用、写后回读与确认状态</B></FONT></TD></TR></TABLE>>, labelloc=t, labeljust=l, style="dashed", color="#111111", penwidth=1.8, margin=20];
+subgraph cluster_parameter_submission {
+graph [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2" WIDTH="124"><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="16"><B>参数编辑与提交</B></FONT></TD></TR></TABLE>>, labelloc=t, labeljust=l, style="dashed", color="#555555", penwidth=1, fontsize=16, margin=16];
+Edit [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="136" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="134" CELLPADDING="7"><FONT POINT-SIZE="16"><B>编辑参数并应用</B></FONT></TD></TR><HR/><TR><TD WIDTH="134" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">编辑草稿并应用</FONT></TD></TR></TABLE>>];
+Validate [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="206" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="204" CELLPADDING="7"><FONT POINT-SIZE="16"><B>校验提交条件</B></FONT></TD></TR><HR/><TR><TD WIDTH="204" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">检查整数类型、范围和在线条件</FONT></TD></TR></TABLE>>];
+Set [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="173" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="171" CELLPADDING="7"><FONT POINT-SIZE="16"><B>提交参数修改</B></FONT></TD></TR><HR/><TR><TD WIDTH="171" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">发送 SET；状态 applying</FONT></TD></TR></TABLE>>];
+{rank=same; Edit; Validate; Set;}
+}
+subgraph cluster_parameter_ack {
+graph [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2" WIDTH="108"><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="16"><B>命令回执处理</B></FONT></TD></TR></TABLE>>, labelloc=t, labeljust=l, style="dashed", color="#555555", penwidth=1, fontsize=16, margin=16];
+Ack [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="120" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="118" CELLPADDING="7"><FONT POINT-SIZE="16"><B>判定命令回执</B></FONT></TD></TR><HR/><TR><TD WIDTH="118" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">收到成功 ACK</FONT></TD></TR></TABLE>>];
+Confirm [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="215" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="213" CELLPADDING="7"><FONT POINT-SIZE="16"><B>确认设置提交值</B></FONT></TD></TR><HR/><TR><TD WIDTH="213" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">回执值或空成功 data 确认提交值</FONT></TD></TR></TABLE>>];
+Failure [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="225" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="223" CELLPADDING="7"><FONT POINT-SIZE="16"><B>结束请求并更新状态</B></FONT></TD></TR><HR/><TR><TD WIDTH="223" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">结束本次请求，更新错误/确认状态</FONT></TD></TR></TABLE>>];
+}
+subgraph cluster_parameter_readback {
+graph [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2" WIDTH="156"><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="16"><B>修改后读取设备参数</B></FONT></TD></TR></TABLE>>, labelloc=t, labeljust=l, style="dashed", color="#555555", penwidth=1, fontsize=16, margin=16];
+Get [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="202" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="200" CELLPADDING="7"><FONT POINT-SIZE="16"><B>发起一次参数读取</B></FONT></TD></TR><HR/><TR><TD WIDTH="200" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">发送一次 GET；状态 verifying</FONT></TD></TR></TABLE>>];
+Report [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="120" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="118" CELLPADDING="7"><FONT POINT-SIZE="16"><B>判定回读数据</B></FONT></TD></TR><HR/><TR><TD WIDTH="118" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">返回合法数据</FONT></TD></TR></TABLE>>];
+{rank=same; Get; Report;}
+}
+subgraph cluster_parameter_results {
+graph [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2" WIDTH="108"><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="16"><B>参数核对结果</B></FONT></TD></TR></TABLE>>, labelloc=t, labeljust=l, style="dashed", color="#555555", penwidth=1, fontsize=16, margin=16];
+Verified [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="120" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="118" CELLPADDING="7"><FONT POINT-SIZE="16"><B>参数核对一致</B></FONT></TD></TR><HR/><TR><TD WIDTH="118" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">verified</FONT></TD></TR></TABLE>>];
+Mismatch [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="163" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="161" CELLPADDING="7"><FONT POINT-SIZE="16"><B>展示设备实际值</B></FONT></TD></TR><HR/><TR><TD WIDTH="161" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">mismatch：显示实际值</FONT></TD></TR></TABLE>>];
+ISO [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="170" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="168" CELLPADDING="7"><FONT POINT-SIZE="16"><B>展示实际 ISO</B></FONT></TD></TR><HR/><TR><TD WIDTH="168" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">reported：展示实际 ISO</FONT></TD></TR></TABLE>>];
+Unverified [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="165" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="163" CELLPADDING="7"><FONT POINT-SIZE="16"><B>标记核对未完成</B></FONT></TD></TR><HR/><TR><TD WIDTH="163" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">unverified：核对未完成</FONT></TD></TR></TABLE>>];
+}
+}
+Edit -> Validate;
+Validate -> Set;
+Set -> Ack;
+Ack -> Get [xlabel=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3" WIDTH="60" BGCOLOR="white"><TR><TD><FONT POINT-SIZE="12">可读参数</FONT></TD></TR></TABLE>>];
+Ack -> Confirm [xlabel=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3" WIDTH="72" BGCOLOR="white"><TR><TD><FONT POINT-SIZE="12">仅设置参数</FONT></TD></TR></TABLE>>];
+Get -> Report;
+Report -> Verified [xlabel=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3" WIDTH="84" BGCOLOR="white"><TR><TD><FONT POINT-SIZE="12">与提交值一致</FONT></TD></TR></TABLE>>];
+Report -> Mismatch [xlabel=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3" WIDTH="84" BGCOLOR="white"><TR><TD><FONT POINT-SIZE="12">与提交值不同</FONT></TD></TR></TABLE>>];
+Report -> ISO [xlabel=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3" WIDTH="72" BGCOLOR="white"><TR><TD><FONT POINT-SIZE="12">ISO 实际值</FONT></TD></TR></TABLE>>];
+Report -> Unverified [xlabel=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3" WIDTH="120" BGCOLOR="white"><TR><TD><FONT POINT-SIZE="12">拒绝、坏字段或超时</FONT></TD></TR></TABLE>>];
+Ack -> Failure [xlabel=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3" WIDTH="72" BGCOLOR="white"><TR><TD><FONT POINT-SIZE="12">拒绝或超时</FONT></TD></TR></TABLE>>];
+}

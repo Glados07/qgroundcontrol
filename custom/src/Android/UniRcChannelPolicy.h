@@ -38,6 +38,7 @@ public:
                   qint16 channel10,
                   bool zoomDirectionReversed = false);
     Result linkLost();
+    void noteCh10ZoomReset();
     void reset();
 
     int zoomDirection() const { return _zoomDirection; }

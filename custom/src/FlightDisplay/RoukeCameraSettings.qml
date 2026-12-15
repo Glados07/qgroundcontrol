@@ -15,16 +15,26 @@ QtControls.Popup {
     property Item boundsItem
     property int selectedPage: 0
     property int resetSerial: 0
-    readonly property bool iconOnlyNavigation: parent ? parent.width < ScreenTools.defaultFontPixelWidth * 32 : false
+    readonly property bool iconOnlyNavigation: (parent && parent.width < ScreenTools.defaultFontPixelWidth * 42)
+                                               || (anchorPosition.x > 0 && anchorPosition.x < ScreenTools.defaultFontPixelWidth * 37)
     readonly property real edgeMargin: iconOnlyNavigation ? 4 : ScreenTools.defaultFontPixelHeight * 0.4
     readonly property real inset: iconOnlyNavigation ? 4 : ScreenTools.defaultFontPixelHeight * 0.4
+    readonly property real rowInset: ScreenTools.defaultFontPixelWidth * 0.35
+    readonly property real pageGutter: iconOnlyNavigation ? 4 : ScreenTools.defaultFontPixelWidth
+    readonly property real groupSpacing: ScreenTools.defaultFontPixelHeight * 0.55
+    readonly property real railSpace: Math.max(0, anchorPosition.x - edgeMargin * 2)
+    readonly property real iconColumnWidth: Math.max(ScreenTools.defaultFontPixelHeight * 1.8,
+                                                    ScreenTools.isMobile ? ScreenTools.minTouchPixels : 0)
+    readonly property real minimumFormWidth: (iconOnlyNavigation ? iconColumnWidth : navigationWidth)
+                                              + settingsEditorWidth + ScreenTools.defaultFontPixelWidth
+                                              + 2 * (inset + rowInset) + pageGutter + 2
     property point anchorPosition: Qt.point(0, 0)
     property rect availableBounds: Qt.rect(0, 0, parent ? parent.width : 480, parent ? parent.height : 600)
     readonly property real minimumUsableHeight: Math.min(ScreenTools.defaultFontPixelHeight * 12,
                                                         Math.max(0, availableBounds.height - edgeMargin * 2))
     readonly property real popupTop: Math.max(availableBounds.y + edgeMargin,
         Math.min(anchorPosition.y, availableBounds.y + availableBounds.height - minimumUsableHeight - edgeMargin))
-    readonly property real preferredHeight: ScreenTools.defaultFontPixelHeight * 24
+    readonly property real preferredHeight: ScreenTools.defaultFontPixelHeight * 23
     readonly property bool connected: Boolean(manager && manager.sdkResponding)
     readonly property var parameterRows: [isoParameter, whiteBalanceParameter, shutterSpeedParameter,
         apertureParameter, focusModeParameter, focusValueParameter, imageQualityParameter,
@@ -34,6 +44,12 @@ QtControls.Popup {
             + ScreenTools.defaultFontPixelWidth * 3.2 + 3
         for (let i = 0; i < parameterRows.length; ++i)
             widest = Math.max(widest, parameterRows[i].naturalEditorWidth)
+        return Math.ceil(widest)
+    }
+    readonly property real indexColumnWidth: {
+        let widest = 0
+        for (const parameter of parameterRows)
+            widest = Math.max(widest, parameter.naturalIndexWidth)
         return Math.ceil(widest)
     }
     readonly property real parameterActionsWidth: {
@@ -46,8 +62,22 @@ QtControls.Popup {
         ScreenTools.isMobile ? ScreenTools.minTouchPixels * 0.75 : 0)
     readonly property real settingsActionWidth: ScreenTools.defaultFontPixelWidth * 8
     readonly property real settingsColumnGap: ScreenTools.defaultFontPixelWidth * 0.5
+    readonly property real navigationWidth: {
+        const labels = [qsTr("Camera"), qsTr("Range"), qsTr("Time"), qsTr("Control")]
+        let widest = 0
+        for (let i = 0; i < labels.length; ++i)
+            widest = Math.max(widest, navigationTextMetrics.advanceWidth(labels[i]))
+        return Math.max(ScreenTools.defaultFontPixelWidth * 6.8,
+                        Math.ceil(widest + ScreenTools.defaultFontPixelHeight * 0.4 + 6))
+    }
     property date localClock: new Date()
     CameraControlFont { id: settingsFont }
+    FontMetrics {
+        id: navigationTextMetrics
+        font.family: ScreenTools.normalFontFamily
+        font.pointSize: ScreenTools.smallFontPointSize
+        font.weight: Font.Bold
+    }
     TextMetrics {
         id: settingsNumberMetrics
         text: "2147483647"
@@ -68,7 +98,10 @@ QtControls.Popup {
     }
     objectName: "settingsPopup"
     parent: QtControls.Overlay.overlay
-    width: Math.min(ScreenTools.defaultFontPixelWidth * 52, parent ? Math.max(0, parent.width - edgeMargin * 2) : 416)
+    // Keep the camera rail accessible whenever a complete form fits on its left.
+    width: Math.min(ScreenTools.defaultFontPixelWidth * 48,
+                    parent ? Math.max(0, parent.width - edgeMargin * 2) : 384,
+                    railSpace >= minimumFormWidth ? railSpace : Infinity)
     y: popupTop
     height: Math.min(preferredHeight,
                      Math.max(0, availableBounds.y + availableBounds.height - popupTop - edgeMargin))
@@ -135,53 +168,15 @@ QtControls.Popup {
         root.resetSerial++
     }
     background: Rectangle {
-        radius: ScreenTools.defaultFontPixelHeight * 0.4
-        color: "#ccf5f7fa"
-        border.color: "#aab9c5"
+        radius: ScreenTools.defaultFontPixelHeight * 0.6
+        color: "#b3f8fafb"
+        border.color: "#cbd6de"
     }
     enter: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 120 } }
     exit: Transition { NumberAnimation { property: "opacity"; from: 1; to: 0; duration: 90 } }
 
-    component SectionTitle: Item {
-        id: sectionRoot
-        property string text: ""
-        property string iconName: "exposure"
-        property string textObjectName: ""
-        width: parent.width
-        implicitHeight: Math.max(ScreenTools.defaultFontPixelHeight * 1.3,
-                                 sectionText.implicitHeight + ScreenTools.defaultFontPixelHeight * 0.2)
-        RowLayout {
-            anchors.fill: parent
-            anchors.leftMargin: ScreenTools.defaultFontPixelWidth * 0.65
-            anchors.rightMargin: anchors.leftMargin
-            spacing: ScreenTools.defaultFontPixelWidth * 0.5
-            Rectangle {
-                Layout.preferredWidth: ScreenTools.defaultFontPixelHeight
-                Layout.preferredHeight: ScreenTools.defaultFontPixelHeight
-                radius: ScreenTools.defaultFontPixelHeight * 0.35
-                color: "transparent"
-                CameraControlIcon {
-                    anchors.centerIn: parent
-                    width: ScreenTools.defaultFontPixelHeight * 0.8
-                    height: width
-                    kind: sectionRoot.iconName
-                    color: "#155b70"
-                }
-            }
-            Text {
-                id: sectionText
-                objectName: sectionRoot.textObjectName
-                Layout.fillWidth: true
-                text: sectionRoot.text
-                color: "#213b4b"
-                font.family: ScreenTools.normalFontFamily
-                font.pointSize: ScreenTools.smallFontPointSize
-                font.weight: Font.Bold
-                wrapMode: Text.Wrap
-            }
-        }
-    }
     component Parameter: RoukeCameraParameter {
+        hint: showIndex ? qsTr("Index %1–%2").arg(minimum).arg(maximum) : ""
         showReadSupportHint: false
         width: parent.width
         manager: root.manager
@@ -189,40 +184,32 @@ QtControls.Popup {
         minimumEditorWidth: ScreenTools.defaultFontPixelWidth * 6
         sharedEditorWidth: root.settingsEditorWidth
         sharedActionsWidth: root.parameterActionsWidth
+        sharedIndexWidth: root.indexColumnWidth
         controlHeight: root.settingsControlHeight
         actionWidth: root.settingsActionWidth
-        popupBoundsItem: root.contentItem
+        horizontalInset: root.rowInset
+        columnGap: root.settingsColumnGap
+        popupBoundsItem: pageBounds
     }
-    component ParameterGroup: Rectangle {
+    component ParameterGroup: Column {
         id: group
         property string title: ""
-        property string iconName: "exposure"
-        property string titleObjectName: ""
-        property bool showTitle: true
         default property alias parameters: parameterColumn.data
-        readonly property real innerInset: ScreenTools.defaultFontPixelHeight * 0.15
         width: parent.width
-        implicitHeight: groupContent.implicitHeight + innerInset * 2
-        radius: ScreenTools.defaultFontPixelHeight * 0.3
-        color: "transparent"
-        border.color: "#80aab9c5"
+        spacing: ScreenTools.defaultFontPixelHeight * 0.12
         data: [
-            Column {
-                id: groupContent
-                x: group.innerInset
-                y: group.innerInset
-                width: group.width - group.innerInset * 2
-                SectionTitle {
-                    visible: group.showTitle
-                    text: group.title
-                    iconName: group.iconName
-                    textObjectName: group.titleObjectName
-                }
-                Column {
-                    id: parameterColumn
-                    width: parent.width
-                }
-            }
+            Text {
+                visible: text.length > 0
+                x: root.rowInset
+                width: group.width - x * 2
+                text: group.title
+                color: "#384853"
+                font.family: ScreenTools.normalFontFamily
+                font.pointSize: ScreenTools.smallFontPointSize
+                font.weight: Font.DemiBold
+                wrapMode: Text.Wrap
+            },
+            Column { id: parameterColumn; width: group.width }
         ]
     }
     component ParameterScrollBar: QtControls.ScrollBar {
@@ -234,12 +221,12 @@ QtControls.Popup {
             implicitWidth: 5
             implicitHeight: 30
             radius: width / 2
-            color: scrollBar.pressed ? "#176b83" : scrollBar.hovered ? "#536777" : "#a5b4c1"
+            color: scrollBar.pressed ? "#384853" : scrollBar.hovered ? "#536878" : "#bdcad2"
         }
         background: Rectangle {
             implicitWidth: 7
             radius: width / 2
-            color: "#e9eff4"
+            color: "transparent"
         }
     }
     component NavigationButton: QtControls.Button {
@@ -247,49 +234,36 @@ QtControls.Popup {
         required property int pageIndex
         required property string iconName
         width: parent.width
-        implicitHeight: Math.max(ScreenTools.defaultFontPixelHeight * (root.iconOnlyNavigation ? 1.8 : 2.45),
+        implicitHeight: Math.max(ScreenTools.defaultFontPixelHeight * (root.iconOnlyNavigation ? 1.8 : 2.5),
                                  contentItem.implicitHeight + topPadding + bottomPadding,
                                  ScreenTools.isMobile ? ScreenTools.minTouchPixels * 0.75 : 0)
         padding: ScreenTools.defaultFontPixelHeight * 0.2
+        horizontalPadding: ScreenTools.defaultFontPixelHeight * 0.08
         checked: root.selectedPage === pageIndex
         hoverEnabled: true
         onClicked: root.selectedPage = pageIndex
-        QtControls.ToolTip.visible: hovered && root.iconOnlyNavigation
+        QtControls.ToolTip.visible: visible && hovered && root.iconOnlyNavigation
         QtControls.ToolTip.text: Accessible.name
         QtControls.ToolTip.delay: 550
-        background: Rectangle {
-            radius: ScreenTools.defaultFontPixelHeight * 0.45
-            color: navButton.down ? "#80c9dfe8" : navButton.checked ? "#75ffffff"
-                   : navButton.hovered ? "#55d6e3ec" : "transparent"
-            border.width: navButton.visualFocus ? 1 : 0
-            border.color: "#176b83"
-            Rectangle {
-                visible: navButton.checked
-                anchors.left: parent.left
-                anchors.verticalCenter: parent.verticalCenter
-                width: 3
-                height: parent.height * 0.32
-                radius: 1.5
-                color: "#176b83"
-            }
-        }
+        QtControls.ToolTip.timeout: 2000
+        background: CameraControlHighlight { id: navHighlight; control: navButton }
         contentItem: ColumnLayout {
             spacing: ScreenTools.defaultFontPixelHeight * 0.1
             CameraControlIcon {
                 Layout.alignment: Qt.AlignHCenter
-                Layout.preferredWidth: ScreenTools.defaultFontPixelHeight * 1.15
-                Layout.preferredHeight: ScreenTools.defaultFontPixelHeight * 1.15
+                Layout.preferredWidth: ScreenTools.defaultFontPixelHeight * 1.05
+                Layout.preferredHeight: Layout.preferredWidth
                 kind: navButton.iconName
-                color: navButton.checked ? "#155b70" : "#536777"
+                color: navButton.checked ? navHighlight.selectedInk : "#536878"
             }
             Text {
                 Layout.fillWidth: true
                 visible: !root.iconOnlyNavigation
                 text: navButton.text
-                color: navButton.checked ? "#153f50" : "#536777"
+                color: navButton.checked ? navHighlight.selectedInk : "#536878"
                 font.family: ScreenTools.normalFontFamily
                 font.pointSize: ScreenTools.smallFontPointSize
-                font.weight: navButton.checked ? Font.Bold : Font.Medium
+                font.weight: navButton.checked ? Font.DemiBold : Font.Medium
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.Wrap
             }
@@ -306,16 +280,16 @@ QtControls.Popup {
         readonly property bool checkingRoute: Boolean(root.manager && root.manager.controlAvailable) && !routeReady
         readonly property string syncStatus: result.status || "idle"
         readonly property bool busy: syncStatus === "pending"
-        readonly property color statusColor: checkingRoute ? "#536777"
-                                             : syncStatus === "success" ? "#23835f"
+        readonly property color statusColor: checkingRoute ? "#536878"
+                                             : syncStatus === "success" ? "#187653"
                                              : syncStatus === "failed" ? "#a34049"
                                              : syncStatus === "timeout" || syncStatus === "uncertain" ? "#96621d"
-                                             : busy ? "#176b83" : "#536777"
+                                             : busy ? "#384853" : "#536878"
         width: parent.width
         implicitHeight: syncContent.implicitHeight + ScreenTools.defaultFontPixelHeight * 0.65
         ColumnLayout {
             id: syncContent
-            x: ScreenTools.defaultFontPixelWidth * 0.65
+            x: root.rowInset
             y: ScreenTools.defaultFontPixelHeight * 0.25
             width: parent.width - x * 2
             spacing: ScreenTools.defaultFontPixelHeight * 0.2
@@ -326,7 +300,7 @@ QtControls.Popup {
                     Layout.fillWidth: true
                     Layout.minimumWidth: 0
                     text: syncRow.title
-                    color: "#152733"
+                    color: "#1e303e"
                     font.family: syncFont.status === FontLoader.Ready ? syncFont.name : ScreenTools.normalFontFamily
                     font.pointSize: ScreenTools.defaultFontPointSize
                     font.weight: Font.DemiBold
@@ -334,12 +308,13 @@ QtControls.Popup {
                 }
                 RoukeCameraButton {
                     objectName: "syncTime_" + syncRow.deviceTarget
-                    text: syncRow.busy ? qsTr("Synchronizing…") : qsTr("Sync time")
+                    text: qsTr("Sync time")
+                    waitingForResult: syncRow.busy
                     showApplyIndicator: true
                     applySucceeded: syncRow.syncStatus === "success"
                     compact: true
                     Layout.alignment: Qt.AlignRight
-                    Layout.preferredWidth: Math.min(Math.max(root.settingsActionWidth, implicitWidth), syncContent.width)
+                    Layout.preferredWidth: Math.min(Math.max(root.parameterActionsWidth, implicitWidth), syncContent.width)
                     Layout.minimumWidth: Layout.preferredWidth
                     Layout.maximumWidth: Layout.preferredWidth
                     Layout.preferredHeight: root.settingsControlHeight
@@ -364,7 +339,7 @@ QtControls.Popup {
                 Layout.fillWidth: true
                 visible: Boolean(syncRow.result.time)
                 text: syncRow.result.time ? qsTr("Last submitted: %1").arg(syncRow.result.time) : ""
-                color: "#536777"
+                color: "#536878"
                 font.family: ScreenTools.normalFontFamily
                 font.pointSize: ScreenTools.smallFontPointSize
                 wrapMode: Text.Wrap
@@ -376,9 +351,10 @@ QtControls.Popup {
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.bottom: parent.bottom
-            anchors.margins: ScreenTools.defaultFontPixelWidth * 0.65
+            anchors.leftMargin: root.rowInset
+            anchors.rightMargin: root.rowInset
             height: 1
-            color: "#d4dfe7"
+            color: "#dce4e9"
         }
     }
     component SpeedLimitRow: Item {
@@ -392,6 +368,9 @@ QtControls.Popup {
                                                && Number(speedEditor.text) >= Number(fact.min)
                                                && Number(speedEditor.text) <= Number(fact.max))
         readonly property bool modified: Boolean(fact && Number(speedEditor.text) !== Number(fact.rawValue))
+        readonly property real buttonWidth: Math.max(root.parameterActionsWidth, speedApply.implicitWidth)
+        readonly property bool inlineEditor: speedContent.width >= root.settingsEditorWidth + buttonWidth
+                                             + ScreenTools.defaultFontPixelWidth * 7.25 + root.settingsColumnGap * 2
         property var appliedValue: undefined
         objectName: "speedLimit_" + axis
         width: parent.width
@@ -414,60 +393,50 @@ QtControls.Popup {
         CameraControlFont { id: speedFont }
         ColumnLayout {
             id: speedContent
-            x: ScreenTools.defaultFontPixelWidth * 0.65
+            x: root.rowInset
             y: ScreenTools.defaultFontPixelHeight * 0.2
             width: parent.width - x * 2
             spacing: ScreenTools.defaultFontPixelHeight * 0.1
             GridLayout {
                 id: speedControls
                 Layout.fillWidth: true
-                columns: speedContent.width >= ScreenTools.defaultFontPixelWidth * 30 ? 3 : 2
+                columns: speedRow.inlineEditor ? 3 : 2
                 columnSpacing: root.settingsColumnGap
                 rowSpacing: ScreenTools.defaultFontPixelHeight * 0.2
-                ColumnLayout {
+                Text {
                     Layout.fillWidth: true
+                    Layout.minimumWidth: 0
                     Layout.columnSpan: speedControls.columns === 3 ? 1 : 2
-                    spacing: 0
-                    Text {
-                        Layout.fillWidth: true
-                        text: speedRow.title
-                        color: "#152733"
-                        font.family: speedFont.status === FontLoader.Ready ? speedFont.name : ScreenTools.normalFontFamily
-                        font.styleName: ""
-                        font.pointSize: ScreenTools.defaultFontPointSize
-                        font.weight: Font.DemiBold
-                        wrapMode: Text.Wrap
-                    }
-                    Text {
-                        objectName: "level_speed_" + speedRow.axis
-                        Layout.fillWidth: true
-                        text: speedRow.fact ? qsTr("Current: level %1").arg(Math.floor(Number(speedRow.fact.rawValue) / 35)) : "—"
-                        color: "#536777"
-                        font.family: ScreenTools.normalFontFamily
-                        font.pointSize: ScreenTools.smallFontPointSize
-                    }
+                    text: speedRow.title
+                    color: "#1e303e"
+                    font.family: speedFont.status === FontLoader.Ready ? speedFont.name : ScreenTools.normalFontFamily
+                    font.styleName: ""
+                    font.pointSize: ScreenTools.defaultFontPointSize * 0.95
+                    font.weight: Font.Medium
+                    wrapMode: Text.Wrap
                 }
                 QtControls.TextField {
                     id: speedEditor
                     objectName: "editor_speed_" + speedRow.axis
                     Accessible.name: speedRow.title
-                    Layout.alignment: Qt.AlignLeft
-                    Layout.preferredWidth: Math.min(ScreenTools.defaultFontPixelWidth * 6.5, speedContent.width)
-                    Layout.minimumWidth: Layout.preferredWidth
-                    Layout.maximumWidth: Layout.preferredWidth
+                    Layout.alignment: Qt.AlignRight
+                    Layout.fillWidth: !speedRow.inlineEditor
+                    Layout.preferredWidth: root.settingsEditorWidth
+                    Layout.minimumWidth: speedRow.inlineEditor ? Layout.preferredWidth : ScreenTools.defaultFontPixelWidth * 6
+                    Layout.maximumWidth: speedRow.inlineEditor ? Layout.preferredWidth : speedContent.width
                     Layout.preferredHeight: root.settingsControlHeight
                     enabled: Boolean(speedRow.fact)
-                    color: "#152733"
-                    selectionColor: "#c5e1e9"
-                    selectedTextColor: "#152733"
+                    color: "#1e303e"
+                    selectionColor: "#d6dde2"
+                    selectedTextColor: "#1e303e"
                     font.family: speedNumericFont.status === FontLoader.Ready ? speedNumericFont.name : ScreenTools.normalFontFamily
                     font.styleName: ""
                     font.pointSize: ScreenTools.defaultFontPointSize
                     font.weight: Font.DemiBold
                     font.kerning: false
                     font.letterSpacing: 0
-                    horizontalAlignment: TextInput.AlignHCenter
-                    leftPadding: ScreenTools.defaultFontPixelWidth
+                    horizontalAlignment: TextInput.AlignLeft
+                    leftPadding: ScreenTools.defaultFontPixelWidth * 0.6
                     rightPadding: leftPadding
                     hoverEnabled: true
                     inputMethodHints: Qt.ImhDigitsOnly
@@ -479,30 +448,35 @@ QtControls.Popup {
                     onTextEdited: speedRow.appliedValue = undefined
                     background: Rectangle {
                         radius: ScreenTools.defaultFontPixelHeight * 0.25
-                        color: "#50ffffff"
-                        border.color: speedEditor.activeFocus ? "#6f9eaf" : speedEditor.hovered ? "#a7bfce" : "#c5d3df"
+                        color: "#ffffff"
+                        border.color: speedEditor.activeFocus ? "#384853" : speedEditor.hovered ? "#93a2ac" : "#cbd6de"
                     }
                 }
-                Item {
-                    Layout.fillWidth: speedControls.columns === 2
-                    Layout.preferredWidth: root.settingsActionWidth
-                    Layout.minimumWidth: Math.min(root.settingsActionWidth, speedContent.width)
+                RoukeCameraButton {
+                    id: speedApply
+                    objectName: "apply_speed_" + speedRow.axis
+                    Layout.alignment: Qt.AlignRight
+                    Layout.preferredWidth: speedRow.buttonWidth
+                    Layout.minimumWidth: Layout.preferredWidth
+                    Layout.maximumWidth: Layout.preferredWidth
                     Layout.preferredHeight: root.settingsControlHeight
-                    RoukeCameraButton {
-                        id: speedApply
-                        objectName: "apply_speed_" + speedRow.axis
-                        anchors.right: parent.right
-                        width: Math.min(root.settingsActionWidth, parent.width)
-                        height: root.settingsControlHeight
-                        text: qsTr("Apply")
-                        showApplyIndicator: true
-                        applySucceeded: speedRow.valid && !speedRow.modified && speedRow.appliedValue !== undefined
-                                        && Number(speedRow.fact.rawValue) === speedRow.appliedValue
-                        compact: true
-                        enabled: speedRow.valid && speedRow.modified
-                        onClicked: speedRow.applyValue()
-                    }
+                    text: qsTr("Apply")
+                    showApplyIndicator: true
+                    applySucceeded: speedRow.valid && !speedRow.modified && speedRow.appliedValue !== undefined
+                                    && Number(speedRow.fact.rawValue) === speedRow.appliedValue
+                    compact: true
+                    enabled: speedRow.valid && speedRow.modified
+                    onClicked: speedRow.applyValue()
                 }
+            }
+            Text {
+                objectName: "level_speed_" + speedRow.axis
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                text: speedRow.fact ? qsTr("Current: level %1").arg(Math.floor(Number(speedRow.fact.rawValue) / 35)) : "—"
+                color: "#536878"
+                font.family: ScreenTools.normalFontFamily
+                font.pointSize: ScreenTools.smallFontPointSize
             }
             Text {
                 Layout.fillWidth: true
@@ -521,7 +495,7 @@ QtControls.Popup {
             anchors.leftMargin: speedContent.x
             anchors.rightMargin: speedContent.x
             height: 1
-            color: "#dce3ea"
+            color: "#dce4e9"
             visible: speedRow.showSeparator
         }
     }
@@ -532,14 +506,14 @@ QtControls.Popup {
         implicitHeight: programContent.implicitHeight + ScreenTools.defaultFontPixelHeight * 0.65
         ColumnLayout {
             id: programContent
-            x: ScreenTools.defaultFontPixelWidth * 0.65
+            x: root.rowInset
             y: ScreenTools.defaultFontPixelHeight * 0.25
             width: parent.width - x * 2
             spacing: ScreenTools.defaultFontPixelHeight * 0.45
             RoukeCameraButton {
                 objectName: "exitPayloadProgramButton"
                 Layout.alignment: Qt.AlignLeft
-                Layout.preferredWidth: Math.min(Math.max(root.settingsActionWidth, implicitWidth), programContent.width)
+                Layout.preferredWidth: Math.min(Math.max(root.parameterActionsWidth, implicitWidth), programContent.width)
                 Layout.minimumWidth: Layout.preferredWidth
                 Layout.maximumWidth: Layout.preferredWidth
                 Layout.preferredHeight: root.settingsControlHeight
@@ -560,9 +534,9 @@ QtControls.Popup {
                       : programRow.status === "failed" ? qsTr("Exit command failed")
                       : programRow.status === "timeout" ? qsTr("No response received. Check the device backend.")
                       : programRow.status === "uncertain" ? qsTr("Exit result unconfirmed. Check the device backend.") : ""
-                color: programRow.status === "success" ? "#23835f"
+                color: programRow.status === "success" ? "#187653"
                        : programRow.status === "failed" ? "#a34049"
-                       : programRow.status === "pending" ? "#176b83" : "#96621d"
+                       : programRow.status === "pending" ? "#384853" : "#96621d"
                 font.family: ScreenTools.normalFontFamily
                 font.pointSize: ScreenTools.smallFontPointSize
                 wrapMode: Text.Wrap
@@ -571,31 +545,19 @@ QtControls.Popup {
     }
     contentItem: ColumnLayout {
         clip: true
-        spacing: ScreenTools.defaultFontPixelHeight * 0.25
+        spacing: ScreenTools.defaultFontPixelHeight * 0.3
         RowLayout {
             id: settingsHeader
             Layout.fillWidth: true
-            spacing: ScreenTools.defaultFontPixelHeight * 0.5
-            Rectangle {
-                Layout.preferredWidth: ScreenTools.defaultFontPixelHeight * 1.1
-                Layout.preferredHeight: ScreenTools.defaultFontPixelHeight * 1.1
-                radius: ScreenTools.defaultFontPixelHeight * 0.45
-                color: "transparent"
-                CameraControlIcon {
-                    anchors.centerIn: parent
-                    width: ScreenTools.defaultFontPixelHeight * 0.95
-                    height: width
-                    kind: "settings"
-                    color: "#153f50"
-                }
-            }
+            Layout.leftMargin: ScreenTools.defaultFontPixelWidth * 0.6
+            spacing: ScreenTools.defaultFontPixelWidth
             Text {
                 Layout.fillWidth: true
                 text: qsTr("Payload settings")
-                color: "#152733"
+                color: "#1e303e"
                 font.family: ScreenTools.normalFontFamily
                 font.pointSize: ScreenTools.defaultFontPointSize
-                font.weight: Font.Bold
+                font.weight: Font.DemiBold
                 wrapMode: Text.WordWrap
             }
             RoukeCameraButton {
@@ -608,19 +570,16 @@ QtControls.Popup {
                 onClicked: root.close()
             }
         }
+        Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: "#dce4e9" }
         RowLayout {
             Layout.fillWidth: true
             Layout.fillHeight: true
-            spacing: ScreenTools.defaultFontPixelWidth * 0.65
-            Rectangle {
-                Layout.preferredWidth: root.iconOnlyNavigation
-                                       ? Math.max(ScreenTools.defaultFontPixelHeight * 1.8, ScreenTools.isMobile ? ScreenTools.minTouchPixels : 0)
-                                       : ScreenTools.defaultFontPixelWidth * 5.5
+            spacing: ScreenTools.defaultFontPixelWidth
+            Item {
+                Layout.preferredWidth: root.iconOnlyNavigation ? root.iconColumnWidth : root.navigationWidth
                 Layout.minimumWidth: Layout.preferredWidth
                 Layout.maximumWidth: Layout.preferredWidth
                 Layout.fillHeight: true
-                radius: ScreenTools.defaultFontPixelHeight * 0.3
-                color: "#22b0c2ce"
                 Flickable {
                     id: navigationScroll
                     objectName: "settingsNavigationScroll"
@@ -634,7 +593,6 @@ QtControls.Popup {
                         }
                     }
                     anchors.fill: parent
-                    anchors.margins: 3
                     clip: true
                     contentWidth: width
                     contentHeight: navigationColumn.implicitHeight
@@ -672,29 +630,13 @@ QtControls.Popup {
                     }
                 }
             }
-            ColumnLayout {
+            Item {
+                id: pageBounds
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 Layout.minimumWidth: 0
-                spacing: ScreenTools.defaultFontPixelHeight * 0.2
-                Text {
-                    id: pageTitle
-                    objectName: "settingsPageTitle"
-                    Layout.fillWidth: true
-                    Layout.minimumWidth: 0
-                    text: root.selectedPage === 0 ? qsTr("Camera parameters")
-                          : root.selectedPage === 1 ? qsTr("Range capture")
-                          : root.selectedPage === 2 ? qsTr("Device time") : qsTr("Control")
-                    font.family: ScreenTools.normalFontFamily
-                    font.pointSize: ScreenTools.defaultFontPointSize
-                    font.weight: Font.Bold
-                    color: "#152733"
-                    wrapMode: Text.Wrap
-                }
                 StackLayout {
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    Layout.minimumWidth: 0
+                    anchors.fill: parent
                     currentIndex: root.selectedPage
                     Flickable {
                         id: cameraScroll
@@ -717,41 +659,61 @@ QtControls.Popup {
                         QtControls.ScrollBar.vertical: ParameterScrollBar {}
                         Column {
                             id: cameraColumn
-                            width: parent.width - (root.iconOnlyNavigation ? 4 : ScreenTools.defaultFontPixelWidth * 1.3)
-                            spacing: ScreenTools.defaultFontPixelHeight * 0.45
+                            width: Math.max(0, parent.width - root.pageGutter)
+                            spacing: root.groupSpacing
                             ParameterGroup {
                                 title: qsTr("EXPOSURE & COLOR")
-                                iconName: "exposure"
                                 Parameter {
                                     id: isoParameter
                                     parameterKey: "iso"
                                     title: qsTr("ISO")
                                     minimum: 0; maximum: 34; readable: true
                                     syncReportedValueToDraft: false
-                                    hint: qsTr("Index 0–34")
+                                    showIndex: true
                                 }
                                 Parameter {
                                     id: whiteBalanceParameter
                                     parameterKey: "whiteBalance"
                                     title: qsTr("White balance")
                                     minimum: 0; maximum: 14; readable: true
-                                    hint: qsTr("Index 0–14")
+                                    showIndex: true
                                 }
                                 Parameter {
                                     id: shutterSpeedParameter
                                     parameterKey: "shutterSpeed"
                                     title: qsTr("Shutter speed")
+                                    minimum: 0x34; maximum: 0x36
+                                    defaultOptionValue: 0x36
+                                    options: [ { text: "1/4000", value: 0x34 },
+                                               { text: "1/6000", value: 0x35 },
+                                               { text: "1/8000", value: 0x36 } ]
+                                    showIndex: true
                                 }
                                 Parameter {
                                     id: apertureParameter
                                     parameterKey: "aperture"
                                     showSeparator: false
                                     title: qsTr("Aperture")
+                                    minimum: 0; maximum: 22
+                                    rowsBelow: 3
+                                    scrollContainer: cameraScroll
+                                    options: [ { text: "F/1.8", value: 0 },  { text: "F/2", value: 1 },
+                                               { text: "F/2.2", value: 2 },  { text: "F/2.5", value: 3 },
+                                               { text: "F/2.8", value: 4 },  { text: "F/3.2", value: 5 },
+                                               { text: "F/3.5", value: 6 },  { text: "F/4", value: 7 },
+                                               { text: "F/4.5", value: 8 },  { text: "F/5", value: 9 },
+                                               { text: "F/5.6", value: 10 }, { text: "F/6.3", value: 11 },
+                                               { text: "F/7.1", value: 12 }, { text: "F/8", value: 13 },
+                                               { text: "F/9", value: 14 },   { text: "F/10", value: 15 },
+                                               { text: "F/11", value: 16 },  { text: "F/13", value: 17 },
+                                               { text: "F/14", value: 18 },  { text: "F/16", value: 19 },
+                                               { text: "F/18", value: 20 },  { text: "F/20", value: 21 },
+                                               { text: "F/22", value: 22 } ]
+                                    showIndex: true
                                 }
                             }
                             ParameterGroup {
                                 title: qsTr("FOCUS & LENS")
-                                iconName: "lens"
                                 Parameter {
                                     id: focusModeParameter
                                     parameterKey: "focusMode"
@@ -759,7 +721,7 @@ QtControls.Popup {
                                     minimum: 0; maximum: 4
                                     options: [ { text: "AF-S", value: 0 }, { text: "AF-A", value: 1 },
                                                { text: "AF-C", value: 2 }, { text: "DMF", value: 3 }, { text: "MF", value: 4 } ]
-                                    hint: qsTr("Index 0–4")
+                                    showIndex: true
                                 }
                                 Parameter {
                                     id: focusValueParameter
@@ -771,7 +733,6 @@ QtControls.Popup {
                             }
                             ParameterGroup {
                                 title: qsTr("IMAGE OUTPUT")
-                                iconName: "image"
                                 Parameter {
                                     id: imageQualityParameter
                                     parameterKey: "imageQuality"
@@ -779,7 +740,7 @@ QtControls.Popup {
                                     minimum: 1; maximum: 4
                                     options: [ { text: qsTr("Light"), value: 1 }, { text: qsTr("Standard"), value: 2 },
                                                { text: qsTr("Fine"), value: 3 }, { text: qsTr("Extra fine"), value: 4 } ]
-                                    hint: qsTr("Index 1–4")
+                                    showIndex: true
                                 }
                                 Parameter {
                                     id: imageSizeParameter
@@ -789,7 +750,7 @@ QtControls.Popup {
                                     minimum: 0; maximum: 3; readable: true
                                     options: [ { text: qsTr("Large"), value: 0 }, { text: qsTr("Medium"), value: 1 },
                                                { text: qsTr("Small"), value: 2 }, { text: "VGA", value: 3 } ]
-                                    hint: qsTr("Index 0–3")
+                                    showIndex: true
                                 }
                             }
 
@@ -816,11 +777,10 @@ QtControls.Popup {
                         QtControls.ScrollBar.vertical: ParameterScrollBar {}
                         Column {
                             id: rangeColumn
-                            width: parent.width - (root.iconOnlyNavigation ? 4 : ScreenTools.defaultFontPixelWidth * 1.3)
-                            spacing: ScreenTools.defaultFontPixelHeight * 0.45
+                            width: Math.max(0, parent.width - root.pageGutter)
+                            spacing: root.groupSpacing
                             ParameterGroup {
                                 objectName: "tofDistanceCard"
-                                showTitle: false
                                 Item {
                                     id: tofRow
                                     readonly property real inset: ScreenTools.defaultFontPixelHeight * 0.22
@@ -838,7 +798,7 @@ QtControls.Popup {
                                             ? photoModeParameter.editorOffset - x - root.settingsColumnGap
                                             : parent.width - x * 2
                                         text: qsTr("TOF live distance")
-                                        color: "#152733"
+                                        color: "#1e303e"
                                         font.family: settingsFont.status === FontLoader.Ready ? settingsFont.name : ScreenTools.normalFontFamily
                                         font.pointSize: ScreenTools.defaultFontPointSize * 0.95
                                         font.weight: Font.Medium
@@ -851,21 +811,21 @@ QtControls.Popup {
                                             : tofTitle.implicitHeight + ScreenTools.defaultFontPixelHeight * 0.15)
                                         width: photoModeParameter.actualEditorWidth
                                         height: root.settingsControlHeight
-                                        radius: ScreenTools.defaultFontPixelHeight * 0.35
-                                        color: "#50ffffff"
-                                        border.color: "#c5d3df"
+                                        radius: ScreenTools.defaultFontPixelHeight * 0.25
+                                        color: "#ffffff"
+                                        border.color: "#cbd6de"
                                         Text {
                                             id: tofValue
                                             objectName: "tofDistanceValue"
                                             anchors.left: parent.left
-                                            anchors.leftMargin: ScreenTools.defaultFontPixelWidth * 1.2
+                                            anchors.leftMargin: ScreenTools.defaultFontPixelWidth * 0.6
                                             anchors.right: tofUnit.left
                                             anchors.rightMargin: ScreenTools.defaultFontPixelWidth * 0.8
                                             anchors.top: parent.top
                                             anchors.bottom: parent.bottom
                                             text: root.manager && root.manager.tofDistanceKnown
                                                   ? String(root.manager.tofDistanceMeters) : ""
-                                            color: "#152733"
+                                            color: "#1e303e"
                                             font.family: settingsFont.status === FontLoader.Ready ? settingsFont.name : ScreenTools.normalFontFamily
                                             font.pointSize: ScreenTools.defaultFontPointSize
                                             font.weight: Font.DemiBold
@@ -878,11 +838,11 @@ QtControls.Popup {
                                             id: tofUnit
                                             objectName: "tofDistanceUnit"
                                             anchors.right: parent.right
-                                            anchors.rightMargin: ScreenTools.defaultFontPixelWidth * 1.2
+                                            anchors.rightMargin: ScreenTools.defaultFontPixelWidth * 0.6
                                             anchors.verticalCenter: parent.verticalCenter
                                             visible: Boolean(root.manager && root.manager.tofDistanceKnown)
                                             text: "m"
-                                            color: "#3d5262"
+                                            color: "#536878"
                                             font.family: ScreenTools.normalFontFamily
                                             font.pointSize: ScreenTools.smallFontPointSize
                                             font.weight: Font.Medium
@@ -892,7 +852,6 @@ QtControls.Popup {
                             }
                             ParameterGroup {
                                 title: qsTr("TRIGGER CONTROL")
-                                iconName: "camera"
                                 Parameter {
                                     id: photoModeParameter
                                     parameterKey: "photoMode"
@@ -914,7 +873,6 @@ QtControls.Popup {
                             }
                             ParameterGroup {
                                 title: qsTr("DISTANCE PARAMETERS")
-                                iconName: "range"
                                 Parameter {
                                     id: distanceThresholdParameter
                                     parameterKey: "distanceThreshold"
@@ -947,18 +905,17 @@ QtControls.Popup {
                         QtControls.ScrollBar.vertical: ParameterScrollBar {}
                         Column {
                             id: timeColumn
-                            width: parent.width - (root.iconOnlyNavigation ? 4 : ScreenTools.defaultFontPixelWidth * 1.3)
-                            spacing: ScreenTools.defaultFontPixelHeight * 0.45
+                            width: Math.max(0, parent.width - root.pageGutter)
+                            spacing: root.groupSpacing
                             ParameterGroup {
                                 objectName: "timeSyncGroup"
                                 title: qsTr("Ground station time")
-                                iconName: "clock"
                                 Item {
                                     width: parent.width
                                     implicitHeight: timeSource.implicitHeight + ScreenTools.defaultFontPixelHeight * 0.5
                                     ColumnLayout {
                                         id: timeSource
-                                        x: ScreenTools.defaultFontPixelWidth * 0.65
+                                        x: root.rowInset
                                         y: ScreenTools.defaultFontPixelHeight * 0.2
                                         width: parent.width - x * 2
                                         spacing: ScreenTools.defaultFontPixelHeight * 0.2
@@ -966,7 +923,7 @@ QtControls.Popup {
                                             objectName: "timeSyncLocalClock"
                                             Layout.fillWidth: true
                                             text: Qt.formatDateTime(root.localClock, "yyyy-MM-dd HH:mm:ss t")
-                                            color: "#213b4b"
+                                            color: "#1e303e"
                                             font.family: ScreenTools.normalFontFamily
                                             font.pointSize: ScreenTools.smallFontPointSize
                                             font.weight: Font.DemiBold
@@ -975,7 +932,7 @@ QtControls.Popup {
                                         Text {
                                             Layout.fillWidth: true
                                             text: qsTr("Each device is synchronized once per online cycle. You can synchronize again here.")
-                                            color: "#536777"
+                                            color: "#536878"
                                             font.family: ScreenTools.normalFontFamily
                                             font.pointSize: ScreenTools.smallFontPointSize
                                             wrapMode: Text.Wrap
@@ -1007,11 +964,10 @@ QtControls.Popup {
                         QtControls.ScrollBar.vertical: ParameterScrollBar {}
                         Column {
                             id: controlColumn
-                            width: parent.width - (root.iconOnlyNavigation ? 4 : ScreenTools.defaultFontPixelWidth * 1.3)
-                            spacing: ScreenTools.defaultFontPixelHeight * 0.5
+                            width: Math.max(0, parent.width - root.pageGutter)
+                            spacing: root.groupSpacing
                             ParameterGroup {
                                 title: qsTr("Gimbal speed")
-                                iconName: "speed"
                                 SpeedLimitRow {
                                     fact: root.gimbalControlSettings ? root.gimbalControlSettings.roukeYawSpeedLimit : null
                                     axis: "yaw"
@@ -1029,11 +985,11 @@ QtControls.Popup {
                                     showSeparator: false
                                 }
                                 Text {
-                                    x: ScreenTools.defaultFontPixelWidth * 0.65
+                                    x: root.rowInset
                                     width: parent.width - x * 2
                                     bottomPadding: ScreenTools.defaultFontPixelHeight * 0.4
                                     text: qsTr("35–525 · 35 per level")
-                                    color: "#536777"
+                                    color: "#536878"
                                     font.family: ScreenTools.normalFontFamily
                                     font.pointSize: ScreenTools.smallFontPointSize
                                     wrapMode: Text.Wrap
@@ -1041,7 +997,6 @@ QtControls.Popup {
                             }
                             ParameterGroup {
                                 title: qsTr("Payload device")
-                                iconName: "payloadRouke"
                                 ProgramControlRow { }
                             }
                         }
@@ -1049,21 +1004,33 @@ QtControls.Popup {
                 }
             }
         }
-        Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: "#dce3ea" }
+        Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: "#dce4e9" }
         RowLayout {
             id: settingsFooter
             Layout.fillWidth: true
+            Layout.leftMargin: ScreenTools.defaultFontPixelWidth * 0.6
             spacing: ScreenTools.defaultFontPixelWidth
+            readonly property string centerStatus: root.manager ? root.manager.gimbalCenterStatus : "idle"
+            readonly property bool waiting: Boolean(root.manager && root.manager.pending) || centerStatus === "pending"
+            readonly property bool unconfirmed: Boolean(root.manager && root.manager.lastError)
+                || (root.connected && (centerStatus === "timeout" || centerStatus === "failed"))
             Rectangle {
                 implicitWidth: 7; implicitHeight: 7; radius: 4
-                color: root.manager && root.manager.pending ? "#96621d" : root.connected ? "#23835f" : "#8795a3"
+                color: settingsFooter.waiting || settingsFooter.unconfirmed ? "#96621d"
+                      : root.connected ? "#187653" : "#8795a3"
             }
             Text {
+                objectName: "settingsStatusText"
                 Layout.fillWidth: true
-                text: root.manager && root.manager.lastError ? root.manager.lastError
-                      : root.manager && root.manager.pending ? qsTr("Waiting for payload…")
+                text: settingsFooter.waiting ? qsTr("Waiting for acknowledgement…")
+                      : root.manager && root.manager.lastError ? qsTr("Command not confirmed")
+                      : root.connected && settingsFooter.centerStatus === "success" ? qsTr("Center command acknowledged")
+                      : root.connected && settingsFooter.centerStatus === "timeout" ? qsTr("No center acknowledgement")
+                      : root.connected && settingsFooter.centerStatus === "failed" ? qsTr("Center command not confirmed")
                       : root.connected ? qsTr("Payload connected") : qsTr("Awaiting payload response")
-                color: root.manager && root.manager.lastError ? "#855313" : "#3d5262"
+                color: settingsFooter.unconfirmed && !settingsFooter.waiting ? "#855313"
+                       : root.connected && settingsFooter.centerStatus === "success" && !settingsFooter.waiting
+                         ? "#23835f" : "#536878"
                 font.family: ScreenTools.normalFontFamily
                 font.pointSize: ScreenTools.smallFontPointSize
                 font.weight: Font.Medium
