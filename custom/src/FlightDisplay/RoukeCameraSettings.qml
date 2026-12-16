@@ -683,7 +683,7 @@ QtControls.Popup {
                                     parameterKey: "shutterSpeed"
                                     title: qsTr("Shutter speed")
                                     minimum: 0x34; maximum: 0x36
-                                    defaultOptionValue: 0x36
+                                    defaultValue: 0x34
                                     options: [ { text: "1/4000", value: 0x34 },
                                                { text: "1/6000", value: 0x35 },
                                                { text: "1/8000", value: 0x36 } ]
@@ -695,6 +695,7 @@ QtControls.Popup {
                                     showSeparator: false
                                     title: qsTr("Aperture")
                                     minimum: 0; maximum: 22
+                                    defaultValue: 6
                                     rowsBelow: 3
                                     scrollContainer: cameraScroll
                                     options: [ { text: "F/1.8", value: 0 },  { text: "F/2", value: 1 },
@@ -719,6 +720,7 @@ QtControls.Popup {
                                     parameterKey: "focusMode"
                                     title: qsTr("Focus mode")
                                     minimum: 0; maximum: 4
+                                    defaultValue: 4
                                     options: [ { text: "AF-S", value: 0 }, { text: "AF-A", value: 1 },
                                                { text: "AF-C", value: 2 }, { text: "DMF", value: 3 }, { text: "MF", value: 4 } ]
                                     showIndex: true
@@ -857,6 +859,7 @@ QtControls.Popup {
                                     parameterKey: "photoMode"
                                     title: qsTr("Photo mode")
                                     minimum: 0; maximum: 1
+                                    defaultValue: 0
                                     showReadSupportHint: false
                                     options: [ { text: qsTr("Manual capture"), value: 0 },
                                                { text: qsTr("TOF capture"), value: 1 } ]
@@ -867,8 +870,13 @@ QtControls.Popup {
                                     showSeparator: false
                                     title: qsTr("Trigger capture")
                                     minimum: 0; maximum: 1
+                                    defaultValue: 0
                                     showReadSupportHint: false
                                     options: [ { text: qsTr("Off"), value: 0 }, { text: qsTr("On"), value: 1 } ]
+                                    Connections {
+                                        target: root.manager
+                                        function onPhotoCaptureCompleted() { triggerPhotoParameter.resetToConfirmedValue() }
+                                    }
                                 }
                             }
                             ParameterGroup {
@@ -878,9 +886,13 @@ QtControls.Popup {
                                     parameterKey: "distanceThreshold"
                                     showSeparator: false
                                     title: qsTr("Trigger distance threshold")
-                                    minimum: 30; maximum: 15000; unit: "cm"
-                                    showReadSupportHint: false
-                                    hint: qsTr("Integer: 30–15000 cm")
+                                    // M400 3.1.8 carries distance_cm. The editor displays metres.
+                                    minimum: 2001; maximum: 15000
+                                    defaultValue: 8000
+                                    decimalPlaces: 2
+                                    unit: "m"
+                                    showIndex: true
+                                    hint: qsTr("Index > 20 m")
                                 }
                             }
                         }

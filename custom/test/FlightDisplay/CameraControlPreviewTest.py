@@ -1028,8 +1028,20 @@ Rectangle {
             rouke_panel = rouke_panel.parentItem()
         assert abs(rouke_panel.property("radius") - frame_radius) < 1, "Payload frames share one corner radius"
         assert_equal_panel_widths("recordButton")
+        payload.update(sdCardStatusKnown=True, sdCardInserted=True,
+                       cameraParameters={"photoMode": 0, "triggerPhoto": 0})
+        assert named("focusModeButton").property("caption") == "MF" and not named("focusButton").isEnabled()
+        if args.translation:
+            assert named("focusButton").property("caption") == "对焦"
+            assert named("saveFocusValueButton").property("caption") == "存储"
         capture("02-rouke-controls")
-        photo_press_preview(payload, "focusButton", "02a-rouke")
+        payload.acknowledge("focusMode", 0)
+        capture("02-rouke-af-s")
+        payload.acknowledge("focusMode", 4)
+        payload.focusValueSaved.emit()
+        capture("02-rouke-mf-saved")
+        payload.update(sdCardStatusKnown=False, sdCardInserted=False, cameraParameters={})
+        photo_press_preview(payload, "centerButton", "02a-rouke")
         unknown_sd = exercise_sd_states(payload, rouke_panel, "02c-rouke")
         assert host.findChild(QObject, "stopButton") is None, "Rouke presents one recording toggle"
         record_icon = icon_of(named("recordButton"))
@@ -1102,14 +1114,30 @@ Rectangle {
             camera.setProperty("contentY", max(0, camera.property("contentHeight") - camera.height()) * fraction)
             capture(label)
         click("rangeTab")
-        assert not named("parameter_triggerPhoto").property("known")
-        assert not named("parameter_triggerPhoto").property("valid")
-        assert named("choice_triggerPhoto").property("currentIndex") == -1
-        assert named("choice_triggerPhoto").property("contentItem").property("text") == ""
+        for key, text in (("photoMode", "Manual capture"), ("triggerPhoto", "Off")):
+            assert not named("parameter_" + key).property("known")
+            assert named("parameter_" + key).property("valid")
+            assert named("choice_" + key).property("currentIndex") == 0
+            assert named("choice_" + key).property("displayText") == app.translate("RoukeCameraSettings", text)
+        assert payload.actions == previous_actions + [5]
         capture("07-range-default")
         ranging = named("rangeSettingsScroll")
         ranging.setProperty("contentY", max(0, ranging.property("contentHeight") - ranging.height()))
         capture("08-range-lower")
+        # Verify both surfaces in the flight-view host while the settings popup stays open.
+        previous_parameters = dict(payload.values["cameraParameters"])
+        payload.update(cameraParameters=dict(previous_parameters, photoMode=1, triggerPhoto=1))
+        assert named("tofPhotoModeButton").property("checked")
+        assert named("choice_triggerPhoto").property("currentIndex") == 1
+        capture("08-tof-active")
+        payload.update(cameraParameters=dict(previous_parameters, photoMode=1, triggerPhoto=0))
+        payload.photoCaptureCompleted.emit()
+        assert not named("tofPhotoModeButton").property("checked")
+        assert not named("manualPhotoModeButton").property("checked")
+        assert named("choice_photoMode").property("currentIndex") == 1
+        assert named("choice_triggerPhoto").property("currentIndex") == 0
+        capture("08-tof-completed")
+        payload.update(cameraParameters=previous_parameters)
         click("timeTab")
         payload.update(timeSyncStates={target: {"status": "success", "message": app.translate("RoukePayloadController", "Time synchronization confirmed by the device."),
                                                "time": QDateTime.currentDateTime().toString("yyyy-MM-dd HH:mm:ss t")}
@@ -1240,9 +1268,9 @@ Rectangle {
             QTest.qWait(60)
         reveal_field("choice_triggerPhoto")
         assert not named("parameter_triggerPhoto").property("known")
-        assert not named("parameter_triggerPhoto").property("valid")
-        assert named("choice_triggerPhoto").property("currentIndex") == -1
-        assert named("choice_triggerPhoto").property("contentItem").property("text") == ""
+        assert named("parameter_triggerPhoto").property("valid")
+        assert named("choice_triggerPhoto").property("currentIndex") == 0
+        assert named("choice_triggerPhoto").property("displayText") == app.translate("RoukeCameraSettings", "Off")
         click("choice_triggerPhoto")
         QTest.keyClick(view, Qt.Key_End)
         QTest.keyClick(view, Qt.Key_Return)
@@ -1268,7 +1296,8 @@ Rectangle {
         QTest.keyClick(view, Qt.Key_A, Qt.ControlModifier)
         QTest.keyClick(view, Qt.Key_5)
         QTest.keyClick(view, Qt.Key_0)
-        assert named("parameter_distanceThreshold").property("draftValue") == 50
+        assert named("editor_distanceThreshold").property("text") == "50"
+        assert named("parameter_distanceThreshold").property("draftValue") == 5000
         assert not named("apply_distanceThreshold").isEnabled()
         assert payload.actions == before
         click("cameraTab")
@@ -1419,9 +1448,11 @@ Rectangle {
         assert (entry_before - named("cameraPanelToggle").mapToScene(QPointF(named("cameraPanelToggle").width(), 0))).manhattanLength() <= 2
         for manager, selector, prefix, action_names, record_name in (
                 (a8, "selectA8", "a8", ("zoomInButton", "zoomOutButton", "photoButton", "videoButton"), "videoButton"),
-                (payload, "selectRouke", "rouke", ("viewButton", "centerButton", "focusButton", "photoButton", "recordButton", "settingsButton", "tofPhotoModeButton", "manualPhotoModeButton"), "recordButton")):
+                (payload, "selectRouke", "rouke", ("viewButton", "focusModeButton", "centerButton", "settingsButton", "photoButton", "recordButton", "focusButton", "saveFocusValueButton", "tofPhotoModeButton", "manualPhotoModeButton"), "recordButton")):
             manager.finish_recording_stop()
             manager.update(controlAvailable=True, sdkResponding=True, lastError="")
+            if prefix == "rouke":
+                manager.acknowledge("focusMode", 0)
             click_mobile(selector)
             QTest.qWait(160)
             scroll = named("cameraColumnScroll")
@@ -1431,6 +1462,9 @@ Rectangle {
             viewport_bottom = scroll.mapToScene(QPointF(0, scroll.height())).y()
             assert viewport_bottom <= compass.mapToScene(QPointF(0, 0)).y() - 7, "Camera viewport overlaps compass"
             assert scroll.property("clip") and scroll.height() > 90 * scale
+            if prefix == "rouke" and (width, height, scale) == (800, 480, 1.0):
+                assert scroll.property("contentHeight") <= scroll.height() + 1, (
+                    "The idle rail should fit above the compass", scroll.property("contentHeight"), scroll.height())
             if scroll.property("contentHeight") > scroll.height() + 1:
                 touch_scroll(scroll)
             minimum_touch = max(20, 20 * scale * 2.25)

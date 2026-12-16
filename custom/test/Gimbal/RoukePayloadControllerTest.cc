@@ -165,6 +165,12 @@ QJsonObject tofPush(const QJsonValue &distance = 42)
             {"data", QJsonObject{{"distance", distance}}}};
 }
 
+QJsonObject takePhotoResultPush()
+{
+    return {{"source", "psdk"}, {"target", "msdk"}, {"type", "req"},
+            {"cmd", "push_takephoto_result"}, {"code", 0}, {"msg", ""}, {"data", QJsonObject{}}};
+}
+
 void sendFragment(QUdpSocket &box, const RoukePayloadController &controller, const QByteArray &fragment,
                   int address = 7, int system = 42, int component = 77, int sequence = 0)
 {
@@ -2116,7 +2122,7 @@ private slots:
         QTRY_VERIFY(!controller.pending());
         QTest::qWait(80);
         QVERIFY(!box.hasPendingDatagrams());
-        for (const QString &command : {QString("lr1_focus"), QString("lr1_focus_mode")}) {
+        for (const QString &command : {QString("lr1_focus_mode"), QString("lr1_focus")}) {
             QVERIFY(command == "lr1_focus" ? controller.autoFocus() : controller.setCameraParameter("focusMode", 0));
             receiveStreamRequest(box);
             send(box, controller, ack(command));
@@ -2859,7 +2865,7 @@ private slots:
             QCOMPARE(mode.value("data").toObject(), QJsonObject({{"mode", tof ? 1 : 0}}));
             QVERIFY(!controller.setPhotoCaptureMode(!tof));
             QVERIFY(!controller.setCameraParameter("triggerPhoto", 0));
-            QVERIFY(!controller.autoFocus());
+            QVERIFY(!controller.saveFocusValue());
             QVERIFY(!box.hasPendingDatagrams());
             send(box, controller, ack("lr1_photo_mode"));
             QTRY_COMPARE(controller.pendingParameter(), QString("triggerPhoto"));
@@ -2884,6 +2890,162 @@ private slots:
         QCOMPARE(controller.cameraParameters().value("photoMode").toInt(), 1);
         QCOMPARE(controller.cameraParameters().value("triggerPhoto").toInt(), 0);
         QVERIFY(!box.hasPendingDatagrams());
+    }
+
+    void photoCaptureCompletionRearmsTof()
+    {
+        QUdpSocket box;
+        QVERIFY(box.bind(QHostAddress(QHostAddress::LocalHost), quint16(0)));
+        RoukePayloadController controller;
+        controller.setConfiguration(true, "127.0.0.1", box.localPort(), 0, 7);
+        send(box, controller, ack("heartbeat"));
+        QTRY_VERIFY(controller.responding());
+
+        for (int cycle = 1; cycle <= 2; ++cycle) {
+            QSignalSpy completed(&controller, &RoukePayloadController::photoCaptureCompleted);
+            QVERIFY(controller.setPhotoCaptureMode(true));
+            const auto mode = receiveStreamRequest(box);
+            QCOMPARE(mode.value("cmd").toString(), QString("lr1_photo_mode"));
+            QCOMPARE(mode.value("data").toObject(), QJsonObject({{"mode", 1}}));
+            send(box, controller, ack("lr1_photo_mode"));
+            QTRY_COMPARE(controller.pendingParameter(), QString("triggerPhoto"));
+            const auto trigger = receiveStreamRequest(box);
+            QCOMPARE(trigger.value("cmd").toString(), QString("lr1_trigger_photo"));
+            QCOMPARE(trigger.value("data").toObject(), QJsonObject({{"enable", 1}}));
+            send(box, controller, ack("lr1_trigger_photo"));
+            QTRY_VERIFY(!controller.pending());
+            QCOMPARE(controller.cameraParameters().value("triggerPhoto").toInt(), 1);
+
+            QSignalSpy finished(&controller, &RoukePayloadController::commandFinished);
+            sendStream(box, controller, takePhotoResultPush());
+            QTRY_COMPARE(controller.cameraParameters().value("triggerPhoto", -1).toInt(), 0);
+            QCOMPARE(controller.cameraParameters().value("photoMode").toInt(), 1);
+            const auto parameters = controller.cameraParameters();
+            sendStream(box, controller, takePhotoResultPush());
+            sendStream(box, controller, tofPush(cycle)); // Wait for the duplicate to pass through the UDP reader.
+            QTRY_COMPARE(controller.tofDistanceMeters(), cycle);
+            QCOMPARE(controller.cameraParameters(), parameters);
+            QCOMPARE(completed.count(), 1);
+            QVERIFY(!controller.pending());
+            QVERIFY(!controller.photoCaptureModePending());
+            QCOMPARE(finished.count(), 0);
+            QVERIFY(!box.hasPendingDatagrams());
+        }
+    }
+
+    void photoCaptureCompletionRequiresValidRoute()
+    {
+        QUdpSocket box;
+        QVERIFY(box.bind(QHostAddress(QHostAddress::LocalHost), quint16(0)));
+        RoukePayloadController controller;
+        controller.setConfiguration(true, "127.0.0.1", box.localPort(), 0, 7);
+        QVERIFY(controller.setCameraParameter("triggerPhoto", 1));
+        QCOMPARE(receiveStreamRequest(box).value("cmd").toString(), QString("lr1_trigger_photo"));
+        send(box, controller, ack("lr1_trigger_photo"));
+        QTRY_VERIFY(!controller.pending());
+        QCOMPARE(controller.cameraParameters().value("triggerPhoto").toInt(), 1);
+
+        const auto sendInvalid = [&](const char *field, const QJsonValue &value) {
+            auto push = takePhotoResultPush();
+            push[field] = value;
+            sendStream(box, controller, push);
+        };
+        sendInvalid("source", "osdk");
+        sendInvalid("target", "osdk");
+        sendInvalid("type", "ack");
+        sendInvalid("code", 1);
+        sendInvalid("code", "0");
+        sendStream(box, controller, takePhotoResultPush(), 8);
+        sendStream(box, controller, tofPush(42));
+        QTRY_COMPARE(controller.tofDistanceMeters(), 42);
+        QCOMPARE(controller.cameraParameters().value("triggerPhoto").toInt(), 1);
+        QVERIFY(!box.hasPendingDatagrams());
+
+        QVERIFY(controller.setCameraParameter("whiteBalance", 5));
+        QCOMPARE(receiveStreamRequest(box).value("cmd").toString(), QString("lr1_white_balance"));
+        QSignalSpy finished(&controller, &RoukePayloadController::commandFinished);
+        sendStream(box, controller, takePhotoResultPush());
+        QTRY_COMPARE(controller.cameraParameters().value("triggerPhoto", -1).toInt(), 0);
+        QVERIFY(controller.pending());
+        QCOMPARE(controller.pendingParameter(), QString("whiteBalance"));
+        QCOMPARE(finished.count(), 0);
+        QVERIFY(!box.hasPendingDatagrams());
+        send(box, controller, ack("lr1_white_balance"));
+        QTRY_VERIFY(!controller.pending());
+        QCOMPARE(finished.count(), 1);
+        QCOMPARE(controller.cameraParameters().value("whiteBalance").toInt(), 5);
+        QCOMPARE(controller.cameraParameters().value("triggerPhoto", -1).toInt(), 0);
+    }
+
+    void photoCaptureCompletionBeforeTriggerAck()
+    {
+        QUdpSocket box;
+        QVERIFY(box.bind(QHostAddress(QHostAddress::LocalHost), quint16(0)));
+        RoukePayloadController controller;
+        controller.setConfiguration(true, "127.0.0.1", box.localPort(), 0, 7);
+        send(box, controller, ack("heartbeat"));
+        QTRY_VERIFY(controller.responding());
+        QVERIFY(controller.setPhotoCaptureMode(true));
+        QCOMPARE(receiveStreamRequest(box).value("cmd").toString(), QString("lr1_photo_mode"));
+        send(box, controller, ack("lr1_photo_mode"));
+        QTRY_COMPARE(controller.pendingParameter(), QString("triggerPhoto"));
+        QCOMPARE(receiveStreamRequest(box).value("cmd").toString(), QString("lr1_trigger_photo"));
+        sendStream(box, controller, takePhotoResultPush());
+        send(box, controller, ack("lr1_trigger_photo"));
+        sendStream(box, controller, tofPush(23));
+        QTRY_COMPARE(controller.tofDistanceMeters(), 23);
+        QVERIFY(!controller.pending());
+        QVERIFY(!controller.photoCaptureModePending());
+        QCOMPARE(controller.cameraParameters().value("photoMode").toInt(), 1);
+        QCOMPARE(controller.cameraParameters().value("triggerPhoto", -1).toInt(), 0);
+        QVERIFY(!box.hasPendingDatagrams());
+        QVERIFY(controller.setPhotoCaptureMode(true));
+        QCOMPARE(receiveStreamRequest(box).value("cmd").toString(), QString("lr1_photo_mode"));
+    }
+
+    void photoCaptureCompletionAfterTriggerTimeout()
+    {
+        QUdpSocket box;
+        QVERIFY(box.bind(QHostAddress(QHostAddress::LocalHost), quint16(0)));
+        RoukePayloadController controller;
+        controller.setConfiguration(true, "127.0.0.1", box.localPort(), 0, 7);
+        QVERIFY(controller.setCameraParameter("triggerPhoto", 1));
+        receiveStreamRequest(box);
+        QTRY_VERIFY_WITH_TIMEOUT(!controller.pending(), 5000);
+        QVERIFY(!controller.lastError().isEmpty());
+        sendStream(box, controller, takePhotoResultPush());
+        QTRY_COMPARE(controller.cameraParameters().value("triggerPhoto", -1).toInt(), 0);
+        QVERIFY(controller.lastError().isEmpty());
+        QVERIFY(controller.setPhotoCaptureMode(true));
+        QCOMPARE(receiveStreamRequest(box).value("cmd").toString(), QString("lr1_photo_mode"));
+        send(box, controller, ack("lr1_photo_mode"));
+        QTRY_COMPARE(controller.pendingParameter(), QString("triggerPhoto"));
+        QCOMPARE(receiveStreamRequest(box).value("cmd").toString(), QString("lr1_trigger_photo"));
+        send(box, controller, ack("lr1_trigger_photo"));
+        QTRY_VERIFY(!controller.pending());
+        QCOMPARE(controller.cameraParameters().value("triggerPhoto").toInt(), 1);
+        QVERIFY(controller.lastError().isEmpty());
+    }
+
+    void photoCaptureCompletionSplitAcrossTriggerWrites()
+    {
+        QUdpSocket box;
+        QVERIFY(box.bind(QHostAddress(QHostAddress::LocalHost), quint16(0)));
+        RoukePayloadController controller;
+        controller.setConfiguration(true, "127.0.0.1", box.localPort(), 0, 7);
+        QSignalSpy completed(&controller, &RoukePayloadController::photoCaptureCompleted);
+        const auto frame = rawFrame(takePhotoResultPush());
+        sendFragment(box, controller, frame.left(32));
+        // Another MAVLink component confirms that the first fragment reached the reader.
+        sendFragment(box, controller, rawFrame(tofPush(11)), 7, 42, 78);
+        QTRY_COMPARE(controller.tofDistanceMeters(), 11);
+        QVERIFY(controller.setCameraParameter("triggerPhoto", 1));
+        receiveStreamRequest(box);
+        sendFragment(box, controller, frame.mid(32));
+        send(box, controller, ack("lr1_trigger_photo"));
+        QTRY_VERIFY(!controller.pending());
+        QCOMPARE(controller.cameraParameters().value("triggerPhoto", -1).toInt(), 1);
+        QCOMPARE(completed.count(), 0);
     }
 
     void photoCaptureModeFailure_data()
@@ -3049,6 +3211,8 @@ private slots:
             << QJsonObject({{"enable", 0}});
         QTest::newRow("trigger-on") << QString("triggerPhoto") << 1 << QString("lr1_trigger_photo")
             << QJsonObject({{"enable", 1}});
+        QTest::newRow("threshold-80-metres") << QString("distanceThreshold") << 8000 << QString("lr1_distance_threshold")
+            << QJsonObject({{"distance_cm", 8000}});
         QTest::newRow("threshold-centimetres") << QString("distanceThreshold") << 15000 << QString("lr1_distance_threshold")
             << QJsonObject({{"distance_cm", 15000}});
     }
@@ -3139,6 +3303,8 @@ private slots:
             << QJsonObject({{"action", 0}, {"value", 0}}) << QJsonObject({{"value", 1600}});
         QTest::newRow("white-balance") << QString("whiteBalance") << QString("lr1_white_balance")
             << QJsonObject({{"action", 0}, {"value", 0}}) << QJsonObject({{"value", 3}});
+        QTest::newRow("white-balance-zero") << QString("whiteBalance") << QString("lr1_white_balance")
+            << QJsonObject({{"action", 0}, {"value", 0}}) << QJsonObject({{"value", 0}});
         QTest::newRow("focus-value") << QString("focusValue") << QString("lr1_focus_value_get")
             << QJsonObject{} << QJsonObject({{"value", 1200}});
         QTest::newRow("image-size") << QString("imageSize") << QString("lr1_image_size")
@@ -3265,19 +3431,20 @@ private slots:
         const auto request = receiveStreamRequest(box);
         QCOMPARE(request.value("cmd").toString(), command);
         QCOMPARE(request.value("data").toObject(), requestData);
+        QVERIFY(!controller.cameraParameters().contains(key));
         auto response = ack(command);
         response["data"] = responseData;
         const auto frame = rawFrame(response);
         for (int offset = 0; offset < frame.size(); offset += 128) sendFragment(box, controller, frame.mid(offset, 128));
         QTRY_VERIFY(!controller.pending());
-        QCOMPARE(controller.cameraParameters().value(key).toInt(), responseData.begin().value().toInt());
+        QCOMPARE(controller.cameraParameters().value(key, -1).toInt(), responseData.begin().value().toInt());
         QVERIFY(finished.last().at(1).toBool());
         // A failed read preserves the previous confirmed report.
         QVERIFY(controller.requestCameraParameter(key));
         receiveStreamRequest(box);
         send(box, controller, ack(command));
         QTRY_VERIFY(!controller.pending());
-        QCOMPARE(controller.cameraParameters().value(key).toInt(), responseData.begin().value().toInt());
+        QCOMPARE(controller.cameraParameters().value(key, -1).toInt(), responseData.begin().value().toInt());
         QVERIFY(!finished.last().at(1).toBool());
         QVERIFY(!controller.lastError().isEmpty());
     }
@@ -3598,6 +3765,179 @@ private slots:
         QVERIFY(!controller.lastError().isEmpty());
     }
 
+    void focusModeToggleUsesConfirmedSettingsAndRetriesTheSameTarget()
+    {
+        QUdpSocket box;
+        QVERIFY(box.bind(QHostAddress(QHostAddress::LocalHost), quint16(0)));
+        RoukePayloadController controller;
+        controller.setConfiguration(true, "127.0.0.1", box.localPort(), 0, 7);
+        QCOMPARE(controller.focusMode(), 4);
+        QVERIFY(!controller.cameraParameters().contains("focusMode"));
+        QVERIFY(!controller.autoFocus());
+        QVERIFY(!box.hasPendingDatagrams());
+        const auto toggle = [&](int target) {
+            QVERIFY(controller.toggleFocusMode());
+            QCOMPARE(controller.pendingParameter(), QString("focusMode"));
+            const auto request = receiveRequest(box);
+            QCOMPARE(request.value("cmd").toString(), QString("lr1_focus_mode"));
+            QCOMPARE(request.value("data").toObject(), QJsonObject({{"mode", target}}));
+            QCOMPARE(request.value("target").toString(), QString("psdk"));
+            QCOMPARE(request.value("source").toString(), QString("msdk"));
+        };
+        toggle(0);
+        QCOMPARE(controller.focusMode(), 4);
+        QVERIFY(!controller.cameraParameters().contains("focusMode"));
+        send(box, controller, ack("lr1_focus_mode"));
+        QTRY_VERIFY(!controller.pending());
+        QCOMPARE(controller.cameraParameters().value("focusMode", -1).toInt(), 0);
+        QCOMPARE(controller.focusMode(), 0);
+
+        toggle(4);
+        QCOMPARE(controller.focusMode(), 0);
+        QTRY_VERIFY_WITH_TIMEOUT(!controller.pending(), 4500);
+        QVERIFY(!controller.cameraParameters().contains("focusMode"));
+        QCOMPARE(controller.focusMode(), -1);
+        QVERIFY(!controller.autoFocus());
+        QVERIFY(!box.hasPendingDatagrams());
+        toggle(4);
+        auto stale = ack("lr1_focus_mode");
+        stale["data"] = QJsonObject{{"mode", 0}};
+        send(box, controller, stale);
+        QTest::qWait(40);
+        QVERIFY(controller.pending());
+        send(box, controller, ack("lr1_focus_mode"));
+        QTRY_VERIFY(!controller.pending());
+        QCOMPARE(controller.cameraParameters().value("focusMode").toInt(), 4);
+        QCOMPARE(controller.focusMode(), 4);
+        toggle(0);
+        send(box, controller, ack("lr1_focus_mode", 1));
+        QTRY_VERIFY(!controller.pending());
+        QCOMPARE(controller.cameraParameters().value("focusMode").toInt(), 4);
+        toggle(0);
+        send(box, controller, ack("lr1_focus_mode"));
+        QTRY_VERIFY(!controller.pending());
+        QCOMPARE(controller.cameraParameters().value("focusMode", -1).toInt(), 0);
+        controller.setConfiguration(true, "127.0.0.1", box.localPort(), 0, 8);
+        QCOMPARE(controller.focusMode(), 4);
+        QVERIFY(!controller.cameraParameters().contains("focusMode"));
+        QVERIFY(!controller.autoFocus());
+        QVERIFY(!box.hasPendingDatagrams());
+    }
+
+    void focusModeEchoResolvesTimedOutDifferentTarget()
+    {
+        QUdpSocket box;
+        QVERIFY(box.bind(QHostAddress(QHostAddress::LocalHost), quint16(0)));
+        RoukePayloadController controller;
+        controller.setConfiguration(true, "127.0.0.1", box.localPort(), 0, 7);
+        QVERIFY(controller.toggleFocusMode());
+        QCOMPARE(receiveRequest(box).value("data").toObject(), QJsonObject({{"mode", 0}}));
+        QTRY_VERIFY_WITH_TIMEOUT(!controller.pending(), 4500);
+        QCOMPARE(controller.focusMode(), -1);
+        QVERIFY(controller.setCameraParameter("focusMode", 4));
+        QCOMPARE(receiveRequest(box).value("data").toObject(), QJsonObject({{"mode", 4}}));
+        auto response = ack("lr1_focus_mode");
+        response["data"] = QJsonObject{{"mode", 0}};
+        send(box, controller, response);
+        QTest::qWait(40);
+        QVERIFY(controller.pending());
+        QCOMPARE(controller.focusMode(), -1);
+        response["data"] = QJsonObject{{"mode", 4}};
+        send(box, controller, response);
+        QTRY_COMPARE(controller.focusMode(), 4);
+        QCOMPARE(controller.cameraParameters().value("focusMode", -1).toInt(), 4);
+        QVERIFY(!controller.pending());
+    }
+
+    void autofocusRespectsModesSelectedInSettings()
+    {
+        QUdpSocket box;
+        QVERIFY(box.bind(QHostAddress(QHostAddress::LocalHost), quint16(0)));
+        RoukePayloadController controller;
+        controller.setConfiguration(true, "127.0.0.1", box.localPort(), 0, 7);
+        for (int mode : {0, 1, 2, 3, 4}) {
+            QVERIFY(controller.setCameraParameter("focusMode", mode));
+            QCOMPARE(receiveRequest(box).value("cmd").toString(), QString("lr1_focus_mode"));
+            send(box, controller, ack("lr1_focus_mode"));
+            QTRY_VERIFY(!controller.pending());
+            QCOMPARE(controller.focusMode(), mode);
+            if (mode < 3) {
+                QVERIFY(controller.autoFocus());
+                QCOMPARE(receiveRequest(box).value("cmd").toString(), QString("lr1_focus"));
+                send(box, controller, ack("lr1_focus"));
+                QTRY_VERIFY(!controller.pending());
+            } else {
+                QVERIFY(!controller.autoFocus());
+                QVERIFY(!box.hasPendingDatagrams());
+            }
+        }
+        QVERIFY(controller.toggleFocusMode());
+        QCOMPARE(receiveRequest(box).value("data").toObject(), QJsonObject({{"mode", 0}}));
+    }
+
+    void saveFocusValueUsesEmptyPayloadAndRequiresMatchingAck()
+    {
+        QUdpSocket box;
+        QVERIFY(box.bind(QHostAddress(QHostAddress::LocalHost), quint16(0)));
+        RoukePayloadController controller;
+        controller.setConfiguration(true, "127.0.0.1", box.localPort(), 0, 7);
+        completeParameterInitialization(box, controller);
+        const auto before = controller.cameraParameters();
+        QSignalSpy finished(&controller, &RoukePayloadController::commandFinished);
+        const QString command = "lr1_save_focus_value";
+        for (int code : {1, 0}) {
+            QVERIFY(controller.saveFocusValue());
+            const auto request = receiveRequest(box);
+            QCOMPARE(request.value("source").toString(), QString("msdk"));
+            QCOMPARE(request.value("target").toString(), QString("psdk"));
+            QCOMPARE(request.value("type").toString(), QString("req"));
+            QCOMPARE(request.value("cmd").toString(), command);
+            QCOMPARE(request.value("data"), QJsonValue(QJsonObject{}));
+            QCOMPARE(rawFrame(request).size(), 110);
+            QVERIFY(!controller.saveFocusValue());
+            send(box, controller, ack("lr1_focus"));
+            QTest::qWait(40);
+            QVERIFY(controller.pending());
+            QVERIFY(finished.isEmpty());
+            send(box, controller, ack(command, code));
+            QTRY_COMPARE(finished.count(), 1);
+            const auto result = finished.takeFirst();
+            QCOMPARE(result.at(0).toString(), command);
+            QCOMPARE(result.at(1).toBool(), code == 0);
+            QCOMPARE(controller.cameraParameters(), before);
+            QVERIFY(!box.hasPendingDatagrams());
+        }
+    }
+
+    void focusActionsAllowManualRetryAfterTimeout()
+    {
+        QUdpSocket box;
+        QVERIFY(box.bind(QHostAddress(QHostAddress::LocalHost), quint16(0)));
+        RoukePayloadController controller;
+        controller.setConfiguration(true, "127.0.0.1", box.localPort(), 0, 7);
+        QVERIFY(controller.toggleFocusMode());
+        QCOMPARE(receiveRequest(box).value("data").toObject(), QJsonObject({{"mode", 0}}));
+        send(box, controller, ack("lr1_focus_mode"));
+        QTRY_COMPARE(controller.focusMode(), 0);
+        QSignalSpy finished(&controller, &RoukePayloadController::commandFinished);
+        for (const QString &command : {QString("lr1_focus"), QString("lr1_save_focus_value")}) {
+            const auto submit = [&]() { return command == "lr1_focus" ? controller.autoFocus() : controller.saveFocusValue(); };
+            QVERIFY(submit());
+            QCOMPARE(receiveRequest(box).value("cmd").toString(), command);
+            QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 1, 4500);
+            QVERIFY(!finished.takeFirst().at(1).toBool());
+            send(box, controller, ack(command));
+            QTest::qWait(40);
+            QVERIFY(finished.isEmpty());
+            QVERIFY(!box.hasPendingDatagrams());
+            QVERIFY(submit());
+            QCOMPARE(receiveRequest(box).value("cmd").toString(), command);
+            send(box, controller, ack(command));
+            QTRY_COMPARE(finished.count(), 1);
+            QVERIFY(finished.takeFirst().at(1).toBool());
+        }
+    }
+
     void focusModeAndAutofocusInvalidateRawPosition()
     {
         QUdpSocket box;
@@ -3649,6 +3989,15 @@ private slots:
         QTRY_VERIFY(!controller.pending());
         QVERIFY(!controller.cameraParameters().contains("focusMode"));
         QVERIFY(!controller.cameraParameters().contains("focusValue"));
+        QCOMPARE(controller.focusMode(), -1);
+        QVERIFY(!controller.autoFocus());
+        QVERIFY(controller.setCameraParameter("focusMode", 1));
+        receiveStreamRequest(box);
+        send(box, controller, ack("lr1_focus_mode"));
+        QTRY_COMPARE(controller.focusMode(), 1);
+        QVERIFY(controller.lastError().isEmpty());
+        QVERIFY(controller.toggleFocusMode());
+        QCOMPARE(receiveRequest(box).value("data").toObject(), QJsonObject({{"mode", 0}}));
     }
 
     void malformedParameterReadValuesAreNotConfirmed()
@@ -3720,7 +4069,7 @@ private slots:
         QVERIFY(controller.sendCommand(command, data));
         const bool isSpeed = command == QStringLiteral("gimbal_speed_ctrl");
         QCOMPARE(controller.pending(), !isSpeed);
-        if (!isSpeed) QVERIFY(!controller.autoFocus()); // Camera requests stay serialized.
+        if (!isSpeed) QVERIFY(!controller.saveFocusValue()); // Camera requests stay serialized.
         QByteArray received;
         const int packetCount = (frameLength + 127) / 128;
         for (int index = 0; index < packetCount; ++index) {
@@ -4460,7 +4809,7 @@ private slots:
         QCOMPARE(receiveRequest(box).value("cmd").toString(), QString("lr1_take_photo"));
         QVERIFY(controller.pending());
         QCOMPARE(controller.photoCount(), 0);
-        QVERIFY(!controller.autoFocus()); // Serialized until ACK or timeout.
+        QVERIFY(!controller.saveFocusValue()); // Serialized until ACK or timeout.
         send(stranger, controller, ack("lr1_take_photo"));
         send(box, controller, ack("lr1_take_photo"), 8);
         auto wrongRoute = ack("lr1_take_photo");
@@ -4667,19 +5016,19 @@ private slots:
         QVERIFY(box.bind(QHostAddress(QHostAddress::LocalHost), quint16(0)));
         RoukePayloadController controller;
         controller.setConfiguration(true, "127.0.0.1", box.localPort(), 0, 7);
-        QVERIFY(controller.autoFocus());
+        QVERIFY(controller.saveFocusValue());
         receiveRequest(box);
-        auto bytes = messageBytes(ack("lr1_focus"));
+        auto bytes = messageBytes(ack("lr1_save_focus_value"));
         bytes[bytes.size() - 1] = bytes.at(bytes.size() - 1) ^ 1;
         box.writeDatagram(bytes, QHostAddress::LocalHost, controller.boundPort());
-        send(box, controller, ack("lr1_focus"), 7, 129);
-        bytes = messageBytes(ack("lr1_focus"));
+        send(box, controller, ack("lr1_save_focus_value"), 7, 129);
+        bytes = messageBytes(ack("lr1_save_focus_value"));
         box.writeDatagram(bytes.left(12), QHostAddress::LocalHost, controller.boundPort());
         box.writeDatagram(bytes.mid(12), QHostAddress::LocalHost, controller.boundPort());
         QTest::qWait(50);
         QVERIFY(controller.pending());
         QVERIFY(!controller.responding());
-        send(box, controller, ack("lr1_focus"));
+        send(box, controller, ack("lr1_save_focus_value"));
         QTRY_VERIFY(!controller.pending());
     }
 

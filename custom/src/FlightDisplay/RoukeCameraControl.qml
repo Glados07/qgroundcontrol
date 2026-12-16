@@ -1,5 +1,5 @@
 /****************************************************************************
- * Compact Rouke flight-view rail; parameter state remains ACK-confirmed.
+ * Compact Rouke flight-view rail using confirmed payload state.
  ****************************************************************************/
 import QtQuick
 import QtQuick.Layouts
@@ -20,6 +20,7 @@ Rectangle {
                                                && !manager.pending && !photoCaptureModePending)
     readonly property bool canSaveLocally: Boolean(online && manager.localMediaStorageEnabled)
     readonly property bool online: Boolean(available && manager.sdkResponding)
+    readonly property int focusMode: manager ? manager.focusMode : 4
     readonly property bool photoCaptureModePending: Boolean(manager && manager.photoCaptureModePending)
     readonly property int confirmedPhotoCaptureMode: {
         if (!online || photoCaptureModePending || !manager.cameraParameters) return -1
@@ -71,6 +72,7 @@ Rectangle {
     }
     readonly property real panelPadding: ScreenTools.defaultFontPixelHeight * 0.22
     readonly property real actionHeight: recordingActionSize
+    readonly property real captionedHeight: ScreenTools.isMobile ? actionHeight : actionHeight * 1.1
     readonly property real cellWidth: Math.max(ScreenTools.defaultFontPixelHeight * 2.25,
                                                 ScreenTools.isMobile ? ScreenTools.minTouchPixels : 0)
     readonly property real itemSpacing: panelPadding
@@ -101,11 +103,20 @@ Rectangle {
         target: Qt.application
         function onStateChanged() { if (Qt.application.state !== Qt.ApplicationActive) root.closeTransientUi() }
     }
+    component SectionRule: Rectangle {
+        Layout.column: 0
+        Layout.columnSpan: 2
+        Layout.fillWidth: true
+        Layout.leftMargin: root.panelPadding
+        Layout.rightMargin: root.panelPadding
+        implicitHeight: 1
+        color: "#55445664"
+    }
     component CaptureModeButton: CameraControlButton {
         required property int captureMode
-        Layout.row: 6
+        Layout.row: 8
         Layout.preferredWidth: root.cellWidth
-        Layout.preferredHeight: root.actionHeight * 1.1
+        Layout.preferredHeight: root.captionedHeight
         Layout.alignment: Qt.AlignHCenter | Qt.AlignTop
         checked: root.confirmedPhotoCaptureMode === captureMode
         enabled: root.canControl
@@ -140,7 +151,7 @@ Rectangle {
         anchors.margins: root.panelPadding
         columns: 2
         columnSpacing: root.itemSpacing
-        rowSpacing: root.itemSpacing
+        rowSpacing: ScreenTools.isMobile ? 1 : root.itemSpacing
         Item {
             visible: root.showConnectionStatus
             Layout.row: 0
@@ -165,7 +176,7 @@ Rectangle {
             Layout.row: 1
             Layout.column: 0
             Layout.preferredWidth: root.cellWidth
-            Layout.preferredHeight: root.actionHeight * 1.1
+            Layout.preferredHeight: root.captionedHeight
             Layout.alignment: Qt.AlignHCenter | Qt.AlignTop
             iconName: "switch"
             text: qsTr("Switch camera")
@@ -177,28 +188,29 @@ Rectangle {
             }
         }
         CameraControlButton {
-            objectName: "centerButton"
+            objectName: "focusModeButton"
             Layout.row: 1
             Layout.column: 1
             Layout.preferredWidth: root.cellWidth
-            Layout.preferredHeight: root.actionHeight * 1.1
+            Layout.preferredHeight: root.captionedHeight
             Layout.alignment: Qt.AlignHCenter | Qt.AlignTop
-            iconName: "center"
-            text: qsTr("Center")
-            enabled: Boolean(root.online && root.manager.controlAvailable && !root.manager.gimbalCenterPending)
-            onClicked: root.manager.centerGimbal()
+            iconName: "lens"
+            text: qsTr("Switch focus mode (AF-S / MF)")
+            caption: ["AF-S", "AF-A", "AF-C", "DMF", "MF"][root.focusMode] || "AF/MF"
+            enabled: root.canControl
+            onClicked: root.manager.toggleFocusMode()
         }
         CameraControlButton {
-            objectName: "focusButton"
+            objectName: "centerButton"
             Layout.row: 2
             Layout.column: 0
             Layout.preferredWidth: root.cellWidth
             Layout.preferredHeight: root.actionHeight
             Layout.alignment: Qt.AlignHCenter | Qt.AlignTop
-            iconName: "focus"
-            text: qsTr("Focus")
-            enabled: root.canControl
-            onClicked: root.manager.autoFocus()
+            iconName: "center"
+            text: qsTr("Center")
+            enabled: Boolean(root.online && root.manager.controlAvailable && !root.manager.gimbalCenterPending)
+            onClicked: root.manager.centerGimbal()
         }
         CameraControlButton {
             id: settingsButton
@@ -321,13 +333,59 @@ Rectangle {
             known: Boolean(root.manager && root.manager.sdCardStatusKnown)
             inserted: Boolean(root.manager && root.manager.sdCardInserted)
         }
-        Item {
-            objectName: "photoCaptureModeSeparator"
+        SectionRule {
+            objectName: "focusSeparator"
             Layout.row: 5
+        }
+        CameraControlButton {
+            objectName: "focusButton"
+            Layout.row: 6
             Layout.column: 0
-            Layout.columnSpan: 2
-            Layout.fillWidth: true
-            Layout.preferredHeight: ScreenTools.defaultFontPixelHeight * 0.08
+            Layout.preferredWidth: root.cellWidth
+            Layout.preferredHeight: root.captionedHeight
+            Layout.alignment: Qt.AlignHCenter | Qt.AlignTop
+            iconName: "focus"
+            text: qsTr("Focus")
+            caption: text
+            enabled: root.canControl && root.focusMode >= 0 && root.focusMode <= 2
+            onClicked: root.manager.autoFocus()
+        }
+        CameraControlButton {
+            objectName: "saveFocusValueButton"
+            Layout.row: 6
+            Layout.column: 1
+            Layout.preferredWidth: root.cellWidth
+            Layout.preferredHeight: root.captionedHeight
+            Layout.alignment: Qt.AlignHCenter | Qt.AlignTop
+            iconName: "saveFocus"
+            text: qsTr("Save focus value")
+            caption: qsTr("Save")
+            enabled: root.canControl
+            onClicked: {
+                saveFeedback.stop()
+                root.manager.saveFocusValue()
+            }
+            Connections {
+                target: root.manager
+                function onFocusValueSaved() { saveFeedback.restart() }
+            }
+            Timer { id: saveFeedback; interval: 1500 }
+            Rectangle {
+                objectName: "focusSavedIndicator"
+                visible: root.online && saveFeedback.running
+                anchors.right: parent.right
+                anchors.top: parent.top
+                anchors.margins: root.panelPadding
+                width: Math.max(5, Math.round(ScreenTools.defaultFontPixelHeight * 0.3))
+                height: width
+                radius: width / 2
+                antialiasing: true
+                color: "#187653"
+            }
+        }
+        SectionRule {
+            objectName: "photoCaptureModeSeparator"
+            Layout.row: 7
         }
         CaptureModeButton {
             objectName: "tofPhotoModeButton"

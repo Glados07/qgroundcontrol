@@ -36,12 +36,12 @@
 | **载荷控制** | **[3.4 Rouke 相机与三轴云台](#rouke)** | 通过机载电脑转发相机与云台命令，管理参数读写、TOF 拍照和双设备校时。 |
 |  | &emsp;[3.4.1 视频与控制链路](#rouke-links) | Video 2 从载荷拉取 RTSP 视频，控制命令和设备回执经机载电脑转发。 |
 |  | &emsp;[3.4.2 载荷在线判定](#rouke-connection) | 按 UDP 端点和载荷地址码匹配回包，连续 10 秒未收到有效载荷帧时标记离线。 |
-|  | &emsp;[3.4.3 视角与设置页](#rouke-controls) | 切换 LR1 与 OV2735 视角，管理切换重试以及相机参数、测距拍照、设备校时和控制四个页面。 |
+|  | &emsp;[3.4.3 一级相机栏与设置页](#rouke-controls) | 切换 LR1／OV2735 视角和 `AF_S`／`MF` 对焦模式，执行一次对焦、存储焦距值，进入相机参数、测距拍照、设备校时和控制四个页面。 |
 |  | &emsp;[3.4.4 参数字段与索引](#rouke-parameters) | 列出 ISO、白平衡、对焦、三档快门、23 档光圈、成像质量、图片大小和测距参数的取值。 |
 |  | &emsp;[3.4.5 参数读取与写后确认](#rouke-parameter-sync) | 在配置生效、视频首帧和通信就绪时分阶段读取参数，支持手动刷新与写后回读。 |
-|  | &emsp;[3.4.6 TOF 触发拍照](#rouke-tof) | 切换拍照模式时依次确认模式与触发开关，按载荷推送更新实时距离。 |
+|  | &emsp;[3.4.6 TOF 触发拍照与实时测距](#rouke-tof) | 设置触发距离阈值，显示实时距离。每轮拍照 3 次后，按载荷推送同步触发开关和一级栏高亮状态。 |
 |  | &emsp;[3.4.7 MAVLink ID 53022](#rouke-protocol) | 用 `VK_PAYLOAD_DATA_RELAY`（ID 53022）传输内层命令帧，每片最多 128 字节，接收后重组并匹配回执。 |
-|  | &emsp;[3.4.8 相机命令与回执](#rouke-commands) | 按指令核对视角、对焦、拍照、录像和云台动作的应答，查询 SD 卡容量并处理程序退出请求。 |
+|  | &emsp;[3.4.8 相机命令与回执](#rouke-commands) | 核对视角切换、对焦模式、一次对焦、焦距存储、拍照、录像和云台动作的请求与回执，查询 SD 卡容量并处理程序退出请求。 |
 |  | &emsp;[3.4.9 机载电脑与载荷校时](#rouke-time) | 收到机载电脑心跳后等候载荷心跳，最长 10 秒。载荷在线时经 8888 校时，离线时经 14603 为机载电脑校时。 |
 |  | &emsp;[3.4.10 CH11～CH14 遥控](#rouke-rc-channels) | CH11 控制偏航、CH12 控制俯仰、CH13 控制横滚、CH14 触发回中，分别判断中位与解锁条件。 |
 |  | &emsp;[3.4.11 三轴速度与方向](#rouke-speed-mapping) | 按各轴上限将杆量换算为 35～525 的速度幅值，每档 35。偏航和俯仰可反向，横滚固定反向。 |
@@ -792,16 +792,22 @@ Rouke 固定使用 Video 2。`DualVideoManager` 从 RTSP 地址拉流，`RoukePa
 
 #### 3.4.3 一级相机栏与四页设置
 
-一级栏从上到下依次为切换视角／回中、对焦／设置、拍照／录像，底部显示 SD 指示及 TOF／手动拍照选择。回中按钮只显示图标，悬停提示和无障碍名称保留“回中”。功能开启即可浏览设置，离线时仍能编辑参数草稿和本地速度上限。
+**两列布局。** 一级栏前三行依次为切换视角／对焦模式、回中／设置、拍照／录像。SD 卡指示下方的两条横线之间，左侧“对焦”触发一次自动对焦，右侧“存储”保存当前焦距值。底部为 TOF／手动拍照选择。功能开启即可浏览设置，离线时仍能编辑参数草稿和本地速度上限。
 
 **单击切换视角。** [RoukeCameraControl.qml](custom/src/FlightDisplay/RoukeCameraControl.qml) 在切换图标下方默认显示 `LR1`。点击图标后，[RoukeControlManager](custom/src/Gimbal/RoukeControlManager.h) 将 `switchView()` 交给 [RoukePayloadController](custom/src/Gimbal/RoukePayloadController.cc) 处理。首次点击调用 `setView(4)` 选择 LR1。确认后再点击调用 `setView(5)` 选择 OV2735，图标下方在成功应答后显示 `OV`。此后每次点击在两个视角之间切换。
 
 **视角回执与重试。** 等待期间保留原标签并锁定切换按钮。超过 3.5 秒仍未收到回执时，`_viewRetryTarget` 保存本次目标，下次点击重发该目标。若回执携带 `view_type`，控制器先核对目标值。协议允许回执的 `data` 为空，此时同一目标的重试可由成功回执确认。更换通信端点后恢复初始状态。
 
+**对焦模式切换。** 一级栏和“相机参数 → 对焦与镜头”默认显示手动对焦 `MF`（4）。打开界面时保留设备的上电设置，参数页在首次成功应答前显示“尚未确认”。点击一级栏的模式按钮调用 `toggleFocusMode()`，首次请求单次自动对焦 `AF_S`（0），界面显示为 `AF-S`。确认后再点击切回 `MF`。在参数页选用 `AF_A`、`AF_C` 或 `DMF` 后，点击一级栏模式按钮切到 `AF_S`。
+
+**模式回执。** 两个入口通过 `setCameraParameter("focusMode", mode)` 提交设置，共用 `cameraParameters.focusMode` 中的确认值。等待应答时保留原标签。若切换超时，一级栏显示 `AF/MF`，再次点击重试上次的切换目标。
+
+**一次对焦与存储焦距值。** 左侧按钮在 `AF_S`、`AF_A` 或 `AF_C` 模式确认后可用，点击触发一次自动对焦。右侧存储按钮让载荷将当前焦距值写入设备文件。QGC 收到成功回执后，存储图标右上角的绿点亮起 1.5 秒。各操作的命令与回执见 [3.4.8](#rouke-commands)。
+
 | 设置页 | 分组与控件 | 数据源和交互 |
 |---|---|---|
 | 相机参数 | 曝光与色彩、对焦与镜头、图像输出 | 8 项相机参数，逐项草稿、读取、应用、确认徽标 |
-| 测距拍照 | TOF 实时距离、拍照模式、触发开关、触发距离阈值 | 只读距离及 3 项参数，阈值单位 cm，实时距离单位 m |
+| 测距拍照 | TOF 实时距离、拍照模式、触发开关、触发距离阈值 | 实时距离和触发阈值均显示为 m。阈值默认 80 m，发送时换算为整数厘米 |
 | 设备校时 | 本机时间、机载电脑、载荷设备 | 两个目标独立状态与“校时”按钮 |
 | 控制 | yaw/pitch/roll 最大速度、载荷设备程序控制 | 速度写本地 Fact，退出程序发 `program_exit` |
 
@@ -830,20 +836,20 @@ Rouke 固定使用 Video 2。`DualVideoManager` 从 RTSP 地址拉流，`RoukePa
 | 参数键 / 页面 | SET 命令与字段 | 设置值域及索引含义 | GET 请求 / 回读值 |
 |---|---|---|---|
 | `iso` / 相机 | `lr1_iso`，`action=1,value=n` | `n=0…34`，ISO 设置编码 | `lr1_iso`，`action=0,value=0`，回读实际 ISO 整数 0…INT_MAX，如 1600 |
-| `whiteBalance` / 相机 | `lr1_white_balance`，`action=1,value=n` | `n=0…14`，白平衡索引 | `lr1_white_balance`，`action=0,value=0`，回读索引 |
-| `focusMode` / 相机 | `lr1_focus_mode`，`mode=n` | 0 AF-S，1 AF-A，2 AF-C，3 DMF，4 MF | 仅写，成功后补读 `focusValue` |
-| `shutterSpeed` / 相机 | `lr1_shutter_speed`，`shutter_speed=n` | 协议索引 0～54。设置页使用 52、53、54，默认预选 54 | 仅写 |
+| `whiteBalance` / 相机 | `lr1_white_balance`，`action=1,value=n` | `n=0…14`，白平衡索引 | `action=0,value=0` 查询。输入框初始留空，收到成功应答后按 `data.value` 填入当前索引，包括 0 |
+| `focusMode` / 一级栏与相机参数页 | `lr1_focus_mode`，`mode=n` | 参数页提供 0 `AF_S`、1 `AF_A`、2 `AF_C`、3 `DMF`、4 `MF`（默认）。一级栏使用 0 和 4 | 仅写，成功后补读 `focusValue` |
+| `shutterSpeed` / 相机 | `lr1_shutter_speed`，`shutter_speed=n` | 协议索引 0～54。设置页使用 52、53、54，默认 1/4000 秒（52） | 仅写 |
 | `focusValue` / 相机 | `lr1_focus_value_set`，`value=n` | 代码接受整数 0…INT_MAX，对焦位置原始值 | `lr1_focus_value_get`，`data={}`，回读 `value` |
-| `aperture` / 相机 | `lr1_aperture`，`aperture_index=n` | 索引 0～22，对应 F/1.8～F/22 共 23 档，初始留空 | 仅写 |
+| `aperture` / 相机 | `lr1_aperture`，`aperture_index=n` | 索引 0～22，对应 F/1.8～F/22 共 23 档，默认 F/3.5（6） | 仅写 |
 | `imageQuality` / 相机 | `lr1_image_quality`，`quality=n` | 1 Light，2 Standard，3 Fine，4 Extra fine | 仅写 |
 | `imageSize` / 相机 | `lr1_image_size`，`operate=1,size=n` | 0 L/大，1 M/中，2 S/小，3 VGA | `lr1_image_size`，`operate=0,size=0`，回读 `size` |
-| `photoMode` / 测距 | `lr1_photo_mode`，`mode=n` | 0 手动拍照，1 TOF 触发拍照 | 仅写 |
-| `triggerPhoto` / 测距 | `lr1_trigger_photo`，`enable=n` | 0 关闭，1 开启 | 仅写，初始未确认时留空 |
-| `distanceThreshold` / 测距 | `lr1_distance_threshold`，`distance_cm=n` | 整数 30…15000，单位 cm | 仅写 |
+| `photoMode` / 一级栏与测距拍照页 | `lr1_photo_mode`（3.1.4），`mode=n` | 0 手动拍照（默认），1 TOF 触发拍照 | 写入成功后确认，TOF 拍照完成后保持 1 |
+| `triggerPhoto` / 一级栏与测距拍照页 | `lr1_trigger_photo`（3.1.5），`enable=n` | 0 关闭（默认），1 开启 | 写入成功后确认。收到 [3.1.30 完成推送](#rouke-tof) 后更新为 0 |
+| `distanceThreshold` / 测距 | `lr1_distance_threshold`，`distance_cm=n` | 协议范围 30～15000 cm。设置页允许 20.01～150 m，默认 80 m（8000 cm） | 仅写 |
 
 **ISO 设置编码和实际感光度。** 输入框接受 0～34 的设置编码。设备回报 ISO 1600 时，确认区显示 1600。`syncReportedValueToDraft=false` 让输入框保留用户填写的编码。写后读到有效的实际感光度时，状态进入 `reported`。
 
-**快门速度（M400 3.1.18）。** [RoukeCameraSettings.qml](custom/src/FlightDisplay/RoukeCameraSettings.qml) 在下拉框中显示曝光时间，`defaultOptionValue=0x36` 预选载荷上电时的 1/8000。打开页面时保留“尚未确认”和灰灯。点击“应用”后，`setCameraParameter()` 将选中项的整数索引写入 `shutter_speed`。成功回执到达后，确认区显示索引和快门速度。
+**快门速度（M400 3.1.18）。** [RoukeCameraSettings.qml](custom/src/FlightDisplay/RoukeCameraSettings.qml) 通过 `defaultValue=0x34` 预选 1/4000 秒。点击“应用”后，`setCameraParameter()` 将选中项的整数索引写入 `shutter_speed`。成功回执到达后，确认区显示索引和快门速度。
 
 | 下拉选项 | 协议索引 | JSON 发送值 |
 |---|---|---|
@@ -851,7 +857,7 @@ Rouke 固定使用 Video 2。`DualVideoManager` 从 RTSP 地址拉流，`RoukePa
 | 1/6000 | `0x35` | `53` |
 | 1/8000 | `0x36` | `54` |
 
-**光圈（M400 3.1.23）。** [RoukeCameraParameter.qml](custom/src/FlightDisplay/RoukeCameraParameter.qml) 在光圈框下方展开三行 `ListView`。可上下滑动或滚动鼠标滚轮浏览 23 档光圈。下方空间不足时，`makeRoomBelow()` 先上移相机表单，再展开列表。首次选择前光圈框留空，“应用”按钮禁用。选中 F/3.5 并点击“应用”时，QGC 发送 `aperture_index=6`。收到成功回执后，确认区显示“已确认：6 · F/3.5”，再次打开列表时定位到所选光圈。
+**光圈（M400 3.1.23）。** 设置页默认选择 F/3.5，点击“应用”时发送 `aperture_index=6`。收到成功回执后，确认区显示“已确认：6 · F/3.5”。[RoukeCameraParameter.qml](custom/src/FlightDisplay/RoukeCameraParameter.qml) 在光圈框下方展开三行 `ListView`，定位到所选光圈。可上下滑动或滚动鼠标滚轮浏览 23 档光圈。下方空间不足时，`makeRoomBelow()` 先上移相机表单，再展开列表。
 
 | 索引 | 光圈 | 索引 | 光圈 | 索引 | 光圈 |
 |---|---|---|---|---|---|
@@ -891,23 +897,27 @@ Rouke 固定使用 Video 2。`DualVideoManager` 从 RTSP 地址拉流，`RoukePa
 | 读取失败 | 保留最近确认值，写后核对标记为 `unverified` |
 | 更换端点会话或重启应用 | 清空设备参数及核对缓存，重新执行初始化 |
 
-`RoukeCameraParameter` 单独保存 `dirty` 草稿。读取、离线或关页重开不会覆盖尚未提交且与设备值不同的编辑。下拉框保存协议索引，语言切换后按 `optionDraftValue` 恢复选项。
+**预设值与编辑草稿。** `RoukeCameraParameter.syncDraft()` 按设备确认值填充输入框。白平衡使用载荷回读的索引。快门、光圈、对焦模式、拍照模式、触发开关和触发距离阈值在首次确认前使用 `defaultValue` 预填，确认区显示“尚未确认”。点击“应用”后提交该项，确认成功后指示灯变绿。带有 `dirty` 标记的草稿在关页重开和离线时保留。下拉框保存协议索引，语言切换后按 `optionDraftValue` 恢复选项。
 
 <a id="rouke-tof"></a>
 
 #### 3.4.6 TOF 拍照模式与实时距离
 
-一级栏的 `setPhotoCaptureMode(tofEnabled)` 连续提交两项参数。设置页允许单独修改其中一项。两个入口共用确认值。
+**拍照模式与触发开关。** “测距拍照”页默认选择“手动拍照”和“关闭”，两项可分别点击“应用”。一级栏调用 `setPhotoCaptureMode(tofEnabled)`，先设置拍照模式（M400 3.1.4），收到成功应答后再设置触发开关（M400 3.1.5）。两个入口共用 `cameraParameters` 中的确认值。
 
-| 目标模式 | 第一步 | 第一步成功 ACK 后 | UI 选中条件 |
+| 操作或事件 | 拍照模式 `photoMode` | 触发开关 `triggerPhoto` | 一级栏高亮状态 |
 |---|---|---|---|
-| TOF 拍照 | `lr1_photo_mode`，`mode=1` | `lr1_trigger_photo`，`enable=1` | 在线、无相关等待且两个确认值为 `(1,1)` |
-| 手动拍照 | `lr1_photo_mode`，`mode=0` | `lr1_trigger_photo`，`enable=0` | 在线、无相关等待且两个确认值为 `(0,0)` |
-| 未确认/混合值 | 不自动修改设备值 | 保持各参数实际确认值 | 两个组合入口均不选中 |
+| 点击“TOF” | `lr1_photo_mode`，`mode=1` | `lr1_trigger_photo`，`enable=1` | 在线且两项确认值为 `(1,1)` 时高亮“TOF” |
+| 收到本轮拍照完成推送 | 保持 TOF 模式（1） | 确认关闭（0） | `(1,0)`，两个按钮均不高亮 |
+| 点击“手动” | `lr1_photo_mode`，`mode=0` | `lr1_trigger_photo`，`enable=0` | 在线且两项确认值为 `(0,0)` 时高亮“手动” |
 
-`photoCaptureModePending` 覆盖两次应答。任一步被拒绝、返回值与目标不符、超时或端点重置，都会终止组合操作。已经确认的第一步保留。
+`photoCaptureModePending` 覆盖两次应答。等待确认期间、参数尚未确认或两项值不匹配时，两个按钮均不高亮。任一步被拒绝、返回值与目标不符、超时或端点重置，都会终止组合操作。已经确认的第一步保留。
+
+**动态拍照完成推送（M400 3.1.30）。** 载荷完成一轮 3 次自动拍照后，向 QGC 推送一次 `push_takephoto_result`（`source=psdk`、`target=msdk`、`type=req`、`code=0`、`data={}`）。`RoukePayloadController::_handlePhotoCaptureResult()` 将 `triggerPhoto` 确认为 0，“测距拍照”页同步显示“关闭”。若本轮开启应答晚于完成推送到达，开关仍保持关闭。再次点击“TOF”时，QGC 重新发送 3.1.4，确认 `mode=1` 后再发送 3.1.5 开启下一轮拍照。
 
 **拍照按钮。** 按钮要求相机已启用且在线。此时有两种情况可以拍照。一是控制端点可用，且相机命令与组合操作均空闲。二是本地保存已开启。`takePhoto()` 尝试发送 `lr1_take_photo`，本地开关开启时另行抓取 Video 2。拍照模式值不参与按钮判定。
+
+**触发距离阈值（M400 3.1.8）。** 输入框默认显示 80 m，提示“索引 > 20 m”。输入值须大于 20 m 且不超过 150 m，最多保留两位小数。`RoukeCameraParameter` 将米数乘以 100 并取整，按厘米提交和核对回执。例如输入 80 m 时发送 `{"distance_cm":8000}`，确认区将厘米值除以 100 后显示“已确认：80 m”。
 
 **实时距离。** QGC 接收由机载电脑转发给 `target=msdk` 的 `push_ranging_result`（M400 协议 3.1.31）。测距页显示最近一次有效推送，切页不发查询。
 
@@ -964,12 +974,14 @@ F0 E0 | JSON长度 LE16 | UTF-8 JSON | 00 | F1 E1
 
 #### 3.4.8 相机命令、录像与 SD 状态
 
-相机参数、图像源、对焦、拍照、录像和程序控制共用相机通道，同一时刻只能等待一条相机命令的应答。相机命令、回中、SD 查询和每个校时目标各自等待应答，单次限时均为 3500 ms。速度刷新独立发送。
+相机参数、图像源、对焦、焦距存储、拍照、录像和程序控制共用相机通道，同一时刻只能等待一条相机命令的应答。相机命令、回中、SD 查询和每个校时目标各自等待应答，单次限时均为 3500 ms。速度刷新独立发送。
 
 | 功能 / 方法 | 命令与 `data` | 成功确认及状态 |
 |---|---|---|
 | 视角切换 / `setView()` | `lr1_switch_view`，`view_type=4` 选择 LR1，`view_type=5` 选择 OV2735 | 成功 ACK 将请求中的 `view_type` 写入 `viewType`，并将 `viewKnown` 设为 `true` |
-| 一次对焦 / `autoFocus()` | `lr1_focus`，`{}` | 成功后撤销旧对焦值并排队一次 `focusValue` GET |
+| 对焦模式（M400 3.1.9） / `toggleFocusMode()`、`setCameraParameter()` | `lr1_focus_mode`，一级栏发送 `{"mode":0}` 或 `{"mode":4}` | 成功 ACK 携带 `mode` 时核对提交值，`data={}` 时按本次请求确认。更新 `focusMode` 后清除旧焦距值，排队发送 `lr1_focus_value_get` |
+| 一次对焦（M400 3.1.10） / `autoFocus()` | `lr1_focus`，`{}` | 成功 ACK 后清除旧焦距值，排队发送 `lr1_focus_value_get`，将回读的 `data.value` 写入 `focusValue` |
+| 存储焦距值（M400 3.1.19） / `saveFocusValue()` | `lr1_save_focus_value`，`{}` | 载荷将当前手动对焦焦距值写入文件。收到载荷发给 QGC 的同名回执（`type=ack`、`code=0`、`data={}`）后确认存储成功 |
 | 拍照 / `takePhoto()` | `lr1_take_photo`，`{}` | 成功 ACK 增加设备照片计数，Manager 同时管理 Video 2 本地照片 |
 | 录像 / `setRecording()` | `lr1_record`，`action=0` 开始、`1` 停止 | ACK 更新 `recording/recordingKnown`，本地录像有独立接收器状态 |
 | 三轴速度 / `sendGimbalSpeed()` | `gimbal_speed_ctrl`，`yaw_speed/pitch_speed/roll_speed` | 0 停轴，±35～±525，拒绝应答触发输入取消 |
@@ -1115,9 +1127,9 @@ F0 E0 | JSON长度 LE16 | UTF-8 JSON | 00 | F1 E1
 | 文件 | 具体实现入口 |
 |---|---|
 | [GimbalControl.SettingsGroup.json](custom/src/Gimbal/GimbalControl.SettingsGroup.json)、[GimbalControlSettings.cc](custom/src/Gimbal/GimbalControlSettings.cc) | 端点、地址码、速度默认值/范围、反向与上限归一化 |
-| [RoukeCameraControl.qml](custom/src/FlightDisplay/RoukeCameraControl.qml) | 一级动作栏、图像源、单按钮录像及 TOF/手动组合选择 |
+| [RoukeCameraControl.qml](custom/src/FlightDisplay/RoukeCameraControl.qml) | 一级栏视角与对焦模式切换、一次对焦、焦距存储、拍照、单按钮录像及 TOF／手动拍照选择 |
 | [RoukeCameraSettings.qml](custom/src/FlightDisplay/RoukeCameraSettings.qml)、[RoukeCameraParameter.qml](custom/src/FlightDisplay/RoukeCameraParameter.qml) | 四页导航、共享列宽、草稿/确认值、读写及校时/退出控件 |
-| [RoukeControlManager.cc](custom/src/Gimbal/RoukeControlManager.cc) | Fact 监听、QML 方法、有限参数读取触发、SD 轮询、Video 2 媒体绑定 |
+| [RoukeControlManager.h](custom/src/Gimbal/RoukeControlManager.h)、[RoukeControlManager.cc](custom/src/Gimbal/RoukeControlManager.cc) | 向 QML 提供 `toggleFocusMode()`、`setCameraParameter()`、`autoFocus()` 和 `saveFocusValue()`，处理 Fact 监听、参数读取、SD 轮询及 Video 2 媒体绑定 |
 | [RoukePayloadController.cc](custom/src/Gimbal/RoukePayloadController.cc) | `kCameraParameters`、`_writeCommand()`、`_readDatagrams()`、`_applyParameterAck()`、`_scheduleStartupTimeSync()` 和各事务状态 |
 | [RoukeProtocol.cc](custom/src/Gimbal/RoukeProtocol.cc) | `encodeRequest()`、`splitFrame()`、`StreamDecoder` |
 | [RoukeGimbalController.cc](custom/src/Gimbal/RoukeGimbalController.cc)、[RoukeGimbalSpeed.h](custom/src/Gimbal/RoukeGimbalSpeed.h) | 三轴速度、固定 roll 反向、中位解锁、停止与回中 |

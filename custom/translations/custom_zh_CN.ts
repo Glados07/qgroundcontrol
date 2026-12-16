@@ -1653,6 +1653,18 @@
 <context>
     <name>RoukeCameraControl</name>
     <message>
+        <source>Switch focus mode (AF-S / MF)</source>
+        <translation>切换对焦模式（AF-S / MF）</translation>
+    </message>
+    <message>
+        <source>Save focus value</source>
+        <translation>存储焦距值</translation>
+    </message>
+    <message>
+        <source>Save</source>
+        <translation>存储</translation>
+    </message>
+    <message>
         <source>Switch to TOF capture</source>
         <translation>切换为 TOF 触发拍照</translation>
     </message>
@@ -1743,6 +1755,10 @@
 </context>
 <context>
     <name>RoukePayloadController</name>
+    <message>
+        <source>Focus mode unconfirmed. Retry the same mode.</source>
+        <translation>对焦模式未确认，请重试同一模式。</translation>
+    </message>
     <message>
         <source>Wait for the Rouke payload to respond before switching photo capture mode.</source>
         <translation>等待柔克负载响应后再切换拍照模式。</translation>
@@ -2121,10 +2137,6 @@
         <translation>触发距离阈值</translation>
     </message>
     <message>
-        <source>30–15000 cm</source>
-        <translation>30–15000 cm</translation>
-    </message>
-    <message>
         <source>Waiting for payload…</source>
         <translation>等待载荷确认…</translation>
     </message>
@@ -2173,8 +2185,8 @@
         <translation>0=关闭，1=开启。默认关闭，点击应用后确认。</translation>
     </message>
     <message>
-        <source>Integer: 30–15000 cm</source>
-        <translation>整数范围：30–15000 cm</translation>
+        <source>Index &gt; 20 m</source>
+        <translation>索引 &gt; 20 m</translation>
     </message>
     <message>
         <source>Onboard computer</source>
