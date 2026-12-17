@@ -31,10 +31,10 @@ Item {
                                        ? QGroundControl.corePlugin.uniRcChannelController : null
     readonly property var _linkStatus: _controller ? _controller.linkStatus : null
     readonly property bool _available: !!_linkStatus && _linkStatus.available
-    readonly property string _strengthText: _available ? _linkStatus.strengthPercent + "%" : "--"
+    readonly property string _qualityText: _available ? String(_linkStatus.signalQuality) : "--"
 
     Accessible.role: Accessible.Button
-    Accessible.name: qsTr("Air link") + ": " + (_available ? _strengthText : qsTr("Not available"))
+    Accessible.name: qsTr("Air link quality") + ": " + (_available ? _qualityText : qsTr("Not available"))
     Accessible.onPressAction: openDetails()
 
     function openDetails() {
@@ -49,9 +49,9 @@ Item {
     QGCPalette { id: linkPalette }
 
     TextMetrics {
-        id: maximumStrengthMetrics
-        font: strengthLabel.font
-        text: "100%"
+        id: maximumQualityMetrics
+        font: qualityLabel.font
+        text: "-15"
     }
 
     Rectangle {
@@ -77,24 +77,29 @@ Item {
             width: control.height
             height: width
             available: control._available
-            strengthLevel: control._available ? control._linkStatus.strengthLevel : 0
+            // Map the drawer's weak, medium and strong quality tiers to 1, 3 and 5 bars.
+            strengthLevel: control._available ? 1 + 2 * control._linkStatus.qualityLevel : 0
         }
 
         Column {
             anchors.verticalCenter: parent.verticalCenter
-            width: Math.max(linkLabel.implicitWidth, maximumStrengthMetrics.width)
+            width: Math.ceil(Math.max(linkLabel.implicitWidth, maximumQualityMetrics.advanceWidth))
 
             QGCLabel {
                 id: linkLabel
+                width: parent.width
+                horizontalAlignment: Text.AlignHCenter
                 text: qsTr("Air link")
                 font.pointSize: ScreenTools.smallFontPointSize
                 color: linkPalette.text
             }
 
             QGCLabel {
-                id: strengthLabel
-                objectName: "uniRcToolbarStrength"
-                text: control._strengthText
+                id: qualityLabel
+                objectName: "uniRcToolbarQuality"
+                width: parent.width
+                horizontalAlignment: Text.AlignHCenter
+                text: control._qualityText
                 font.pointSize: ScreenTools.smallFontPointSize
                 font.bold: true
                 color: signalIcon.signalColor

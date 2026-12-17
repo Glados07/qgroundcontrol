@@ -82,20 +82,45 @@ class LinkProfileManager(QObject):
         self.primary_video_fact = primary_video_fact or ui.Fact("rtsp://192.168.144.25:8554/main.264")
         self.profile = "local"
         self.busy = False
+        self.failure = ""
+        self.prompt = False
+        self.rate = 20
+        self.threshold = 4
         self.online = False
         self.actions = []
 
     selectedProfile = Property(str, lambda self: self.profile, notify=stateChanged)
     switching = Property(bool, lambda self: self.busy, notify=stateChanged)
+    switchFailed = Property(bool, lambda self: bool(self.failure), notify=stateChanged)
     connected = Property(bool, lambda self: self.online, notify=stateChanged)
-    statusText = Property(str, lambda self: "Switching…" if self.busy else "Connected" if self.online else "Not connected", notify=stateChanged)
+    statusText = Property(str, lambda self: self.failure or ("Switching…" if self.busy else "Connected" if self.online else "Not connected"), notify=stateChanged)
     videoUrl = Property(str, lambda self: self.primary_video_fact.rawValue, notify=stateChanged)
+    weakSignalPromptVisible = Property(bool, lambda self: self.prompt, notify=stateChanged)
+
+    def set_rate(self, value):
+        self.rate = value
+        self.stateChanged.emit()
+
+    def set_threshold(self, value):
+        self.threshold = value
+        self.stateChanged.emit()
+
+    overrideRateHz = Property(int, lambda self: self.rate, set_rate, notify=stateChanged)
+    qualityThreshold = Property(int, lambda self: self.threshold, set_threshold, notify=stateChanged)
+
+    @Slot(bool)
+    def respondToWeakSignal(self, confirmed):
+        self.prompt = False
+        if confirmed:
+            self.selectProfile("cellular")
+        else:
+            self.stateChanged.emit()
 
     @Slot(str)
     def selectProfile(self, profile):
         self.actions.append(profile)
         self.busy = True
-        self.online = False
+        self.failure = ""
         self.stateChanged.emit()
 
     def finish(self, profile, online=True):
@@ -278,6 +303,7 @@ def main():
     assert bounds_binding and bounds_item, "Use FlyView's actual safe-area bridge in the preview host"
     harness.write_text('''
 import QtQuick
+import QGroundControl
 import QGroundControl.Controls
 import Custom.FlightDisplay as CustomFlightDisplay
 Rectangle {
@@ -291,6 +317,10 @@ Rectangle {
     property bool columnActive: true
     property bool includeVideo1: true
     property bool includeVideo2: true
+    CustomFlightDisplay.WeakSignalPrompt {
+        manager: QGroundControl.corePlugin.flyViewLinkController
+        flightViewVisible: previewStage.columnActive
+    }
     property real extraBottomInset: 0
     readonly property string _cameraMainViewKey: __MAIN_VIEW_BINDING__
     __BOUNDS_BINDING__
@@ -582,10 +612,25 @@ Rectangle {
     collapsed_top = named("cameraPanelToggle").mapToScene(QPointF()).y()
     assert abs(named("cameraControlDock").height() - named("cameraSettingsEntries").height()) <= 1
     assert named("linkPanelToggle").mapToScene(QPointF()).y() >= named("cameraPanelToggle").mapToScene(QPointF(0, named("cameraPanelToggle").height())).y()
-    # The gear opens the popup directly; no intermediate two-button panel.
+    # The link icon opens the popup directly.
     host.setProperty("settingsStage", True)
     view.resize(1000, 700)
     QTest.qWait(100)
+    assert named("activeLinkLabel").property("text") == "Local"
+    assert named("linkPanelToggle").property("iconName") == "communication"
+    for confirm in (False, True):
+        core.links.prompt = True
+        core.links.stateChanged.emit()
+        QTest.qWait(80)
+        assert named("weakSignalPrompt").property("visible")
+        if confirm:
+            capture("link-weak-signal")
+        click("confirmWeakSignal" if confirm else "cancelWeakSignal")
+        assert not named("weakSignalPrompt").property("visible")
+        assert core.links.actions == (["cellular"] if confirm else [])
+        assert named("activeLinkLabel").property("text") == "Local"
+    core.links.finish("local")
+    core.links.actions.clear()
     click("linkPanelToggle")
     assert column.property("_linkSettingsExpanded") and not column.property("_cameraControlsExpanded")
     link_popup = named("linkSettingsPopup")
@@ -597,6 +642,23 @@ Rectangle {
     assert abs(column.width() - collapsed_width) <= 1, "Only the popup expands, not an intermediate rail"
     assert link_popup.property("primaryVideoFact") == core.primaryVideoFact
     assert link_popup.property("secondaryVideoFact") == core.secondaryVideoFact
+    for name, size, original, changed in (("overrideRateHzCombo", 4, "20 Hz", 50),
+                                           ("qualityThresholdCombo", 46, "4", 5)):
+        combo = named(name)
+        assert combo.property("count") == size
+        assert combo.property("displayText") == original
+        click(name)
+        assert named(name + "Popup").property("visible")
+        if size == 46:
+            capture("link-quality-threshold")
+        QTest.keyClick(view, Qt.Key_Down)
+        QTest.keyClick(view, Qt.Key_Return)
+        QTest.qWait(100)
+        assert not named(name + "Popup").property("visible")
+        assert (core.links.rate if size == 4 else core.links.threshold) == changed
+    core.links.set_rate(20)
+    core.links.set_threshold(4)
+    capture("link-local")
 
     # Outside-press closing must not swallow/reopen the gear's own release.
     click("linkPanelToggle")
@@ -626,9 +688,20 @@ Rectangle {
         named("cellularLinkProfile").mapToScene(QPointF()), named("cellularLinkProfile").size())
     assert not named("localLinkProfile").isEnabled() and not named("cellularLinkProfile").isEnabled()
     original_secondary = core.secondaryVideoFact.rawValue
+    core.links.busy, core.links.online = False, True
+    core.links.failure = "切换失败"
+    core.links.stateChanged.emit()
+    QTest.qWait(80)
+    assert named("localLinkProfile").property("selected")
+    assert named("linkConnectionStatus").property("color").name() == "#984516"
+    assert named("linkConnectionStatus").property("text") == "切换失败"
+    assert core.primaryVideoFact.rawValue == "rtsp://192.168.144.25:8554/main.264"
+    click("cellularLinkProfile")
     core.links.finish("cellular")
     QTest.qWait(80)
     assert named("cellularLinkProfile").property("selected")
+    assert named("activeLinkLabel").property("text") == "4G"
+    capture("link-cellular")
     assert_selection_outline(named("cellularLinkProfile"), profile=True)
     assert_selection_outline(named("localLinkProfile"), profile=True)
     click("videoLinkButton")
@@ -690,7 +763,7 @@ Rectangle {
     secondary_before_switch = core.secondaryVideoFact.rawValue
     click("communicationLinkButton")
     click("localLinkProfile")
-    assert core.links.actions == ["cellular", "local"]
+    assert core.links.actions == ["cellular", "cellular", "local"]
     core.links.finish("local")
     QTest.qWait(100)
     assert_selection_outline(named("localLinkProfile"), profile=True)
@@ -727,7 +800,7 @@ Rectangle {
         QTest.qWait(100)
         assert link_scroll.property("contentY") > 0, "Both pages remain scrollable at 150% scale"
         capture("link-" + navigation + "-731x411-150")
-    assert core.links.actions == ["cellular", "local"]
+    assert core.links.actions == ["cellular", "cellular", "local"]
     host.setProperty("mobileStage", False)
     style.mobile_value, style.scale_value, style.viewport_height = False, 1.0, 660
     style.changed.emit()

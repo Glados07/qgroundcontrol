@@ -1,155 +1,151 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="842pt" height="516pt" viewBox="0.00 0.00 842.00 516.00" role="img" aria-label="通信方案自动切换与连接建立">
-<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(12.96 502.56)">
+<svg xmlns="http://www.w3.org/2000/svg" width="701pt" height="671pt" viewBox="0.00 0.00 701.00 671.00" role="img" aria-label="Local 到 4G 的通信链路切换">
+<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(11.52 659.12)">
 <title>Diagram</title>
-<polygon fill="white" stroke="none" points="-12.96,12.96 -12.96,-502.56 828.96,-502.56 828.96,12.96 -12.96,12.96" />
+<polygon fill="white" stroke="none" points="-11.52,11.52 -11.52,-659.12 689.52,-659.12 689.52,11.52 -11.52,11.52" />
 <g id="clust1" class="cluster">
 <title>cluster_system</title>
-<polygon fill="white" stroke="#111111" stroke-width="1.8" stroke-dasharray="5,2" points="8,-8 8,-481.6 808,-481.6 808,-8 8,-8" />
-
-</g>
-<g id="clust2" class="cluster">
-<title>cluster_release</title>
-<polygon fill="white" stroke="#555555" stroke-dasharray="5,2" points="28,-300 28,-428 788,-428 788,-300 28,-300" />
-
-</g>
-<g id="clust4" class="cluster">
-<title>cluster_connect</title>
-<polygon fill="white" stroke="#555555" stroke-dasharray="5,2" points="219,-164 219,-292 596,-292 596,-164 219,-164" />
-
-</g>
-<g id="clust6" class="cluster">
-<title>cluster_identity</title>
-<polygon fill="white" stroke="#555555" stroke-dasharray="5,2" points="138,-28 138,-156 788,-156 788,-28 138,-28" />
-
+<polygon fill="white" stroke="#111111" stroke-width="1.8" stroke-dasharray="5,2" points="8,-8 8,-639.6 670,-639.6 670,-8 8,-8" />
+<text xml:space="preserve" text-anchor="start" x="20.0" y="-620.4" font-family="Microsoft YaHei" font-weight="bold" font-size="18.00" textLength="231.75" lengthAdjust="spacingAndGlyphs">Local 到 4G 的通信链路切换</text>
 </g>
 
 <g id="edge1" class="edge">
-<title>A-&gt;B</title>
-<path fill="none" stroke="#171717" d="M165.42,-348C165.42,-348 185.68,-348 185.68,-348" />
-<polygon fill="#171717" stroke="#171717" points="185.68,-349.93 191.18,-348 185.68,-346.08 185.68,-349.93" />
+<title>Prompt-&gt;Accept</title>
+<path fill="none" stroke="#171717" d="M135.5,-505.83C135.5,-505.83 135.5,-484.42 135.5,-484.42" />
+<polygon fill="#171717" stroke="#171717" points="137.78,-484.42 135.5,-477.92 133.23,-484.42 137.78,-484.42" />
 </g>
 
 <g id="edge2" class="edge">
-<title>B-&gt;C</title>
-<path fill="none" stroke="#171717" d="M371.33,-348C371.33,-348 392.01,-348 392.01,-348" />
-<polygon fill="#171717" stroke="#171717" points="392.01,-349.93 397.51,-348 392.01,-346.08 392.01,-349.93" />
+<title>Prompt-&gt;Dismiss</title>
+<path fill="none" stroke="#171717" d="M339,-505.83C339,-505.83 339,-484.42 339,-484.42" />
+<polygon fill="#171717" stroke="#171717" points="341.28,-484.42 339,-477.92 336.73,-484.42 341.28,-484.42" />
 </g>
 
 <g id="edge3" class="edge">
-<title>C-&gt;D</title>
-<path fill="none" stroke="#171717" d="M552.75,-348C552.75,-348 573.66,-348 573.66,-348" />
-<polygon fill="#171717" stroke="#171717" points="573.66,-349.93 579.16,-348 573.66,-346.08 573.66,-349.93" />
+<title>Manual-&gt;Candidate</title>
+<path fill="none" stroke="#171717" d="M539.5,-390.43C539.5,-390.43 539.5,-369.02 539.5,-369.02" />
+<polygon fill="#171717" stroke="#171717" points="541.78,-369.02 539.5,-362.52 537.23,-369.02 541.78,-369.02" />
 </g>
 
 <g id="edge4" class="edge">
-<title>D-&gt;E</title>
-<path fill="none" stroke="#171717" d="M676.00,-316.20 L676.00,-257.63 L380.25,-257.63 L380.25,-251.63" />
-<polygon fill="#171717" stroke="#171717" points="382.18,-251.63 380.25,-246.13 378.33,-251.63 382.18,-251.63" />
+<title>Accept-&gt;Candidate</title>
+<path fill="none" stroke="#171717" d="M138.5,-390.43C138.5,-390.43 138.5,-369.02 138.5,-369.02" />
+<polygon fill="#171717" stroke="#171717" points="140.78,-369.02 138.5,-362.52 136.23,-369.02 140.78,-369.02" />
 </g>
 
 <g id="edge5" class="edge">
-<title>E-&gt;F</title>
-<path fill="none" stroke="#171717" d="M389,-212C389,-212 409.23,-212 409.23,-212" />
-<polygon fill="#171717" stroke="#171717" points="409.23,-213.93 414.73,-212 409.23,-210.08 409.23,-213.93" />
+<title>Candidate-&gt;Failure</title>
+<path fill="none" stroke="#171717" d="M200.5,-275.03C200.5,-275.03 200.5,-253.62 200.5,-253.62" />
+<polygon fill="#171717" stroke="#171717" points="202.78,-253.62 200.5,-247.12 198.23,-253.62 202.78,-253.62" />
 </g>
 
 <g id="edge6" class="edge">
-<title>F-&gt;G</title>
-<path fill="none" stroke="#171717" d="M484.25,-180.20 L484.25,-121.63 L297.50,-121.63 L297.50,-115.63" />
-<polygon fill="#171717" stroke="#171717" points="299.43,-115.63 297.5,-110.13 295.58,-115.63 299.43,-115.63" />
+<title>Candidate-&gt;Confirm</title>
+<path fill="none" stroke="#171717" d="M477.5,-275.03C477.5,-275.03 477.5,-253.62 477.5,-253.62" />
+<polygon fill="#171717" stroke="#171717" points="479.78,-253.62 477.5,-247.12 475.23,-253.62 479.78,-253.62" />
 </g>
 
 <g id="edge7" class="edge">
-<title>G-&gt;H</title>
-<path fill="none" stroke="#171717" d="M359.76,-76C359.76,-76 380.65,-76 380.65,-76" />
-<polygon fill="#171717" stroke="#171717" points="380.65,-77.93 386.15,-76 380.65,-74.08 380.65,-77.93" />
+<title>Failure-&gt;KeepLocal</title>
+<path fill="none" stroke="#171717" d="M176,-159.44C176,-159.44 176,-138.3 176,-138.3" />
+<polygon fill="#171717" stroke="#171717" points="178.28,-138.3 176,-131.8 173.73,-138.3 178.28,-138.3" />
 </g>
 
 <g id="edge8" class="edge">
-<title>H-&gt;I</title>
-<path fill="none" stroke="#171717" d="M552.3,-76C552.3,-76 573.24,-76 573.24,-76" />
-<polygon fill="#171717" stroke="#171717" points="573.24,-77.93 578.74,-76 573.24,-74.08 573.24,-77.93" />
+<title>Confirm-&gt;Forward</title>
+<path fill="none" stroke="#171717" d="M502,-159.44C502,-159.44 502,-138.3 502,-138.3" />
+<polygon fill="#171717" stroke="#171717" points="504.28,-138.3 502,-131.8 499.73,-138.3 504.28,-138.3" />
 </g>
 
 <g id="node1" class="node">
-<title>A</title>
-<polygon fill="white" stroke="none" points="44.5,-316 44.5,-380.8 165.5,-380.8 165.5,-316 44.5,-316" />
-<polygon fill="#111111" stroke="#111111" points="44.5,-346.6 44.5,-346.6 165.5,-346.6 165.5,-346.6 44.5,-346.6" />
-<polygon fill="none" stroke="#111111" points="44.5,-316 44.5,-380.8 165.5,-380.8 165.5,-316 44.5,-316" />
-<text xml:space="preserve" text-anchor="middle" x="105" y="-359.4" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="96" lengthAdjust="spacingAndGlyphs">选择通信方案</text>
-<text xml:space="preserve" text-anchor="middle" x="105" y="-326.6" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="96.75" lengthAdjust="spacingAndGlyphs">选择 local 或 4G</text>
+<title>Prompt</title>
+<polygon fill="white" stroke="none" points="69,-505.6 69,-592 521,-592 521,-505.6 69,-505.6" />
+<polygon fill="#111111" stroke="#111111" points="69,-556.6 69,-556.6 521,-556.6 521,-556.6 69,-556.6" />
+<polygon fill="none" stroke="#111111" points="69,-505.6 69,-592 521,-592 521,-505.6 69,-505.6" />
+<text xml:space="preserve" text-anchor="middle" x="295.0" y="-569.7" font-family="Microsoft YaHei" font-weight="bold" font-size="17.00" fill="#111111" textLength="185.125" lengthAdjust="spacingAndGlyphs">Local 链路图传质量提示</text>
+<text xml:space="preserve" text-anchor="middle" x="295.0" y="-534.6" font-family="Microsoft YaHei" font-size="15.00" fill="#111111" textLength="345.496" lengthAdjust="spacingAndGlyphs">UniRC 0x44 样本有效，图传质量 ≤ 阈值（默认 4）</text>
+<text xml:space="preserve" text-anchor="middle" x="295.0" y="-516.6" font-family="Microsoft YaHei" font-size="15.00" fill="#111111" textLength="268.875" lengthAdjust="spacingAndGlyphs">主视图弹窗询问是否切换至 4G 通信链路</text>
 </g>
 
 <g id="node2" class="node">
-<title>B</title>
-<polygon fill="white" stroke="none" points="192.5,-316 192.5,-380.8 371.5,-380.8 371.5,-316 192.5,-316" />
-<polygon fill="#111111" stroke="#111111" points="192.5,-346.6 192.5,-346.6 371.5,-346.6 371.5,-346.6 192.5,-346.6" />
-<polygon fill="none" stroke="#111111" points="192.5,-316 192.5,-380.8 371.5,-380.8 371.5,-316 192.5,-316" />
-<text xml:space="preserve" text-anchor="middle" x="282" y="-359.4" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="96" lengthAdjust="spacingAndGlyphs">释放遥控覆盖</text>
-<text xml:space="preserve" text-anchor="middle" x="282" y="-326.6" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="154.496" lengthAdjust="spacingAndGlyphs">释放旧路由的 RC override</text>
+<title>Manual</title>
+<polygon fill="white" stroke="none" points="476,-390.2 476,-476.6 652,-476.6 652,-390.2 476,-390.2" />
+<polygon fill="#111111" stroke="#111111" points="476,-441.2 476,-441.2 652,-441.2 652,-441.2 476,-441.2" />
+<polygon fill="none" stroke="#111111" points="476,-390.2 476,-476.6 652,-476.6 652,-390.2 476,-390.2" />
+<text xml:space="preserve" text-anchor="middle" x="564.0" y="-454.3" font-family="Microsoft YaHei" font-weight="bold" font-size="17.00" fill="#111111" textLength="68.0" lengthAdjust="spacingAndGlyphs">手动选择</text>
+<text xml:space="preserve" text-anchor="middle" x="564.0" y="-419.2" font-family="Microsoft YaHei" font-size="15.00" fill="#111111" textLength="90.0" lengthAdjust="spacingAndGlyphs">打开通信设置</text>
+<text xml:space="preserve" text-anchor="middle" x="564.0" y="-401.2" font-family="Microsoft YaHei" font-size="15.00" fill="#111111" textLength="94.738" lengthAdjust="spacingAndGlyphs">选择 4G · TCP</text>
 </g>
 
 <g id="node3" class="node">
-<title>C</title>
-<polygon fill="white" stroke="none" points="399,-316 399,-380.8 553,-380.8 553,-316 399,-316" />
-<polygon fill="#111111" stroke="#111111" points="399,-346.6 399,-346.6 553,-346.6 553,-346.6 399,-346.6" />
-<polygon fill="none" stroke="#111111" points="399,-316 399,-380.8 553,-380.8 553,-316 399,-316" />
-<text xml:space="preserve" text-anchor="middle" x="476" y="-359.4" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="96" lengthAdjust="spacingAndGlyphs">关闭当前连接</text>
-<text xml:space="preserve" text-anchor="middle" x="476" y="-326.6" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="130" lengthAdjust="spacingAndGlyphs">关闭匹配方案的旧链路</text>
+<title>Accept</title>
+<polygon fill="white" stroke="none" points="26,-390.2 26,-476.6 202,-476.6 202,-390.2 26,-390.2" />
+<polygon fill="#111111" stroke="#111111" points="26,-441.2 26,-441.2 202,-441.2 202,-441.2 26,-441.2" />
+<polygon fill="none" stroke="#111111" points="26,-390.2 26,-476.6 202,-476.6 202,-390.2 26,-390.2" />
+<text xml:space="preserve" text-anchor="middle" x="114.0" y="-454.3" font-family="Microsoft YaHei" font-weight="bold" font-size="17.00" fill="#111111" textLength="102.0" lengthAdjust="spacingAndGlyphs">点击“确认”</text>
+<text xml:space="preserve" text-anchor="middle" x="114.0" y="-419.2" font-family="Microsoft YaHei" font-size="15.00" fill="#111111" textLength="90.0" lengthAdjust="spacingAndGlyphs">关闭提示窗口</text>
+<text xml:space="preserve" text-anchor="middle" x="114.0" y="-401.2" font-family="Microsoft YaHei" font-size="15.00" fill="#111111" textLength="88.875" lengthAdjust="spacingAndGlyphs">发起 4G 连接</text>
 </g>
 
 <g id="node4" class="node">
-<title>D</title>
-<polygon fill="white" stroke="none" points="580.5,-316 580.5,-380.8 771.5,-380.8 771.5,-316 580.5,-316" />
-<polygon fill="#111111" stroke="#111111" points="580.5,-346.6 580.5,-346.6 771.5,-346.6 771.5,-346.6 580.5,-346.6" />
-<polygon fill="none" stroke="#111111" points="580.5,-316 580.5,-380.8 771.5,-380.8 771.5,-316 580.5,-316" />
-<text xml:space="preserve" text-anchor="middle" x="676" y="-359.4" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="112" lengthAdjust="spacingAndGlyphs">确认连接已移除</text>
-<text xml:space="preserve" text-anchor="middle" x="676" y="-326.6" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="166.75" lengthAdjust="spacingAndGlyphs">等待 LinkManager 完成断开</text>
+<title>Dismiss</title>
+<polygon fill="white" stroke="none" points="228,-390.2 228,-476.6 450,-476.6 450,-390.2 228,-390.2" />
+<polygon fill="#111111" stroke="#111111" points="228,-441.2 228,-441.2 450,-441.2 450,-441.2 228,-441.2" />
+<polygon fill="none" stroke="#111111" points="228,-390.2 228,-476.6 450,-476.6 450,-390.2 228,-390.2" />
+<text xml:space="preserve" text-anchor="middle" x="339.0" y="-454.3" font-family="Microsoft YaHei" font-weight="bold" font-size="17.00" fill="#111111" textLength="102.0" lengthAdjust="spacingAndGlyphs">点击“取消”</text>
+<text xml:space="preserve" text-anchor="middle" x="339.0" y="-419.2" font-family="Microsoft YaHei" font-size="15.00" fill="#111111" textLength="191.5" lengthAdjust="spacingAndGlyphs">保持 Local。质量回升至阈值</text>
+<text xml:space="preserve" text-anchor="middle" x="339.0" y="-401.2" font-family="Microsoft YaHei" font-size="15.00" fill="#111111" textLength="150.0" lengthAdjust="spacingAndGlyphs">以上再转弱时重新提示</text>
 </g>
 
 <g id="node5" class="node">
-<title>E</title>
-<polygon fill="white" stroke="none" points="235,-180 235,-244.8 389,-244.8 389,-180 235,-180" />
-<polygon fill="#111111" stroke="#111111" points="235,-210.6 235,-210.6 389,-210.6 389,-210.6 235,-210.6" />
-<polygon fill="none" stroke="#111111" points="235,-180 235,-244.8 389,-244.8 389,-180 235,-180" />
-<text xml:space="preserve" text-anchor="middle" x="312" y="-223.4" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="112" lengthAdjust="spacingAndGlyphs">同步第一路视频</text>
-<text xml:space="preserve" text-anchor="middle" x="312" y="-190.6" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="129.488" lengthAdjust="spacingAndGlyphs">写入第一路 RTSP Fact</text>
+<title>Candidate</title>
+<polygon fill="white" stroke="none" points="75,-274.8 75,-361.2 603,-361.2 603,-274.8 75,-274.8" />
+<polygon fill="#111111" stroke="#111111" points="75,-325.8 75,-325.8 603,-325.8 603,-325.8 75,-325.8" />
+<polygon fill="none" stroke="#111111" points="75,-274.8 75,-361.2 603,-361.2 603,-274.8 75,-274.8" />
+<text xml:space="preserve" text-anchor="middle" x="339.0" y="-338.9" font-family="Microsoft YaHei" font-weight="bold" font-size="17.00" fill="#111111" textLength="352.0" lengthAdjust="spacingAndGlyphs">保留 Local UDP 和原视频，建立 4G 候选链路</text>
+<text xml:space="preserve" text-anchor="middle" x="339.0" y="-303.8" font-family="Microsoft YaHei" font-size="15.00" fill="#111111" textLength="286.488" lengthAdjust="spacingAndGlyphs">TCP 119.45.168.211:62154，握手最长 5 s</text>
+<text xml:space="preserve" text-anchor="middle" x="339.0" y="-285.8" font-family="Microsoft YaHei" font-size="15.00" fill="#111111" textLength="362.48" lengthAdjust="spacingAndGlyphs">等待目标飞控 HEARTBEAT（ID 0），含握手最长 15 s</text>
 </g>
 
 <g id="node6" class="node">
-<title>F</title>
-<polygon fill="white" stroke="none" points="416,-180 416,-244.8 580,-244.8 580,-180 416,-180" />
-<polygon fill="#111111" stroke="#111111" points="416,-210.6 416,-210.6 580,-210.6 580,-210.6 416,-210.6" />
-<polygon fill="none" stroke="#111111" points="416,-180 416,-244.8 580,-244.8 580,-180 416,-180" />
-<text xml:space="preserve" text-anchor="middle" x="498" y="-223.4" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="96" lengthAdjust="spacingAndGlyphs">创建目标连接</text>
-<text xml:space="preserve" text-anchor="middle" x="498" y="-190.6" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="116" lengthAdjust="spacingAndGlyphs">local UDP / 4G TCP</text>
+<title>Failure</title>
+<polygon fill="white" stroke="none" points="26,-159.4 26,-245.8 326,-245.8 326,-159.4 26,-159.4" />
+<polygon fill="#111111" stroke="#111111" points="26,-210.4 26,-210.4 326,-210.4 326,-210.4 26,-210.4" />
+<polygon fill="none" stroke="#111111" points="26,-159.4 26,-245.8 326,-245.8 326,-159.4 26,-159.4" />
+<text xml:space="preserve" text-anchor="middle" x="176.0" y="-223.5" font-family="Microsoft YaHei" font-weight="bold" font-size="17.00" fill="#111111" textLength="68.0" lengthAdjust="spacingAndGlyphs">切换失败</text>
+<text xml:space="preserve" text-anchor="middle" x="176.0" y="-188.4" font-family="Microsoft YaHei" font-size="15.00" fill="#111111" textLength="197.238" lengthAdjust="spacingAndGlyphs">TCP 连接失败、等待心跳超时</text>
+<text xml:space="preserve" text-anchor="middle" x="176.0" y="-170.4" font-family="Microsoft YaHei" font-size="15.00" fill="#111111" textLength="120.0" lengthAdjust="spacingAndGlyphs">或飞控身份不匹配</text>
 </g>
 
 <g id="node7" class="node">
-<title>G</title>
-<polygon fill="white" stroke="none" points="154,-44 154,-108.8 360,-108.8 360,-44 154,-44" />
-<polygon fill="#111111" stroke="#111111" points="154,-74.6 154,-74.6 360,-74.6 360,-74.6 154,-74.6" />
-<polygon fill="none" stroke="#111111" points="154,-44 154,-108.8 360,-108.8 360,-44 154,-44" />
-<text xml:space="preserve" text-anchor="middle" x="257" y="-87.4" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="96" lengthAdjust="spacingAndGlyphs">接收飞控心跳</text>
-<text xml:space="preserve" text-anchor="middle" x="257" y="-54.6" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="181.73" lengthAdjust="spacingAndGlyphs">等待飞控 HEARTBEAT（ID 0）</text>
+<title>Confirm</title>
+<polygon fill="white" stroke="none" points="352,-159.4 352,-245.8 652,-245.8 652,-159.4 352,-159.4" />
+<polygon fill="#111111" stroke="#111111" points="352,-210.4 352,-210.4 652,-210.4 652,-210.4 352,-210.4" />
+<polygon fill="none" stroke="#111111" points="352,-159.4 352,-245.8 652,-245.8 652,-159.4 352,-159.4" />
+<text xml:space="preserve" text-anchor="middle" x="502.0" y="-223.5" font-family="Microsoft YaHei" font-weight="bold" font-size="17.00" fill="#111111" textLength="136.0" lengthAdjust="spacingAndGlyphs">收到目标飞控心跳</text>
+<text xml:space="preserve" text-anchor="middle" x="502.0" y="-188.4" font-family="Microsoft YaHei" font-size="15.00" fill="#111111" textLength="126.738" lengthAdjust="spacingAndGlyphs">沿用候选 TCP 连接</text>
+<text xml:space="preserve" text-anchor="middle" x="502.0" y="-170.4" font-family="Microsoft YaHei" font-size="15.00" fill="#111111" textLength="120.0" lengthAdjust="spacingAndGlyphs">断开匹配的旧链路</text>
 </g>
 
 <g id="node8" class="node">
-<title>H</title>
-<polygon fill="white" stroke="none" points="387.5,-44 387.5,-108.8 552.5,-108.8 552.5,-44 387.5,-44" />
-<polygon fill="#111111" stroke="#111111" points="387.5,-74.6 387.5,-74.6 552.5,-74.6 552.5,-74.6 387.5,-74.6" />
-<polygon fill="none" stroke="#111111" points="387.5,-44 387.5,-108.8 552.5,-108.8 552.5,-44 387.5,-44" />
-<text xml:space="preserve" text-anchor="middle" x="470" y="-87.4" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="96" lengthAdjust="spacingAndGlyphs">记录飞控身份</text>
-<text xml:space="preserve" text-anchor="middle" x="470" y="-54.6" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="140.492" lengthAdjust="spacingAndGlyphs">记录 SYSID 和 COMPID</text>
+<title>KeepLocal</title>
+<polygon fill="white" stroke="none" points="26,-26 26,-130.4 326,-130.4 326,-26 26,-26" />
+<polygon fill="#111111" stroke="#111111" points="26,-95 26,-95 326,-95 326,-95 26,-95" />
+<polygon fill="none" stroke="#111111" points="26,-26 26,-130.4 326,-130.4 326,-26 26,-26" />
+<text xml:space="preserve" text-anchor="middle" x="176.0" y="-108.1" font-family="Microsoft YaHei" font-weight="bold" font-size="17.00" fill="#111111" textLength="122.25" lengthAdjust="spacingAndGlyphs">保持 Local 方案</text>
+<text xml:space="preserve" text-anchor="middle" x="176.0" y="-73" font-family="Microsoft YaHei" font-size="15.00" fill="#111111" textLength="126.738" lengthAdjust="spacingAndGlyphs">关闭候选 TCP 连接</text>
+<text xml:space="preserve" text-anchor="middle" x="176.0" y="-55" font-family="Microsoft YaHei" font-size="15.00" fill="#111111" textLength="142.25" lengthAdjust="spacingAndGlyphs">保留 Local UDP 配置</text>
+<text xml:space="preserve" text-anchor="middle" x="176.0" y="-37" font-family="Microsoft YaHei" font-size="15.00" fill="#111111" textLength="150.125" lengthAdjust="spacingAndGlyphs">A8 Mini 视频地址不变</text>
 </g>
 
 <g id="node9" class="node">
-<title>I</title>
-<polygon fill="white" stroke="none" points="580,-44 580,-108.8 772,-108.8 772,-44 580,-44" />
-<polygon fill="#111111" stroke="#111111" points="580,-74.6 580,-74.6 772,-74.6 772,-74.6 580,-74.6" />
-<polygon fill="none" stroke="#111111" points="580,-44 580,-108.8 772,-108.8 772,-44 580,-44" />
-<text xml:space="preserve" text-anchor="middle" x="676" y="-87.4" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="144" lengthAdjust="spacingAndGlyphs">启用通信与遥控路由</text>
-<text xml:space="preserve" text-anchor="middle" x="676" y="-54.6" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="168" lengthAdjust="spacingAndGlyphs">更新通信状态及 4G 遥控路由</text>
+<title>Forward</title>
+<polygon fill="white" stroke="none" points="352,-26 352,-130.4 652,-130.4 652,-26 352,-26" />
+<polygon fill="#111111" stroke="#111111" points="352,-95 352,-95 652,-95 652,-95 352,-95" />
+<polygon fill="none" stroke="#111111" points="352,-26 352,-130.4 652,-130.4 652,-26 352,-26" />
+<text xml:space="preserve" text-anchor="middle" x="502.0" y="-108.1" font-family="Microsoft YaHei" font-weight="bold" font-size="17.00" fill="#111111" textLength="229.875" lengthAdjust="spacingAndGlyphs">切换 A8 Mini 图传与 4G 遥控</text>
+<text xml:space="preserve" text-anchor="middle" x="502.0" y="-73" font-family="Microsoft YaHei" font-size="15.00" fill="#111111" textLength="270.633" lengthAdjust="spacingAndGlyphs">rtsp://119.45.168.211:52154/main.264</text>
+<text xml:space="preserve" text-anchor="middle" x="502.0" y="-55" font-family="Microsoft YaHei" font-size="15.00" fill="#111111" textLength="248.5" lengthAdjust="spacingAndGlyphs">控制路由就绪且 SDK 输入有效时发送</text>
+<text xml:space="preserve" text-anchor="middle" x="502.0" y="-37" font-family="Microsoft YaHei" font-size="15.00" fill="#111111" textLength="256.371" lengthAdjust="spacingAndGlyphs">RC_CHANNELS_OVERRIDE（ID 70）</text>
 </g>
-<g class="diagram-headings"><rect x="15" y="-478.65" width="240" height="24" fill="white" /><text xml:space="preserve" text-anchor="start" x="18" y="-460.4" font-family="Microsoft YaHei" font-weight="bold" font-size="18.00" textLength="234" lengthAdjust="spacingAndGlyphs">通信方案自动切换与连接建立</text><rect x="35" y="-425.1" width="182" height="21.75" fill="white" /><text xml:space="preserve" text-anchor="start" x="38" y="-408.6" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" textLength="176" lengthAdjust="spacingAndGlyphs">方案选择与当前链路释放</text><rect x="226" y="-289.1" width="166" height="22" fill="white" /><text xml:space="preserve" text-anchor="start" x="229" y="-272.6" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" textLength="160" lengthAdjust="spacingAndGlyphs">视频配置与新链路创建</text><rect x="145" y="-153.1" width="182" height="21.75" fill="white" /><text xml:space="preserve" text-anchor="start" x="148" y="-136.6" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" textLength="176" lengthAdjust="spacingAndGlyphs">飞控身份确认与路由生效</text></g><g class="wire-labels" /></g>
+</g>
 </svg>

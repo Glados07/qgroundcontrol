@@ -613,6 +613,9 @@ void CustomPlugin::_ensureFlyViewLinkController()
     auto* linkStatus = _uniRcChannelController ? _uniRcChannelController->linkStatus() : nullptr;
     _flyViewLinkController = new FlyViewLinkController(linkStatus, this);
     _uniRcOverrideController = new UniRcOverrideController(this);
+    _uniRcOverrideController->setFrameRateHz(_flyViewLinkController->overrideRateHz());
+    connect(_flyViewLinkController, &FlyViewLinkController::overrideRateHzChanged,
+            _uniRcOverrideController, &UniRcOverrideController::setFrameRateHz);
     connect(_flyViewLinkController, &FlyViewLinkController::overrideRouteAboutToChange,
             _uniRcOverrideController, &UniRcOverrideController::clearRoute);
     connect(_flyViewLinkController, &FlyViewLinkController::stateChanged, this, [this]() {

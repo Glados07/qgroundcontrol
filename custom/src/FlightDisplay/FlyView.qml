@@ -72,6 +72,11 @@ Item {
     property real _fullItemZorder: 0
     property real _pipItemZorder: QGroundControl.zOrderWidgets
 
+    CustomFlightDisplay.WeakSignalPrompt {
+        manager: QGroundControl.corePlugin ? QGroundControl.corePlugin.flyViewLinkController : null
+        flightViewVisible: _root.visible
+    }
+
     function _calcCenterViewPort() {
         var newToolInset = Qt.rect(0, 0, width, height)
         toolstrip.adjustToolInset(newToolInset)

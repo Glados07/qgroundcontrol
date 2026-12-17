@@ -443,6 +443,8 @@ fpv_report() {
 import csv
 import re
 import sys
+from collections import Counter
+from ipaddress import IPv4Address
 from pathlib import Path
 
 root = Path(sys.argv[1])
@@ -471,7 +473,7 @@ samples = {"FPV_RTP_CAPS": "RTP 轨道", "FPV_RTP_IN": "RTP 入口",
            "FPV_JITTER": "抖动缓冲", "FPV_CONFIG": "码流配置", "FPV_AU": "压缩帧统计"}
 events = re.compile("|".join(map(re.escape, (*errors, *stages, *samples))))
 fields = re.compile(r'(\w+)\s+(?:"([^"]*)"|([^\s]+))')
-link = re.compile(r"Selecting [\"']?(?:cellular|local)\b|Flight controller heartbeat on|Automatic local to 4G|FPV_VIDEO_PROFILE")
+link = re.compile(r"Selecting [\"']?(?:cellular|local)\b|Flight controller heartbeat on|Automatic local to 4G|Weak local signal (?:prompt|response)|RC_OVERRIDE frame rate Hz|4G candidate |FPV_VIDEO_PROFILE")
 stamp = re.compile(r"^\s*(?:\d{4}-)?\d\d-\d\d\s+(\d\d:\d\d:\d\d\.\d+)\s+(\d+)\s+\d+\s+")
 address = re.compile(r'\brtsp://[^\s"<>]+')
 generation = re.compile(r"\bgeneration[ =:]+(\d+)\b")
@@ -479,6 +481,51 @@ timeline = re.compile(r"QGC_FPV_CAPTURE|flyviewlink|comms\.tcplink|119\.45\.168\
 rtsp = re.compile(r"rtspsrc|rtspconnection|\b(?:OPTIONS|DESCRIBE|SETUP|PLAY|TEARDOWN)\b|RTP/AVP|interleaved=|client_port|server_port|application/x-rtp|rtp(?:bin|session|jitterbuffer|h26[45]depay)|udpsrc|not-negotiated|packet loss|discont", re.I)
 decoder = re.compile(r"amcvid|mediacodec|ccodec|acodec|omx\.|c2\.|androidvideo|androidh26|[hv]26[45]parse|avdec_|qgcsink|qtsink|glupload|qtgl|EGL_BAD|SurfaceTexture|SurfaceFlinger.*qgroundcontrol", re.I)
 groups, switches, capped = {}, [], set()
+
+def lines(name):
+    path = device / name
+    if path.is_file():
+        with path.open(encoding="utf-8", errors="replace") as stream:
+            yield from stream
+
+# USB can disconnect Ethernet. Keep full indexes and TSV, but only diagnose
+# the unplugged intervals. Captures are limited to one hour, including midnight.
+windows = []
+start = None
+for line in lines("timeline.txt"):
+    wall = re.search(r"wall=\S+T(\d\d:\d\d:\d\d)", line)
+    if not wall:
+        continue
+    state = line.split(" uptime=")[0].strip().upper()
+    if state in ("USB_SYSFS_DISCONNECTED", "USB_SYSFS_NOT ATTACHED"):
+        start = start or wall[1]
+    elif start and state.startswith(("USB_SYSFS_", "USB_RETURN_FINISH", "CAPTURE_END_")):
+        windows.append((start, wall[1]))
+        start = None
+if start:
+    windows.append((start, None))
+
+def between(t, begin, end):
+    return begin <= t <= end if begin <= end else t >= begin or t <= end
+
+def in_test(time):
+    t = time[:8]
+    for begin, end in windows:
+        if end is None:
+            return t >= begin or (begin >= "23:" and t < "01:")
+        if t != end and between(t, begin, end):
+            return True
+    return not windows
+
+cloud = "119.45.168.211"
+counts, first_ref = Counter(), {}
+def count(label, ref):
+    counts[label] += 1
+    first_ref.setdefault(label, ref)
+
+first_4g = last_4g = None
+cloud_source = {}
+
 indexes = {name: (root / ("fpv-" + name + ".txt")).open("wb")
            for name in ("timeline", "rtsp", "decoder")}
 stats_file = (root / "fpv-stats.tsv").open("w", encoding="utf-8", newline="")
@@ -504,30 +551,57 @@ for path in files:
             ref = f"{path.name}:{number}"
             event = events.search(line)
             change = link.search(line)
-            if event or change or timeline.search(line):
+            network = cloud in line and ("qgc.comms.tcplink" in line or "Could not connect to " + cloud in line)
+            if event or change or network or timeline.search(line):
                 save("timeline", ref, line)
-            if (event and event.group().startswith(("FPV_RTP", "FPV_JITTER", "FPV_SDP", "FPV_SOURCE"))) or rtsp.search(line):
+            if (event and event.group().startswith(("FPV_RTP", "FPV_JITTER", "FPV_SDP", "FPV_SOURCE"))) or rtsp.search(line) or "gst_rtsp_connection" in line:
                 save("rtsp", ref, line)
             if event or decoder.search(line):
                 save("decoder", ref, line)
-            if not (event or change):
+            if not (event or change or network):
                 continue
             m = stamp.match(line)
             if not m:
                 continue
             time, pid = m.groups()
-            if change:
+            active = in_test(time)
+            if active and (network or (change and ("4G candidate " in line or "cellular" in line))):
+                first_4g = first_4g or time[:8]
+                last_4g = time[:8]
+            if active and network and "qgc.comms.tcplink" in line and "62154" in line:
+                if "Attempting to connect to host:" in line:
+                    count("TCP 尝试", ref)
+                elif "Socket connected:" in line:
+                    count("TCP 已连接", ref)
+                elif "TCP handshake timed out after" in line:
+                    timeout = re.search(r"timed out after (\d+) ms", line)
+                    count(f"TCP 超时 ({timeout[1]} ms)" if timeout else "TCP 超时", ref)
+                elif "Socket error:" in line:
+                    count("TCP 套接字错误", ref)
+                elif "Connection to " in line and "failed:" in line:
+                    reason = line.split("failed:", 1)[1].split(" (qgc.")[0].strip(' "')
+                    count("TCP 超时 (Socket operation timed out)" if reason == "Socket operation timed out" else "TCP " + reason, ref)
+            if active and network and pid in cloud_source and "gst_rtsp_connection" in line and "Could not connect to " + cloud in line:
+                reason = line.split("Could not connect to " + cloud, 1)[1].split(" (qgc.")[0].strip(": ")
+                count("RTSP " + reason, ref)
+                groups[cloud_source[pid]]["connect_error"] = f"{reason}  [{ref}]"
+            if active and change:
                 switches.append(f"{time}  {line[change.start():].strip()[:185]}  [{ref}]")
+                if re.search(r"Flight controller heartbeat on [\"']?cellular\b", line):
+                    count("飞控心跳确认", ref)
+                elif "4G candidate rejected" in line:
+                    count("候选链路未通过", ref)
+                elif "4G candidate confirmed" in line:
+                    count("候选链路通过", ref)
             if not event:
                 continue
-            # A line without the source URI and generation is evidence only
-            # in the indexes. Two simultaneous receivers can share a PID.
+            # Group video stages by URI and generation. TCP and GStreamer
+            # connection errors above use their explicit destination address.
             uri = address.search(line, event.end())
             gen = generation.search(line, event.end())
             if not uri or uri.group() not in profiles or not gen:
                 continue
             key = (pid, profiles[uri.group()], gen.group(1))
-            group = groups.setdefault(key, {"first": time, "events": {}, "errors": [], "last": {}})
             tag = event.group()
             detail = line[gen.end():].strip()
             if tag in samples or tag == "FPV_SOURCE":
@@ -535,12 +609,23 @@ for path in files:
                 values["codecProfile"] = values.pop("profile", "")
                 values.update(time=time, profile=key[1], pid=pid, generation=key[2], tag=tag, source=ref)
                 stats.writerow(values)
-                if tag in samples:
-                    # Session ids distinguish audio/video. SSRCs in a session
-                    # can change on the server, so keep their samples separate.
-                    track = (tag, values.get("session"), values.get("ssrc"), values.get("stage"))
-                    group["last"][track] = (values, f"{time}  {detail[:440]}  [{ref}]")
-                    continue
+            if not active:
+                continue
+            if key[1] == "4G":
+                first_4g = first_4g or time[:8]
+                last_4g = time[:8]
+            if tag in ("RTSP_PIPELINE_START", "FPV_SOURCE"):
+                if key[1] == "4G":
+                    cloud_source[pid] = key
+                else:
+                    cloud_source.pop(pid, None)
+            group = groups.setdefault(key, {"first": time, "events": {}, "errors": [], "last": {}})
+            if tag in samples:
+                # Session ids distinguish audio/video. SSRCs in a session
+                # can change on the server, so keep their samples separate.
+                track = (tag, values.get("session"), values.get("ssrc"), values.get("stage"))
+                group["last"][track] = (values, f"{time}  {detail[:440]}  [{ref}]")
+                continue
             if tag in errors:
                 group["errors"].append(f"{time}  {tag} {detail[:660]}  [{ref}]")
             else:
@@ -552,11 +637,76 @@ for path in files:
 stats_file.close()
 for out in indexes.values():
     out.close()
-summary = ["A8 Mini | local → 4G → local", "链路选择、地址应用与飞控心跳"]
+
+# Route lookups during USB restoration can precede the polled USB marker.
+# Restrict route samples to the first through last observed 4G events.
+routes, neighbors = Counter(), Counter()
+sockets = {62154: Counter(), 52154: Counter()}
+remote = IPv4Address(cloud).packed[::-1].hex().upper()
+uid = next((m[1] for m in (re.search(r"\buserId=(\d+)", line) for line in lines("package.txt")) if m), None)
+for name in ("network-stats.txt", "socket-queues.txt"):
+    active = tcp = False
+    for line in lines(name):
+        if line.startswith(("NET_SAMPLE ", "SOCKET_SAMPLE ")):
+            wall = re.search(r"wall=\S+T(\d\d:\d\d:\d\d)", line)
+            active = bool(wall and in_test(wall[1]))
+            if active and name == "network-stats.txt" and first_4g:
+                active = between(wall[1], first_4g, last_4g)
+            gateways = set()
+            tcp = False
+        elif active and line.startswith(("ROUTE " + cloud + " ", "APP_ROUTE " + cloud + " ")):
+            source, _, detail = line.strip().partition(" " + cloud + " ")
+            if not detail:
+                continue
+            routes[("QGC UID" if source == "APP_ROUTE" else "ADB", detail)] += 1
+            gateway = re.search(r"\bvia (\S+) dev (\S+)", detail)
+            if gateway:
+                gateways.add(gateway.groups())
+        elif active and line.startswith("NEIGH "):
+            parts = line.split()
+            if len(parts) == 4 and (parts[1], parts[2]) in gateways:
+                neighbors[" ".join(parts[1:])] += 1
+        elif active and line.startswith("Uid:") and len(line.split()) >= 2:
+            uid = line.split()[1]
+        elif active and line.startswith("PROC_BEGIN "):
+            tcp = "path=/proc/net/tcp" in line
+        elif active and tcp:
+            # /proc/net/tcp{,6} stores IPv4 and IPv4-mapped addresses in host byte order.
+            fields_tcp = line.split()
+            if len(fields_tcp) < 8 or fields_tcp[7] != uid:
+                continue
+            addr, _, port = fields_tcp[2].upper().partition(":")
+            if addr not in (remote, "0000000000000000FFFF0000" + remote) or not re.fullmatch("[0-9A-F]{4}", port):
+                continue
+            if int(port, 16) not in sockets:
+                continue
+            src = fields_tcp[1].split(":")[0][-8:]
+            state = {"01": "ESTABLISHED", "02": "SYN_SENT"}.get(fields_tcp[3], "state=" + fields_tcp[3])
+            if re.fullmatch("[0-9A-Fa-f]{8}", src):
+                sockets[int(port, 16)][f"{IPv4Address(bytes.fromhex(src)[::-1])} {state}"] += 1
+
+summary = ["A8 Mini | local → 4G → local", "4G 网络诊断  " + cloud]
+summary.append("仅统计 USB 断开区间  " + "、".join(a + "–" + (b or "结束") for a, b in windows)
+               if windows else "缺少 USB 断开标记，以下按全时段统计，包含 USB 插拔影响。")
+if first_4g:
+    summary.append(f"  4G 事件区间  {first_4g}–{last_4g}")
+for (source, route), n in routes.most_common(6):
+    summary.append(f"  路由 {source}  {route}  ×{n}")
+for neighbor, n in neighbors.most_common(6):
+    summary.append(f"  网关邻居  {neighbor}  ×{n}")
+video = [g["events"] for (_, profile, _), g in groups.items() if profile == "4G"]
+for port, label in ((62154, "数传 TCP"), (52154, "图传 RTSP")):
+    items = [f"{k} ×{n} [{first_ref[k]}]" for k, n in counts.items() if k.startswith("RTSP ") == (port == 52154)]
+    if port == 52154 and video:
+        items.insert(0, f"有视频事件的拉流 {len(video)} 次，取得 SDP {sum('取得 SDP' in v for v in video)} 次，首帧到达 sink {sum('首帧到达 sink' in v for v in video)} 次")
+    summary.append(f"  {label} {port}  " + ("，".join(items) or "未记录连接事件"))
+    if sockets[port]:
+        summary.append("    QGC 套接字采样  " + "，".join(f"{key} ×{n}" for key, n in sockets[port].items()))
+summary.append("\n链路选择、地址应用与飞控心跳")
 summary.extend(switches or ["未记录链路切换标记，请核对 APK、采集时段及 fpv-timeline.txt。"])
-if not any(key[1] == "4G" for key in groups):
-    summary.append("未找到带 4G 地址和重连编号的视频事件。先核对第一路地址、RTSP 启动及日志覆盖。")
-if not any("RTSP 缓冲" in group["events"] for group in groups.values()):
+if not video:
+    summary.append("未记录带 4G 地址和重连编号的视频事件，不能判定 4G 图传结果。")
+if video and not any("RTSP 缓冲" in events_seen for events_seen in video):
     summary.append("未检测到 FPV_SOURCE。核对新版 APK、视频地址、日志开关及采集时段。")
 for (pid, profile, gen), group in groups.items():
     summary.append(f"\n{group['first']}  {profile}  PID {pid}  generation {gen}")
@@ -594,6 +744,8 @@ for (pid, profile, gen), group in groups.items():
         hint = "核对 RTP 数据到达、丢包、解包和关键帧。"
     elif "取得 SDP" in found:
         hint = "已收到会话描述，核对 SETUP 的 Transport、PLAY 应答、RTP 回传和采样覆盖。"
+    elif "connect_error" in group:
+        hint = "RTSP 建连失败  " + group["connect_error"]
     else:
         hint = "核对 RTSP 连接、DESCRIBE、SETUP 的 Transport、PLAY 和 RTP 入流。"
     summary.append("  " + hint)
@@ -764,6 +916,9 @@ PROFILE=$4
 PERIOD=5
 if [ "$PROFILE" = fpv ]; then PERIOD=2; fi
 PACKAGE=org.mavlink.qgroundcontrol
+if [ "$PROFILE" = fpv ]; then
+    QGC_UID=$(awk -F= '/^[[:space:]]*userId=[0-9]+$/ {print $2; exit}' "$CAP/package.txt" 2>/dev/null)
+fi
 printf '%s\n' "$$" > "$CAP/recorder.pid"
 sed 's/.*) //' "/proc/$$/stat" | awk '{print $20}' > "$CAP/recorder.ticks"
 START=$(cut -d. -f1 /proc/uptime)
@@ -797,6 +952,13 @@ sample_network() {
         for HOST in 119.45.168.211 192.168.144.25 192.168.144.125; do
             printf 'ROUTE %s ' "$HOST"; ip route get "$HOST"
         done
+        # Android selects routes by UID. Inspect routing and neighbor tables
+        # locally, without opening a second TCP connection to either service.
+        if [ -n "$QGC_UID" ]; then
+            printf 'APP_ROUTE 119.45.168.211 '
+            ip route get 119.45.168.211 uid "$QGC_UID" 2>&1
+        fi
+        ip -4 neigh show | awk '$2 == "dev" {print "NEIGH", $1, $3, $NF}'
     fi
     APP_PIDS=$(pidof "$PACKAGE" 2>/dev/null || true)
     if [ -z "$APP_PIDS" ]; then printf 'APP_UNAVAILABLE package=%s reason=no_pid\n' "$PACKAGE"; fi

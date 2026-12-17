@@ -43,6 +43,7 @@
         <file alias="QGroundControl/FlightDisplay/FlyViewToolStripActionList.qml">src/FlightDisplay/FlyViewToolStripActionList.qml</file>
         <file alias="QGroundControl/FlightDisplay/FlyViewTopRightColumnLayout.qml">src/FlightDisplay/FlyViewTopRightColumnLayout.qml</file>
         <file alias="QGroundControl/FlightDisplay/FlyViewLinkSettings.qml">src/FlightDisplay/FlyViewLinkSettings.qml</file>
+        <file alias="QGroundControl/FlightDisplay/WeakSignalPrompt.qml">src/FlightDisplay/WeakSignalPrompt.qml</file>
         <file alias="QGroundControl/FlightDisplay/GimbalCameraControl.qml">src/FlightDisplay/GimbalCameraControl.qml</file>
         <file alias="QGroundControl/FlightDisplay/CameraControlIcon.qml">src/FlightDisplay/CameraControlIcon.qml</file>
         <file alias="QGroundControl/FlightDisplay/CameraControlButton.qml">src/FlightDisplay/CameraControlButton.qml</file>

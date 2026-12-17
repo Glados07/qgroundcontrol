@@ -277,7 +277,7 @@ Item {
     toolbar = root.findChild(QQuickItem, "toolbarLoader").property("item")
     indicator = find_item(root, "uniRcLinkIndicator")
     assert indicator, ("Production toolbar must include the UniRC indicator", WARNINGS)
-    strength = find_item(root, "uniRcToolbarStrength")
+    toolbar_quality = find_item(root, "uniRcToolbarQuality")
     icon = find_item(root, "uniRcToolbarSignalIcon")
     touch_area = find_item(root, "uniRcLinkTouchArea")
     indicator_width = indicator.width()
@@ -382,12 +382,12 @@ Item {
             quality = (level + 2) % 3
             controller.status.update(percent, quality)
             settle()
-            assert strength.property("text") == f"{percent}%"
+            assert toolbar_quality.property("text") == str(controller.status.raw_quality)
             assert abs(indicator.width() - indicator_width) < 1, "Signal changes must not move neighboring indicators"
-            assert icon.property("level") == level and icon.property("available")
+            assert icon.property("level") == (1, 3, 5)[quality] and icon.property("available")
             expected_colors = (("#bd3e43", "#f27e82"), ("#a66309", "#efb957"), ("#087f73", "#49d7bd"))
-            band = 0 if level <= 1 else 1 if level <= 3 else 2
-            assert icon.property("signalColor").name() == expected_colors[band][0 if light else 1]
+            assert icon.property("signalColor").name() == expected_colors[quality][0 if light else 1]
+            assert toolbar_quality.property("color") == icon.property("signalColor")
             click()
             detail_strength = window.page.findChild(QQuickItem, "uniRcDetailStrength").property("text")
             assert detail_strength == f"{percent}%", (percent, detail_strength, window.page.property("available"), WARNINGS)
@@ -401,16 +401,22 @@ Item {
             quality = 2 if raw_quality >= 10 else 1 if raw_quality >= 5 else 0
             controller.status.update(100, quality, raw_quality=raw_quality)
             settle()
+            assert toolbar_quality.property("text") == str(raw_quality)
+            assert toolbar_quality.property("contentWidth") <= toolbar_quality.width() + 1
+            assert abs(indicator.width() - indicator_width) < 1
+            assert icon.property("level") == (1, 3, 5)[quality]
+            assert toolbar_quality.property("color") == detail_quality.property("color")
             assert detail_quality.property("text") == f'{("弱", "中", "强")[quality]}（{raw_quality}）'
             assert window.opened_count == opened_count and abs(window.page.width() - drawer_width) < 1
             check_bounds()
         controller.status.update(100, 2, False)  # stale values must not leak to the UI
         settle()
-        assert strength.property("text") == "--" and not icon.property("available")
+        assert toolbar_quality.property("text") == "--" and not icon.property("available")
+        assert icon.property("level") == 0
         assert window.page.findChild(QQuickItem, "uniRcDetailStrength").property("text") == "未获取"
         assert window.page.findChild(QQuickItem, "uniRcDetailQuality").property("text") == "未获取"
         assert view.grabWindow().save(str(OUTPUT / f"{'light' if light else 'dark'}-unknown.png"))
-    print("PASS: strength levels, live signed quality values/tier boundaries, stale state, real drawer click and translations")
+    print("PASS: signed toolbar quality and bars, drawer strength and quality, stale state, real clicks and translations")
 
     def check_gimbal_position():
         gimbal_item = find_item(root, "gimbalIndicator")
@@ -469,7 +475,7 @@ Item {
     manager.changed.emit()
     settle()
     indicator = find_item(root, "uniRcLinkIndicator")
-    strength = find_item(root, "uniRcToolbarStrength")
+    toolbar_quality = find_item(root, "uniRcToolbarQuality")
     icon = find_item(root, "uniRcToolbarSignalIcon")
     touch_area = find_item(root, "uniRcLinkTouchArea")
     assert indicator and indicator.isVisible()
@@ -494,6 +500,8 @@ Item {
         controller.status.update(100, 0, raw_quality=-15)
         settle()
         check_bounds()
+        assert toolbar_quality.property("text") == "-15" and icon.property("level") == 1
+        assert toolbar_quality.property("contentWidth") <= toolbar_quality.width() + 1
         assert window.page.findChild(QQuickItem, "uniRcDetailQuality").property("text") == "弱（-15）"
         assert view.grabWindow().save(str(OUTPUT / f"narrow-negative-{'light' if light else 'dark'}.png"))
         controller.status.update(100, 2, False)

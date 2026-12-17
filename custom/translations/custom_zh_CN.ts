@@ -1584,6 +1584,10 @@
 <context>
     <name>UniRcLinkIndicator</name>
     <message>
+        <source>Air link quality</source>
+        <translation>图传质量</translation>
+    </message>
+    <message>
         <source>Air link</source>
         <translation>图传</translation>
     </message>
@@ -2359,6 +2363,14 @@
 <context>
     <name>FlyViewLinkSettings</name>
     <message>
+        <source>4G RC rate</source>
+        <translation>4G 遥控帧率</translation>
+    </message>
+    <message>
+        <source>Video quality threshold</source>
+        <translation>图传质量阈值</translation>
+    </message>
+    <message>
         <source>Communication link</source>
         <translation>通信链路</translation>
     </message>
@@ -2404,7 +2416,50 @@
     </message>
 </context>
 <context>
+    <name>WeakSignalPrompt</name>
+    <message>
+        <source>The current link signal is weak. Switch to 4G?</source>
+        <translation>当前通信链路信号较弱，是否切换至4G通信链路？</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>取消</translation>
+    </message>
+    <message>
+        <source>Confirm</source>
+        <translation>确认</translation>
+    </message>
+</context>
+<context>
     <name>FlyViewLinkController</name>
+    <message>
+        <source>Switch failed</source>
+        <translation>切换失败</translation>
+    </message>
+    <message>
+        <source>Connecting to the 4G server</source>
+        <translation>正在连接 4G 服务器</translation>
+    </message>
+    <message>
+        <source>4G connected, waiting for flight controller heartbeat</source>
+        <translation>4G 数传端口已连接，等待飞控心跳</translation>
+    </message>
+    <message>
+        <source>4G connection failed. Check the ground station's Internet access and server port 62154.</source>
+        <translation>4G 连接失败，请检查地面站公网连接和服务器端口 62154</translation>
+    </message>
+    <message>
+        <source>4G server disconnected before the flight controller heartbeat</source>
+        <translation>4G 服务器已断开，未收到飞控心跳</translation>
+    </message>
+    <message>
+        <source>No 4G flight controller heartbeat within 15 seconds</source>
+        <translation>4G 数传在 15 秒内未收到飞控心跳</translation>
+    </message>
+    <message>
+        <source>4G flight controller identity does not match local</source>
+        <translation>4G 飞控身份与 local 不一致</translation>
+    </message>
     <message>
         <source>Port 14550 is used by another automatic UDP connection</source>
         <translation>其他自动 UDP 链路正在使用端口 14550</translation>

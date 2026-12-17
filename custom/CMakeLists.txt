@@ -366,6 +366,10 @@ set_source_files_properties(
     src/FlightDisplay/FlyViewLinkSettings.qml
     PROPERTIES QT_RESOURCE_ALIAS FlyViewLinkSettings.qml
 )
+set_source_files_properties(
+    src/FlightDisplay/WeakSignalPrompt.qml
+    PROPERTIES QT_RESOURCE_ALIAS WeakSignalPrompt.qml
+)
 qt_add_qml_module(CustomFlightDisplayModule
     URI Custom.FlightDisplay
     VERSION 1.0
@@ -380,6 +384,7 @@ qt_add_qml_module(CustomFlightDisplayModule
         src/FlightDisplay/CameraControlIcon.qml
         src/FlightDisplay/CameraControlToolTip.qml
         src/FlightDisplay/FlyViewLinkSettings.qml
+        src/FlightDisplay/WeakSignalPrompt.qml
     NO_PLUGIN
 )
 
@@ -449,10 +454,11 @@ set_source_files_properties(
     PROPERTIES HEADER_FILE_ONLY TRUE
 )
 
-# Flight-view profile sockets pin their configured peer and complete failed
-# connection teardown. Keep the native UDP declarations/moc for all links.
+# Flight-view links use a fixed UDP peer and a cancellable cellular TCP handshake.
+# Both transports use the native declarations and moc.
 set_source_files_properties(
     "${CMAKE_SOURCE_DIR}/src/Comms/UDPLink.cc"
+    "${CMAKE_SOURCE_DIR}/src/Comms/TCPLink.cc"
     DIRECTORY "${CMAKE_SOURCE_DIR}"
     PROPERTIES HEADER_FILE_ONLY TRUE
 )
@@ -655,10 +661,29 @@ if(QGC_BUILD_TESTING AND NOT ANDROID AND NOT IOS)
     )
     target_link_libraries(UDPFixedPeerTest PRIVATE Qt6::Core Qt6::Network Qt6::Test)
     add_test(NAME UDPFixedPeerTest COMMAND $<TARGET_FILE:UDPFixedPeerTest>)
+
+    qt_add_executable(TCPHandshakeTest
+        test/Comms/TCPHandshakeTest.cc
+        test/Comms/UDPStubs/TransportBases.cc
+        src/Comms/TCPLink.cc
+        ${CMAKE_SOURCE_DIR}/src/Comms/TCPLink.h
+        ${CMAKE_SOURCE_DIR}/src/Comms/LinkConfiguration.h
+        ${CMAKE_SOURCE_DIR}/src/Comms/LinkInterface.h
+    )
+    target_include_directories(TCPHandshakeTest BEFORE PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/test/Comms/UDPStubs
+        ${CMAKE_SOURCE_DIR}/src/Comms
+    )
+    target_precompile_headers(TCPHandshakeTest PRIVATE
+        <memory> <limits> <QtCore/QSet> <QtCore/QElapsedTimer>
+    )
+    target_link_libraries(TCPHandshakeTest PRIVATE Qt6::Core Qt6::Network Qt6::Test)
+    add_test(NAME TCPHandshakeTest COMMAND $<TARGET_FILE:TCPHandshakeTest>)
     add_custom_target(check_flyview_link
         COMMAND $<TARGET_FILE:FlyViewLinkControllerTest>
         COMMAND $<TARGET_FILE:UDPFixedPeerTest>
-        DEPENDS FlyViewLinkControllerTest UDPFixedPeerTest
+        COMMAND $<TARGET_FILE:TCPHandshakeTest>
+        DEPENDS FlyViewLinkControllerTest UDPFixedPeerTest TCPHandshakeTest
         USES_TERMINAL
     )
 

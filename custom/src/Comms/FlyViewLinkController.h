@@ -18,23 +18,34 @@ class FlyViewLinkController : public QObject
     Q_OBJECT
     Q_PROPERTY(QString selectedProfile READ selectedProfile NOTIFY stateChanged)
     Q_PROPERTY(bool switching READ switching NOTIFY stateChanged)
+    Q_PROPERTY(bool switchFailed READ switchFailed NOTIFY stateChanged)
     Q_PROPERTY(bool connected READ connected NOTIFY stateChanged)
     Q_PROPERTY(QString statusText READ statusText NOTIFY stateChanged)
     Q_PROPERTY(QString videoUrl READ videoUrl NOTIFY stateChanged)
     Q_PROPERTY(QString communicationEndpoint READ communicationEndpoint NOTIFY stateChanged)
     Q_PROPERTY(bool cellularControlReady READ cellularControlReady NOTIFY stateChanged)
+    Q_PROPERTY(int overrideRateHz READ overrideRateHz WRITE setOverrideRateHz NOTIFY overrideRateHzChanged)
+    Q_PROPERTY(int qualityThreshold READ qualityThreshold WRITE setQualityThreshold NOTIFY qualityThresholdChanged)
+    Q_PROPERTY(bool weakSignalPromptVisible READ weakSignalPromptVisible NOTIFY weakSignalPromptChanged)
 
 public:
     explicit FlyViewLinkController(UniRcLinkStatus* linkStatus = nullptr, QObject* parent = nullptr);
     ~FlyViewLinkController() override;
 
     QString selectedProfile() const { return _selectedProfile; }
-    bool switching() const { return _switching; }
+    bool switching() const { return _switching || _candidate != nullptr; }
     bool connected() const { return _connected; }
-    QString statusText() const { return _statusText; }
+    QString statusText() const;
+    bool switchFailed() const { return !_candidate && !_switchNotice.isEmpty(); }
     QString videoUrl() const;
     QString communicationEndpoint() const;
     bool cellularControlReady() const { return _cellularControlReady; }
+    int overrideRateHz() const { return _overrideRateHz; }
+    void setOverrideRateHz(int rate);
+    int qualityThreshold() const { return _qualityThreshold; }
+    void setQualityThreshold(int threshold);
+    bool weakSignalPromptVisible() const { return _weakSignalPromptVisible; }
+    Q_INVOKABLE void respondToWeakSignal(bool confirmed);
     SharedLinkInterfacePtr currentLink() const { return _link; }
     int targetSystemId() const { return _targetSystemId; }
     int targetComponentId() const { return _targetComponentId; }
@@ -46,15 +57,22 @@ signals:
     /// Direct listeners release the old RC override before its link is closed.
     void overrideRouteAboutToChange();
     void stateChanged();
+    void overrideRateHzChanged(int rate);
+    void qualityThresholdChanged(int threshold);
+    void weakSignalPromptChanged();
 
 private:
     friend class FlyViewLinkControllerTest;
-    enum class Phase { Idle, Closing, Connecting };
+    enum class Phase { Idle, Closing, Connecting, RetiringLocal };
 
     static QString _profileForLink(const SharedLinkInterfacePtr& link);
     static bool _isDefaultLocalAutoLink(const SharedLinkInterfacePtr& link);
-    bool _selectProfile(const QString& profile, int expectedSystemId);
-    void _checkLocalFailover();
+    void _startCellularCandidate();
+    void _discardCandidate(const QString& notice);
+    void _confirmCandidate(int systemId);
+    void _closeProfileLinks();
+    void _checkSignalQuality();
+    void _setWeakSignalPrompt(bool visible);
     void _adoptAvailableLink();
     void _attachLink(const SharedLinkInterfacePtr& link);
     void _createSelectedLink();
@@ -62,13 +80,20 @@ private:
     void _checkState();
     void _updateControlRoute();
     void _applyVideoProfile(bool enableStream);
-    void _setDisconnected(const QString& status);
+    void _setDisconnected(const QString& status, bool failedSwitch = false);
     void _fail(const QString& status);
     void _suspendDefaultLocalAutoConnect();
     void _restoreDefaultLocalAutoConnect();
 
     QString _selectedProfile = QStringLiteral("local");
     QString _statusText;
+    QString _switchNotice;
+    SharedLinkInterfacePtr _candidate;
+    QElapsedTimer _candidateElapsed;
+    int _overrideRateHz;
+    int _qualityThreshold = 4;
+    bool _weakSignalPromptVisible = false;
+    bool _weakSignalHandled = false;
     QPointer<UniRcLinkStatus> _linkStatus;
     SharedLinkInterfacePtr _link;
     QList<SharedLinkInterfacePtr> _closingLinks;
@@ -79,7 +104,6 @@ private:
     int _targetSystemId = 0;
     int _targetComponentId = 0;
     int _localSessionSystemId = 0;
-    int _expectedCellularSystemId = 0;
     bool _selectionMade = false;
     bool _switching = false;
     bool _connected = false;
@@ -94,5 +118,4 @@ private:
     static constexpr int _disconnectTimeoutMs = 5000;
     static constexpr int _connectTimeoutMs = 15000;
     static constexpr int _heartbeatTimeoutMs = 4000;
-    static constexpr int _weakSignalPercent = 20;
 };

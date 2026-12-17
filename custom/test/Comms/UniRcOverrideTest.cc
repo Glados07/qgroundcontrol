@@ -44,6 +44,10 @@ class UniRcOverrideTest : public QObject
 private slots:
     void init() { std::memset(m_mavlink_status, 0, sizeof(m_mavlink_status)); }
     void policyFreshnessAndRate();
+    void selectableFrameRates_data();
+    void selectableFrameRates();
+    void rateChangeUsesLastOutputAndRespectsExpiry();
+    void liveRateChangeKeepsRouteAndLatestSample();
     void invalidSampleReleasesAllOwnedChannels();
     void onlyReadyRouteSendsAndUsesMavlink2();
     void changingTargetReleasesOldAndWaitsForFreshInput();
@@ -57,6 +61,8 @@ private slots:
 void UniRcOverrideTest::policyFreshnessAndRate()
 {
     UniRcOverridePolicy policy;
+    QCOMPARE(policy.periodMs(), 50);
+    QCOMPARE(policy.nextWakeupMs(0), 0);
     UniRcOverridePolicy::Input values{};
     values.fill(1500);
     QVERIFY(!policy.update(values, 0));
@@ -79,6 +85,110 @@ void UniRcOverrideTest::policyFreshnessAndRate()
     QCOMPARE(policy.poll(450), UniRcOverridePolicy::Action::None);
     QVERIFY(policy.update(values, 500));
     QCOMPARE(policy.poll(499), UniRcOverridePolicy::Action::None);
+}
+
+void UniRcOverrideTest::selectableFrameRates_data()
+{
+    QTest::addColumn<int>("hz");
+    QTest::addColumn<int>("periodMs");
+    QTest::newRow("5 Hz") << 5 << 200;
+    QTest::newRow("10 Hz") << 10 << 100;
+    QTest::newRow("20 Hz") << 20 << 50;
+    QTest::newRow("50 Hz") << 50 << 20;
+}
+
+void UniRcOverrideTest::selectableFrameRates()
+{
+    QFETCH(int, hz);
+    QFETCH(int, periodMs);
+    UniRcOverridePolicy policy;
+    policy.setFrameRateHz(hz);
+    QCOMPARE(policy.periodMs(), periodMs);
+    policy.setEnabled(true);
+    UniRcOverridePolicy::Input values{};
+    int sends = 0;
+    // Simulate a 20 Hz SDK and the independent single-shot sender for one second.
+    int wake = 0;
+    for (int ms = 0; ms < 1000; ++ms) {
+        if (ms % 50 == 0) {
+            values.fill(1000 + ms);
+            QVERIFY(policy.update(values, ms));
+        } else if (ms != wake) {
+            continue;
+        }
+        if (ms % periodMs == 0) {
+            QCOMPARE(policy.poll(ms), UniRcOverridePolicy::Action::Channels);
+            const auto packet = policy.packet(42, 1, false);
+            QCOMPARE(packet.chan1_raw, uint16_t(1000 + ms / 50 * 50));
+            ++sends;
+        }
+        QCOMPARE(policy.poll(ms), UniRcOverridePolicy::Action::None);
+        wake = ms + policy.nextWakeupMs(ms);
+        QCOMPARE(wake, (ms / periodMs + 1) * periodMs);
+    }
+    QCOMPARE(sends, hz);
+}
+
+void UniRcOverrideTest::rateChangeUsesLastOutputAndRespectsExpiry()
+{
+    UniRcOverridePolicy policy;
+    UniRcOverridePolicy::Input values{};
+    values.fill(1500);
+    policy.setEnabled(true);
+    QVERIFY(policy.update(values, 0));
+    QCOMPARE(policy.poll(0), UniRcOverridePolicy::Action::Channels);
+    QVERIFY(policy.setFrameRateHz(50));
+    QCOMPARE(policy.nextWakeupMs(10), 10);
+    QCOMPARE(policy.poll(19), UniRcOverridePolicy::Action::None);
+    QCOMPARE(policy.poll(20), UniRcOverridePolicy::Action::Channels);
+    // A late wake sends only one latest frame and starts a new period.
+    QCOMPARE(policy.poll(105), UniRcOverridePolicy::Action::Channels);
+    QCOMPARE(policy.poll(106), UniRcOverridePolicy::Action::None);
+    QCOMPARE(policy.nextWakeupMs(106), 19);
+    QVERIFY(policy.setFrameRateHz(5));
+    for (int hz : {-1, 0, 1, 15, 25, 51}) QVERIFY(!policy.setFrameRateHz(hz));
+    QCOMPARE(policy.periodMs(), 200);
+    QCOMPARE(policy.poll(304), UniRcOverridePolicy::Action::None);
+    QCOMPARE(policy.poll(305), UniRcOverridePolicy::Action::Channels);
+    QCOMPARE(policy.nextWakeupMs(305), 45);
+    QVERIFY(policy.setFrameRateHz(50));
+    QCOMPARE(policy.poll(350), UniRcOverridePolicy::Action::Release);
+    QCOMPARE(policy.nextWakeupMs(350), 0);
+    QCOMPARE(policy.poll(351), UniRcOverridePolicy::Action::None);
+}
+
+void UniRcOverrideTest::liveRateChangeKeepsRouteAndLatestSample()
+{
+    UniRcOverrideController controller;
+    setApplicationActive(true);
+    auto link = std::make_shared<LinkInterface>();
+    controller.setFrameRateHz(5);
+    controller.setRoute(link, 42, 1, true);
+    QVERIFY(link->writes.isEmpty());
+    controller.updateChannels(sample(1100));
+    QCOMPARE(link->writes.size(), 1);
+    QTest::qSleep(60);
+    controller.updateChannels(sample(1600));
+    QCOMPARE(link->writes.size(), 1);
+    controller.setFrameRateHz(50);
+    QCOMPARE(link->writes.size(), 2);
+    QVERIFY(controller.forwarding());
+    QTRY_VERIFY_WITH_TIMEOUT(link->writes.size() >= 4, 250);
+    mavlink_message_t message{};
+    mavlink_rc_channels_override_t packet{};
+    for (int i = 1; i < link->writes.size(); ++i) {
+        QVERIFY(decode(link->writes.at(i), message, packet));
+        QCOMPARE(packet.chan1_raw, uint16_t(1600));
+    }
+    controller.setFrameRateHz(5);
+    controller.invalidateChannels();
+    QVERIFY(!controller.forwarding());
+    QVERIFY(decode(link->writes.last(), message, packet));
+    QCOMPARE(packet.chan1_raw, uint16_t(0));
+    const auto count = link->writes.size();
+    controller.setFrameRateHz(50);
+    QTest::qWait(65);
+    QCOMPARE(link->writes.size(), count);
 }
 
 void UniRcOverrideTest::invalidSampleReleasesAllOwnedChannels()
@@ -270,8 +380,8 @@ void UniRcOverrideTest::ch15ChangesOnlySendRawOverrides()
     auto values = sample();
     int expectedWrites = 0;
     for (const int pwm : {1700, 1200, 1500, 1700, 1200, 1700}) {
-        // Advance past the rate limiter without running the periodic timer.
-        if (expectedWrites) QTest::qSleep(UniRcOverridePolicy::PeriodMs + 1);
+        // Advance past the rate limiter without processing the timer event.
+        if (expectedWrites) QTest::qSleep(1000 / UniRcOverridePolicy::DefaultFrameRateHz + 1);
         values[14] = pwm;
         controller.updateChannels(values);
         ++expectedWrites;

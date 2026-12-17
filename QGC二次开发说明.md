@@ -65,7 +65,7 @@
 |  | &emsp;[3.7.1 串口与蓝牙接入](#unirc-interfaces) | 选择 UART2 或蓝牙接口，随应用前后台状态管理连接，供通道订阅和图传查询共用。 |
 |  | &emsp;[3.7.2 SDK 帧与订阅](#unirc-protocol) | 按 CRC16 校验报文，以 20 Hz 订阅通道数据，处理超时重连和退出时的停止订阅。 |
 |  | &emsp;[3.7.3 CH1～CH16 映射](#channel-table) | 逐通道列出数组下标、有效范围、中位区、按钮阈值、首次解锁条件和动作输出。 |
-|  | &emsp;[3.7.4 图传质量与状态](#unirc-video-link) | 从 `0x44` 应答解析信道、速率、强度和质量等级，向工具栏与链路控制器提供有效的信号强度。 |
+|  | &emsp;[3.7.4 图传质量与状态](#unirc-video-link) | 解析 `0x44` 的有符号质量值，说明顶栏数字、信号格、颜色及样本有效期。 |
 |  | &emsp;[3.7.5 遥控与图传源码](#unirc-source-files) | 定位串口和蓝牙接入、SDK 解析、通道动作分发、4G 转发及图传质量显示代码。 |
 | **航向显示** | **[3.8 飞行器与云台双罗盘](#compass)** | 顶部罗盘显示云台相对地理北向的方位角，底部罗盘显示飞行器机头航向。 |
 |  | &emsp;[3.8.1 罗盘显示条件](#compass-display) | 分别控制上下两条罗盘的显示，依据活动设备、数据有效性和视频全屏状态更新可见性。 |
@@ -88,8 +88,8 @@
 |  | &emsp;[3.10.4 测距雷达源码](#radar-source-files) | 定位测距消息解析、方向数据绑定、提示阈值编辑和工具栏告警显示代码。 |
 | **通信链路** | **[3.11 local／4G 与飞控连接](#comms)** | 切换飞控通信链路并同步 A8 视频地址，管理 4G 遥控转发、初始化资源和 USB 串口。 |
 |  | &emsp;[3.11.1 飞控与视频地址](#link-endpoints) | 列出 local 的 UDP 端点、4G 的 TCP 端点、A8 Mini 第一路 RTSP 地址与首次启动配置。 |
-|  | &emsp;[3.11.2 链路切换与接管](#link-routing) | local 失联且 UniRC 图传强度 ≤ 20% 时自动连接 4G，核对原飞控身份后启用遥控转发。 |
-|  | &emsp;[3.11.3 4G 遥控转发](#cellular-override) | 用 `RC_CHANNELS_OVERRIDE`（ID 70）以最高 20 Hz 转发 16 路输入。样本满 350 ms 后停止转发，链路可写时释放通道。 |
+|  | &emsp;[3.11.2 弱信号提示与链路切换](#link-routing) | 图传质量达到设定阈值时询问是否切换。用户确认后验证 4G 数传和飞控身份，再更新第一路视频。 |
+|  | &emsp;[3.11.3 4G 遥控转发](#cellular-override) | 用 `RC_CHANNELS_OVERRIDE`（ID 70）按 5、10、20 或 50 Hz 转发 16 路输入。样本满 350 ms 后停止转发，链路可写时释放通道。 |
 |  | &emsp;[3.11.4 连接进度与资源缓存](#component-metadata) | 列出九个初始化阶段、事件元数据 CRC 校验、翻译文件缓存与强制联网更新开关的行为。 |
 |  | &emsp;[3.11.5 Android USB 串口](#android-usb) | 通过 USB Host 枚举设备、匹配驱动并申请权限，处理串口收发、关闭和重新打开。 |
 | **飞控集成** | **[3.12 PX4 固件插件](#px4)** | 通过自定义固件插件配置可选飞行模式、设备设置页面、工具栏和参数默认值。 |
@@ -181,7 +181,7 @@ custom/
 
 **构建顺序。** 根目录 [CMakeLists.txt](CMakeLists.txt) 先加载 `CustomOptions`，检测到产品目录后加载 `CustomOverrides`。`add_subdirectory(custom)` 在 `add_subdirectory(src)` 之前执行，产品目录据此注册 QML 模块、选择复用的原生源文件，并将产品实现加入应用目标。
 
-**同名实现的选择。** `custom/CMakeLists.txt` 将原生 `UDPLink.cc`、`QGCFileDownload.cc`、`QGCCachedFileDownload.cc`、`ComponentInformationManager.cc`、`ComponentInformationCache.cc` 标记为 `HEADER_FILE_ONLY`。应用使用原生头文件与元对象声明，编译 `custom/src/` 下对应的五个实现。
+**同名实现的选择。** `custom/CMakeLists.txt` 将原生 `UDPLink.cc`、`TCPLink.cc`、`QGCFileDownload.cc`、`QGCCachedFileDownload.cc`、`ComponentInformationManager.cc`、`ComponentInformationCache.cc` 标记为 `HEADER_FILE_ONLY`。应用使用原生头文件与元对象声明，编译 `custom/src/` 下对应的六个实现。
 
 | 构建入口 | 具体作用 |
 |---|---|
@@ -440,13 +440,13 @@ Balsam 依次从 `QGC_VIEWER3D_BALSAM`、应用目录、Qt Kit 的 `bin` 目录�
 
 <a href="docs/assets/custom-development/diagrams/04-android-hardware-decode.svg"><img src="docs/assets/custom-development/diagrams/04-android-hardware-decode.svg" alt="A8 与 Rouke 的 Android 硬件解码路径" width="50%" /></a>
 
-**4G 下的 A8 Mini 视频。** 切换到 4G 时，飞控数传连接 TCP `62154`，第一路视频独立连接 RTSP 服务 `119.45.168.211:52154`。`rtspsrc` 通过 `DESCRIBE` 获取 SDP，按视频轨的 `encoding-name` 识别 H.264 或 H.265。`SETUP` 成功应答的 `Transport` 字段给出 RTP 实际传输方式。UDP 单播使用协商的端口接收 RTP 和 RTCP，TCP 交织传输使用 RTSP 连接中的 `interleaved` 通道。
+**4G 下的 A8 Mini 视频。** 从已连接的 local 切到 4G 时，[通信控制器](#link-routing)在 TCP `62154` 收到目标飞控心跳后更新第一路 RTSP 地址。`rtspsrc` 独立连接 `119.45.168.211:52154`，建立 TCP 控制连接后通过 `DESCRIBE` 获取 SDP，按视频轨的 `encoding-name` 识别 H.264 或 H.265。`SETUP` 成功应答的 `Transport` 字段给出 RTP 实际传输方式。UDP 单播使用协商的端口接收 RTP 和 RTCP，TCP 交织传输使用 RTSP 连接中的 `interleaved` 通道。
 
 **RTP 抖动缓冲。** [FpvRtspProfile.h](custom/src/VideoManager/FpvRtspProfile.h) 统一定义 A8 Mini 的两条地址。接收器每次创建 `rtspsrc` 时，[CustomRtspSource::configure()](custom/src/VideoManager/VideoReceiver/GStreamer/CustomRtspSource.h) 在管线开始播放前按本次 URI 设置 `latency`。抖动缓冲给乱序和晚到的 RTP 包留出等待时间。增大缓冲可能增加画面延迟。
 
 | 拉流地址 | 抖动缓冲 | 生效时机 |
 |---|---:|---|
-| `rtsp://119.45.168.211:52154/main.264` | **200 ms** | 手动或自动切到 4G、手动填写该地址、同一地址断流重连 |
+| `rtsp://119.45.168.211:52154/main.264` | **200 ms** | 在通信页选择 4G 或确认弱信号提示并切换成功、手动填写该地址、同一地址断流重连 |
 | `rtsp://192.168.144.25:8554/main.264` | **25 ms** | local 启动、从 4G 切回 local、本地流重连 |
 | Rouke `rtsp://192.168.144.100:8554/live` 和其他 RTSP 地址 | **25 ms** | 每条管线单独使用接收器默认值 |
 
@@ -1462,7 +1462,7 @@ F0 E0 | JSON长度 LE16 | UTF-8 JSON | 00 | F1 E1
 
 #### 3.7.3 CH1～CH16 输入范围、方向与输出
 
-`_handleChannelPacket()` 先更新 `channelValues` 并发出 `rawChannelsReceived`，再依次处理 Rouke 和 A8。表中数值为 SDK 原始 PWM，数组从 0 开始。应用在前台、4G 路由就绪、16 路均在 `[900,2100]` 且样本未满 350 ms 时，`RC_CHANNELS_OVERRIDE`（ID 70）按最高 20 Hz 转发全部 16 路原值。CH7～CH14 同时用于 QGC 的相机和云台控制。
+`_handleChannelPacket()` 先更新 `channelValues` 并发出 `rawChannelsReceived`，再依次处理 Rouke 和 A8。表中数值为 SDK 原始 PWM，数组从 0 开始。应用在前台、4G 路由就绪、16 路均在 `[900,2100]` 且样本未满 350 ms 时，`RC_CHANNELS_OVERRIDE`（ID 70）按[通信页设定的帧率](#cellular-override)转发全部 16 路原值。CH7～CH14 同时用于 QGC 的相机和云台控制。
 
 | 通道／下标 | 用途 | 输入区间与方向 | 输出与触发条件 |
 |---|---|---|---|
@@ -1500,10 +1500,17 @@ F0 E0 | JSON长度 LE16 | UTF-8 JSON | 00 | F1 E1
 | 0～1 | `video_up`，`uint16` | 原值 ÷ 10，Kbps | 解析为 `videoUpKbps` |
 | 2～3 | `video_down`，`uint16` | 原值 ÷ 10，Mbps | 解析为 `videoDownMbps` |
 | 4 | `channel`，`uint8` | 1～16 | 校验无线信道 |
-| 5～6 | `signal_strength`，`int16` | 0～100% | 工具栏按 `floor(strength / 20)` 显示 0～5 格。[local 自动切换至 4G](#local-failover) 直接比较原始百分比 |
-| 7 | `signal_quality`，按 `int8` 补码解析 | −15～30 | −15～4 为弱，5～9 为中，10～30 为强 |
+| 5～6 | `signal_strength`，`int16` | 0～100% | 展开图传详情页查看信号强度百分比 |
+| 7 | `signal_quality`，按 `int8` 补码解析 | −15～30 | 顶栏实时数值、信号格、质量分档及 [Local 弱信号提示](#link-quality-prompt) |
 
-信道、强度或质量任一越界时丢弃整份应答。`UniRcLinkStatus` 只发布强度、质量及其分档，重复值刷新有效期且不重复通知界面。活动车辆通信正常时，工具栏在云台图标前显示图传入口。0～39% 为红色，40～79% 为橙色，80～100% 为绿色。0～19% 显示红色空心图标和实际百分比，未知或过期时显示灰色空心图标和 `--`。详情页显示强度百分比、质量等级及原值。
+信道、强度或质量任一越界时丢弃整份应答。`UniRcLinkStatus` 以最近一份有效应答为准，重复值也会刷新 3 s 有效期。活动车辆通信正常时，[顶栏图传入口](custom/src/UI/toolbar/UniRcLinkIndicator.qml) 显示质量原值并保留负号。点击后，[详情页](custom/src/QmlControls/UniRcLinkIndicatorPage.qml) 同时显示强度百分比、质量等级和质量原值。
+
+| 质量值 | 顶栏显示 | 质量等级 |
+|---|---|---|
+| −15～4 | 红色 1 格，显示当前值 | 弱 |
+| 5～9 | 橙色 3 格，显示当前值 | 中 |
+| 10～30 | 绿色 5 格，显示当前值 | 强 |
+| 未收到有效应答或样本满 3 s | 灰色空格，显示 `--` | 未获取 |
 
 | 状态属性 | 判断依据 |
 |---|---|
@@ -1511,7 +1518,7 @@ F0 E0 | JSON长度 LE16 | UTF-8 JSON | 00 | F1 E1
 | `sdkRouteActive`、`channelValues` | 当前连接已收到格式正确的 `0x42` 上报时显示最近 16 路原值，否则设置页显示 `--` |
 | `channelInputActive` | A8 的 CH9、CH10 通过范围检查，按钮和变倍是否解锁另行判断 |
 | `UniRcLinkStatus::available` | 当前连接在最近 3 s 内收到有效 `0x44` 应答 |
-| `UniRcLinkStatus::hasFreshSample()` | 当前样本有效且 3 s 到期定时器仍有剩余时间。链路控制器用此条件区分设备上报的 0% 和状态失效后的清零值 |
+| `UniRcLinkStatus::hasFreshSample()` | 当前样本有效且 3 s 到期定时器仍有剩余时间。链路控制器用此条件区分设备上报的 质量值 0 和状态失效后的清零值 |
 | `diagnosticStage`、`diagnosticSummary`、`lastError` | 连接阶段、收发与队列统计、最近错误 |
 
 <a id="unirc-source-files"></a>
@@ -1966,14 +1973,16 @@ A8 未指定参考系时采用 `legacyYawReference=VehicleHeading`、`legacyYawR
 
 #### 3.11.1 飞控连接与视频端点
 
-飞行视图右侧的设置按钮打开 [FlyViewLinkSettings.qml](custom/src/FlightDisplay/FlyViewLinkSettings.qml)。“通信”页选择 local 或 4G，由 `FlyViewLinkController` 调用原生 `LinkManager` 建立飞控连接。“视频”页与“应用设置 → 视频”共用[两路 RTSP 地址](#video-settings)。
+飞行视图右侧的通信天线图标下方显示 **Local** 或 **4G**，文字绑定 `FlyViewLinkController::selectedProfile`。点击图标打开 [FlyViewLinkSettings.qml](custom/src/FlightDisplay/FlyViewLinkSettings.qml)。“通信”页选择链路、遥控帧率与质量阈值。“视频”页与“应用设置 → 视频”共用[两路 RTSP 地址](#video-settings)。
 
 | 方案 | 飞控数传协议与目标 | QGC 连接方式 | 第一路 RTSP 预设地址 | SDK 遥控转发 |
 |---|---|---|---|---|
 | `local` | UDP `192.168.144.125:14550` | 监听 `0.0.0.0:14550` | `rtsp://192.168.144.25:8554/main.264` | 关闭 SDK 遥控转发 |
 | 4G（`cellular`） | TCP `119.45.168.211:62154` | QGC 主动连接，系统分配源端口 | `rtsp://119.45.168.211:52154/main.264` | 控制路由和 SDK 输入就绪后转发 |
 
-**通信和视频页。** 面板从右侧设置按钮向左展开，最大宽度为默认字体像素宽的 46 倍。通信页突出当前方案，底部显示连接结果。视频页分别编辑两路 RTSP 地址。较长地址在未聚焦时省略中间部分，进入编辑时显示完整文本并支持水平滚动。切页或关闭时调用 `finishVideoEdits()` 提交草稿，关闭后释放输入焦点。两页共享竖向导航，正文高度超过[可用显示区域](#pip-camera)时可滚动。
+**4G 网络路径。** 机载 4G 模块把飞控和 FPV 数据送到公网服务器。地面站通过遥控器的联网接口主动连接服务器，数传使用 TCP `62154`，图传使用 RTSP `52154`。遥控器可连接有移动数据的手机热点，或使用自身蜂窝网络。天空端网口与 Wi-Fi 同时在线时，Android 路由决定两个公网连接实际使用的出口。切换测试后可从[采集摘要](#link-diagnostics)核对目标地址的路由、QGC 套接字源地址和连接状态。
+
+**通信和视频页。** 面板从右侧通信图标向左展开，最大宽度为默认字体像素宽的 46 倍。通信页突出当前方案，方案卡片下方显示连接结果和两个下拉设置。视频页分别编辑两路 RTSP 地址。较长地址在未聚焦时省略中间部分，进入编辑时显示完整文本并支持水平滚动。切页或关闭时调用 `finishVideoEdits()` 提交草稿，关闭后释放输入焦点。两页共享竖向导航，正文高度超过[可用显示区域](#pip-camera)时可滚动。
 
 **首次启动。** [CustomPlugin.cc](custom/src/CustomPlugin.cc) 在 `LinkManager` 加载配置前调用 [DefaultCommunicationLinkInstaller.cc](custom/src/Comms/DefaultCommunicationLinkInstaller.cc) 的 `ensureInstalled()`。当 `LinkConfigurations/count` 缺失或为 `0` 时，清空旧的 `Link0`，按表中 local 端点写入一条名为 `local` 的 UDP 配置，设置 `auto=false`、`high_latency=false`、`hostCount=1`、`count=1`。非零或无法解析的 `count` 保持原样。产品将原生自动监听开关 `autoConnectUDP` 的默认值设为 `false`，保存默认连接本身不会启动监听。
 
@@ -1981,44 +1990,62 @@ A8 未指定参考系时采用 `legacyYawReference=VehicleHeading`、`legacyYawR
 
 #### 3.11.2 方案切换与控制路由
 
-<a href="docs/assets/custom-development/diagrams/20-communication-profile.svg"><img src="docs/assets/custom-development/diagrams/20-communication-profile.svg" alt="通信方案自动切换与连接建立" width="50%" /></a>
+<a href="docs/assets/custom-development/diagrams/20-communication-profile.svg"><img src="docs/assets/custom-development/diagrams/20-communication-profile.svg" alt="Local 弱信号提示、用户确认与 4G 连接建立" width="50%" /></a>
 
-**接管已有链路。** 启动时若已保存的第一路地址与 4G 预设完全一致，初选 4G，否则初选 local。首次手动或自动切换前，`_adoptAvailableLink()` 按 `LinkManager` 列表顺序接管第一条匹配的非转发链路。local 匹配指向 `192.168.144.125:14550` 的单目标 UDP 链路或默认 local 自动监听，4G 匹配连接 `119.45.168.211:62154` 的 TCP 链路。接管时只校正两个内置视频地址，保留自定义 URL。接管的 4G 链路可显示飞控连接状态，用户在通信页选择 4G 后才启用遥控转发流程。
+**接管已有链路。** 启动时若已保存的第一路地址与 4G 预设完全一致，初选 4G，否则初选 local。首次选择链路前，`_adoptAvailableLink()` 按 `LinkManager` 列表顺序接管第一条匹配的非转发链路。local 匹配指向 `192.168.144.125:14550` 的单目标 UDP 链路或默认 local 自动监听，4G 匹配连接 `119.45.168.211:62154` 的 TCP 链路。接管时只校正两个内置视频地址，保留自定义 URL。接管的 4G 链路可显示飞控连接状态，用户在通信页选择 4G 后才启用遥控转发流程。
 
-**手动选择。** 通信页的 `local · UDP` 和 `4G · TCP` 按钮调用 `selectProfile()`。控制器检查是否有多目标 UDP 链路包含预设端点，选择 local 时还检查端口 `14550` 是否被其他连接配置占用。有冲突时提示配置冲突并保留原连接。手动或自动切换成功后，再选同一方案会复用连接并恢复该方案的第一路视频地址。
+**手动选择。** 通信页的 `local · UDP` 和 `4G · TCP` 按钮调用 `selectProfile()`。控制器检查是否有多目标 UDP 链路包含预设端点，选择 local 时还检查端口 `14550` 是否被其他连接配置占用。有冲突时保留原连接，界面显示“切换失败”，日志记录冲突配置。切换成功后，再选同一方案会复用连接并恢复该方案的第一路视频地址。
 
-<a id="local-failover"></a>
+<a id="link-quality-prompt"></a>
 
-**local 失联后自动连接 4G**
+**图传质量触发切换提示**
 
-Android 端的 [CustomPlugin](custom/src/CustomPlugin.cc) 将 [UniRC 图传状态](custom/src/Android/UniRcLinkStatus.h) 传给 [FlyViewLinkController](custom/src/Comms/FlyViewLinkController.cc)。收到 local 链路的有效飞控 `HEARTBEAT`（ID 0）后，控制器记录飞控 SYSID。每 250 ms，`_checkLocalFailover()` 在同一次检查中核对以下两个条件。
+[FlyViewLinkController](custom/src/Comms/FlyViewLinkController.cc) 从 [UniRC 图传应答](#unirc-video-link) 读取 `signalQuality`。Local 链路已打开或本次会话已识别飞控时，`_checkSignalQuality()` 在图传状态变化、阈值修改、活动飞控切换时立即检查，另由 250 ms 定时器复核。飞控仍在正常回传心跳时也可以提前提示。
 
-| 条件 | 判定方法 |
+| 条件或操作 | 主视图和通信链路的处理 |
 |---|---|
-| local 已失联 | 此前已建立通信，连续 4 s 未收到该链路的有效飞控心跳，或底层 UDP 连接意外断开。首次等待心跳、手动断开和主动切换方案均不触发自动切换 |
-| 图传强度 ≤ 20% | [UniRC SDK 的 `0x44` 应答](#unirc-video-link) 仍在 3 s 有效期内，偏移 5～6 的 `signal_strength` 为 0～20%。20% 触发，21% 保持 local。偏移 7 的 `signal_quality` 用于质量分档 |
+| 有效质量值 ≤ 阈值 | [WeakSignalPrompt.qml](custom/src/FlightDisplay/WeakSignalPrompt.qml) 在飞行主视图居中显示“当前通信链路信号较弱，是否切换至4G通信链路？”默认阈值为 4，质量为 4 时即触发 |
+| 点击“确认” | `respondToWeakSignal(true)` 调用 `selectProfile("cellular")`，与通信页选择 4G 共用 TCP 连接、心跳确认和视频切换流程 |
+| 点击“取消” | 关闭弹窗，继续使用 Local。同一段弱信号期间只提示一次，仍可在通信页手动选择 4G |
+| 有效质量值 > 阈值 | 关闭尚未处理的提示，重新允许下一次提醒。例如默认阈值下，质量按 4 → 2 → 5 → 4 变化时，在首个和最后一个 4 提示 |
+| 图传样本过期 | 工具栏显示 `--`，保留本次提示的处理状态。已经打开的确认窗口仍可操作 |
+| 正在切换、已选 4G、主动断开 Local 或飞控身份冲突 | 暂停弱信号提醒。回到 Local 后，按当前有效质量值判断 |
 
-两个条件可以先后出现。图传先变弱时，等到 local 失联再检查最新强度。local 先失联时，继续检查后续图传应答，期间若心跳恢复则保持 local。若飞控心跳和图传应答同时中断，图传样本在第 3 秒过期，第 4 秒判定心跳丢失时仍等待新的有效弱信号。
+**通信页的两个下拉设置**
 
-每次 local 失联只发起一次自动切换。控制器调用 `_selectProfile("cellular", systemId)`，按手动切换的流程更新 A8 Mini 第一路视频地址并建立 4G TCP 连接。4G 心跳的 SYSID 须与原 local 飞控一致，COMPID 须为 1。控制路由就绪后，按 [3.11.3](#cellular-override) 转发 16 路遥控输入。图传强度恢复后保持 4G，手动选回 local 并收到飞控心跳后重新启用自动切换。
+| 设置 | 默认值及选项 | 生效方式 |
+|---|---|---|
+| 4G 遥控帧率 | 默认 20 Hz，可选 5、10、20、50 Hz | `overrideRateHzChanged` 连接到 `UniRcOverrideController::setFrameRateHz()`，立即调整 [MAVLink 遥控帧](#cellular-override) 的发送间隔 |
+| 图传质量阈值 | 默认 4，可选 −15～30 共 46 个整数 | `setQualityThreshold()` 保存新值并立即比较当前有效质量值。工具栏颜色采用 [3.7.4](#unirc-video-link) 的固定分档 |
 
-**连接切换与飞控身份确认**
+两个下拉框每次显示三行，可以上下滚动。选中后即写入 [QSettings](#settings-storage)，再次打开 QGC 时恢复上次选择。
 
-| 阶段 | 实现与判定条件 |
+**从 local 切换到 4G**
+
+| 阶段 | 控制器动作 | 通信页与视频 |
+|---|---|---|
+| 建立 TCP 连接 | `_startCellularCandidate()` 通过 `LinkManager` 创建动态 `TCPConfiguration`，向 `119.45.168.211:62154` 发起连接。TCP 握手上限为 5 s | 保留 local 的 UDP 接收及当前视频，通信页仍选中 local，显示正在连接 4G 服务器 |
+| 核对飞控 | 从创建 TCP 链路开始计时，含握手共等待 15 s。`_onMessage()` 只用该 TCP 链路的有效飞控 `HEARTBEAT`（ID 0）确认连接。已知 local 飞控 SYSID 时，4G 心跳的 SYSID 必须匹配 | 握手成功后显示等待飞控心跳。local 心跳独立更新本地连接状态 |
+| 验证失败 | 创建失败、TCP 出错或断开、飞控身份不符、等待心跳超时，调用 `_discardCandidate()` 清理本次 4G 连接 | 保留 local 方案及原视频地址，通信页显示“切换失败”，日志保留详细原因，可再次选择 4G |
+| 验证通过 | `_confirmCandidate()` 复用收到心跳的 TCP 连接，暂停默认 local 自动监听，关闭旧方案链路。进入 `RetiringLocal`，最多等待 5 s 让 `LinkManager` 移除旧连接 | 选中 4G，更新第一路视频为 `rtsp://119.45.168.211:52154/main.264`。旧连接移除后检查遥控转发条件 |
+
+**首次建链与切回 local。** 没有 local 链路时直接选择 4G，或从 4G 切回 local，控制器先通过 `overrideRouteAboutToChange` 释放旧路由的遥控覆盖。`Closing` 阶段关闭匹配的 local UDP、4G TCP、默认 local 自动监听及单独指向 `119.45.168.211:62154` 的旧 UDP 连接，最多等待 5 s。`Connecting` 阶段由 `_createSelectedLink()` 更新第一路视频地址并创建对应的动态连接。等待飞控心跳 15 s 后，已打开的连接继续接收后续上电的飞控心跳。
+
+**飞控身份与遥控转发**
+
+| 判定 | 实现 |
 |---|---|
-| `Closing` | 发出 `overrideRouteAboutToChange`，通过旧路由尝试释放遥控通道。断开匹配的 local UDP、4G TCP、默认 local 自动监听及单独指向 `119.45.168.211:62154` 的 UDP 链路。等待 `LinkManager` 移除它们，达到 `5000 ms` 仍未完成则提示重试 |
-| `Connecting` | `_createSelectedLink()` 先写入第一路 `Video/rtspUrl`，设置 RTSP 来源并启用视频。随后创建动态配置，local 使用 `UDPConfiguration`，4G 使用 `TCPConfiguration`，交给 `LinkManager::createConnectedLink()` 建立数传连接 |
-| 识别飞控 | `MAVLinkProtocol::messageReceived` 向 `_onMessage()` 传递报文。只接受所选链路的 `HEARTBEAT`（ID 0），要求 `sysid > 0`、`compid = MAV_COMP_ID_AUTOPILOT1`（1）、类型非 GCS、`autopilot != MAV_AUTOPILOT_INVALID`。第一个有效心跳确定目标并进入 `Idle`，出现第二个飞控身份则停止控制，需重新选择链路 |
-| 等待与失联 | `_stateTimer` 每 `250 ms` 检查状态。从开始创建连接起 `15000 ms` 内未收到有效心跳则结束界面等待，保留已打开的 socket。已连接后连续 `4000 ms` 没有有效心跳则标记失联并撤销控制路由 |
-| `cellularControlReady` | 手动或自动选择了 `cellular`，`isCellularTcp()` 确认当前链路为非转发 TCP 且对端为 `119.45.168.211:62154`。链路已连接、切换结束、飞控身份唯一。活动 `Vehicle` 的 SYSID 和默认 COMPID 与目标一致，且其 `VehicleLinkManager` 包含该链路 |
+| 有效心跳 | `MAVLinkProtocol::messageReceived` 向 `_onMessage()` 传递 `HEARTBEAT`（ID 0）。要求 `sysid > 0`、`compid = MAV_COMP_ID_AUTOPILOT1`（1）、类型非 GCS、`autopilot != MAV_AUTOPILOT_INVALID` |
+| 已连接飞控失联 | 每 250 ms 检查一次。连续 4 s 未收到有效心跳则标记失联并撤销控制路由。出现第二个飞控身份时停止控制，重新选择链路后再确认身份 |
+| 4G 遥控就绪 | 旧连接已移除，4G 连接有效、飞控身份唯一，活动 `Vehicle` 的 SYSID 和默认 COMPID 与目标一致，且 `VehicleLinkManager` 包含该 TCP 链路。`cellularControlReady` 置为真后按 [3.11.3](#cellular-override) 转发 `RC_CHANNELS_OVERRIDE`（ID 70） |
 
-**4G TCP 收发。** `TCPWorker::connectToHost()` 向 `119.45.168.211:62154` 发起连接，`waitForConnected()` 最长等待 `1000 ms`。成功后在同一 TCP 连接上收发 MAVLink 字节流。飞控在线状态由有效心跳确认。连接失败时，通信页保留套接字返回的错误信息。
+**4G TCP 收发。** 飞行视图创建的 4G 连接将 `customConnectTimeoutMs` 设为 `5000`。`TCPWorker` 在工作线程中异步调用 `connectToHost()`，握手成功后停止计时并通过同一连接收发 MAVLink 字节流。超时、取消或握手失败时关闭套接字并通知 `LinkManager` 清理链路。其他 TCP 配置使用原生的 1 s 连接等待。
 
 **local UDP 收发。** `UDPWorker` 将非空数据报的来源加入 `_sessionTargets`，发送时合并配置目标和本次会话学到的目标，按地址与端口去重。绑定失败时发出断开通知，供 `LinkManager` 清理连接。
 
 默认自动监听若使用 `14550` 且目标为空或正好是 local 端点，切换方案时会暂时关闭该监听，原值保存在 `CustomFlyViewLink/restoreAutoConnectUDP`。正常退出或下次启动时恢复，期间若用户更改开关，则以用户设置为准。方案切换保留第二路 `secondaryRtspUrl`、[A8 SDK](#a8)（默认 `192.168.144.25:37260`）、[Rouke 控制](#rouke)（默认 `192.168.144.110:8888`）和燃料遥测各自的端点。
 
-源码见 [FlyViewLinkController.cc](custom/src/Comms/FlyViewLinkController.cc)、[超时定义](custom/src/Comms/FlyViewLinkController.h)、[TCPLink.cc](src/Comms/TCPLink.cc)、[UDPLink.cc](custom/src/Comms/UDPLink.cc) 和 [LinkManager.cc](src/Comms/LinkManager.cc)。
+源码见 [FlyViewLinkController.cc](custom/src/Comms/FlyViewLinkController.cc)、[超时定义](custom/src/Comms/FlyViewLinkController.h)、[TCPLink.cc](custom/src/Comms/TCPLink.cc)、[UDPLink.cc](custom/src/Comms/UDPLink.cc) 和 [LinkManager.cc](src/Comms/LinkManager.cc)。
 
 <a id="cellular-override"></a>
 
@@ -2026,10 +2053,21 @@ Android 端的 [CustomPlugin](custom/src/CustomPlugin.cc) 将 [UniRC 图传状�
 
 Android 端开启 `uniRcChannelControlEnabled` 后，[UniRcChannelController](custom/src/Android/UniRcChannelController.cc) 通过 Bluetooth 或 UART2 接收 UniRC SDK `0x42` 通道帧。每收到一帧有效数据就发出 `rawChannelsReceived`，数值相同也刷新输入时间。各相机和云台另按 [3.7](#unirc) 的规则处理同一帧数据。
 
+**采样频率与发送频率。** UniRC SDK 按 20 Hz 推送 `0x42` 通道帧。通信页的“4G 遥控帧率”控制 QGC 经 TCP 发送 `RC_CHANNELS_OVERRIDE`（ID 70）的目标频率。两次发送之间到达的通道帧会更新最新样本。
+
+| 发送频率 | 最小发送间隔 | SDK 按 20 Hz 连续上报时的取值 |
+|---|---|---|
+| 5 Hz | 200 ms | 每个发送周期约接收 4 帧，发送最新一帧 |
+| 10 Hz | 100 ms | 每个发送周期约接收 2 帧，发送最新一帧 |
+| 20 Hz（默认） | 50 ms | 每个发送周期约接收 1 帧，发送当前有效杆量 |
+| 50 Hz | 20 ms | 两帧 SDK 输入之间复用最近的有效杆量，原始采样仍为 20 Hz |
+
+切换帧率时，控制器从上次实际发送时刻按新间隔计算下一帧。事件循环延迟时只发送当前最新值。样本有效期从收到 SDK 帧的时刻起算，重复发送沿用原时间戳。
+
 | 环节 | `UniRcOverrideController` 与 `UniRcOverridePolicy` 的处理 |
 |---|---|
 | 接收 | QGC 处于前台，4G 控制路由就绪，链路已连接且未回放日志。`updateChannels()` 要求恰好 16 个整数，每路均在 `[900,2100]` |
-| 调度 | 收到样本即调用 `_tick()`，另有 `50 ms` 的 `Qt::PreciseTimer` 定时检查。首个有效样本可立即发送，连续转发时两次正常输出至少间隔 `50 ms`，最高 `20 Hz` |
+| 调度 | 首个有效样本立即发送。`_tick()` 用 `Qt::PreciseTimer` 单次计时，下一次唤醒取“上次发送时间 + 发送间隔”和“最近样本时间 + 350 ms”中的较早时刻 |
 | 编码 | `RC_CHANNELS_OVERRIDE`（ID 70）使用 MAVLink 2 以承载扩展通道。编码沿用该链路的序号和签名状态，随后恢复原协议标志。发送方取 QGC 的 system/component，目标取所选链路识别出的飞控 system/component |
 | 正常值 | `chan1_raw`～`chan16_raw` 按 SDK 顺序原样写入，CH17、CH18 均为 `65535`（忽略） |
 | 释放值 | CH1～CH8 写 `0`，CH9～CH16 写 `65534`，CH17、CH18 仍为 `65535` |
@@ -2171,6 +2209,7 @@ Android 端开启 `uniRcChannelControlEnabled` 后，[UniRcChannelController](cu
 | [VideoSettings](src/Settings/VideoSettings.cc) | `Video` | 第一路 `rtspUrl`、视频来源、录制容器和容量 |
 | [VideoCustomSettings](custom/src/Settings/VideoCustomSettings.cc) | `Video/secondaryRtspUrl` | 默认 `rtsp://192.168.144.100:8554/live`，留空停用第二路 |
 | [FuelCellTelemetrySettings](custom/src/Settings/FuelCellTelemetrySettings.cc) | `FuelCellTelemetry` | QML 单例，`boxAddress` 默认 `192.168.144.110`，`saveBoxAddress()` 校验单播 IPv4 地址。`boxPort` 默认 `14602`，范围 `[1,65535]` |
+| [FlyViewLinkController](custom/src/Comms/FlyViewLinkController.cc) | `CustomFlyViewLink/overrideRateHz`、`CustomFlyViewLink/qualityThreshold` | 4G 遥控帧率默认 `20`，图传质量阈值默认 `4`。加载时逐项校验合法值，见 [3.11.2](#link-quality-prompt) |
 | [AppSettings](src/Settings/App.SettingsGroup.json) | 根键 `appFontPointSize` | `uint32`，允许 `[6,48] pt`，平台初值和缩放见下文 |
 
 “每次连接时联网更新”通过 `corePlugin.metadataResourceRefreshEnabled` 直接读写独立的 `QSettings` 键，生效时机见 [3.11.4](#component-metadata)。
@@ -2276,8 +2315,8 @@ cmake --build build/Desktop_Qt_6_8_3-Debug --config Debug --target check_rouke_p
 | 云台姿态 | `check_gimbal_center_coordinator`、`check_gimbal_mode_sync` | 控制权、CH10 动作、模式事务和回读 |
 | 姿态遥测 | `check_gimbal_heading_telemetry`、`check_gimbal_azimuth_policy`、`check_gimbal_azimuth_provider` | 参考系转换、方位角计算和数据有效期 |
 | UniRC SDK | `check_unirc_protocol`、`check_unirc_link_status`、`check_unirc_serial_port` | 通道与图传帧、输入策略、状态超时和串口收发。伪终端用例依赖 Unix |
-| 4G 遥控 | `check_unirc_override` | `RC_CHANNELS_OVERRIDE`（ID 70）编码与 CRC、16 路 PWM 原值转发、`20 Hz` 限速、`350 ms` 过期与通道释放 |
-| 方案切换 | `check_flyview_link` | [FlyViewLinkControllerTest](custom/test/Comms/FlyViewLinkControllerTest.cc) 检查手动与自动选择 4G 时的 TCP 目标、切回 local 的 UDP 端口、TCP 连接失败与重试、失联与弱信号的先后顺序、20% 分界、样本过期、手动断开、飞控身份和第一路 URL。[UDPFixedPeerTest](custom/test/Comms/UDPFixedPeerTest.cc) 检查固定对端与主动关闭 |
+| 4G 遥控 | `check_unirc_override` | `RC_CHANNELS_OVERRIDE`（ID 70）编码与 CRC、16 路 PWM 原值转发、四档发送间隔、运行时变频、`350 ms` 过期与通道释放 |
+| 方案切换 | `check_flyview_link` | [FlyViewLinkControllerTest](custom/test/Comms/FlyViewLinkControllerTest.cc) 检查质量阈值、确认与取消、同一段弱信号单次提醒、设置持久化、飞控身份、失败保留 local、RTSP 地址和遥控放行时序。[TCPHandshakeTest](custom/test/Comms/TCPHandshakeTest.cc) 在本机回环测试 TCP 收发、拒绝、超时与取消。[UDPFixedPeerTest](custom/test/Comms/UDPFixedPeerTest.cc) 检查固定对端与主动关闭 |
 | 燃料电池 | [FuelCellControllerManagerTest](custom/test/FuelCellController/FuelCellControllerManagerTest.cc) | ID 61000／61001 请求、状态确认、重发和会话变化，ID 61002 的 UDP 来源、字段有效位和过期逻辑 |
 | 初始化下载 | `check_file_download_recovery` | HTTP 超时、重定向、缓存命中、资源身份、强制刷新和完成回调 |
 | 元数据缓存 | `check_component_metadata_cache` | SHA-256、同标签替换、旧缓存迁移、写入和 LRU |
@@ -2292,6 +2331,8 @@ cmake --build build/Desktop_Qt_6_8_3-Debug --config Debug --target check_rouke_p
 cmake --build build/Desktop_Qt_6_8_3-Debug --config Debug --target FuelCellControllerManagerTest
 ctest --test-dir build/Desktop_Qt_6_8_3-Debug/custom -C Debug -R "^FuelCellControllerManagerTest$" --output-on-failure
 ```
+
+<a id="link-diagnostics"></a>
 
 ### 4.3 遥控器与机载端日志采集
 
@@ -2318,7 +2359,7 @@ Android 持续采集 `main/system/crash/events` 四个 logcat 缓冲区的全部
 
 | 记录 | 排查方法 |
 |---|---|
-| `fpv-summary.txt`、`fpv-timeline.txt` | 对照链路选择、数传连接与飞控心跳，按第一路 RTSP 地址及 `generation` 查看各次启动的进度与错误 |
+| `fpv-summary.txt`、`fpv-timeline.txt` | “4G 网络诊断”按 USB 断开时段统计两个端口的连接事件，对照目标路由、网关邻居和 QGC 套接字源地址。`SYN_SENT` 表示已发起连接、正在等待握手完成，`ESTABLISHED` 表示 TCP 已建立。图传按 RTSP 地址与 `generation` 核对 SDP、RTP 和显示首帧 |
 | `fpv-stats.tsv` | 将每次采样列为一行，按进程、地址方案、启动编号、RTP 会话及 SSRC 比较接收包数、缓冲输出、迟到包、参数集和关键帧 |
 | `fpv-rtsp.txt`、`fpv-decoder.txt` | 查找 RTSP 协商、RTP 接收、压缩 CAPS、MediaCodec 工厂、解码输出和显示端首帧，结合原始日志核对接收器与时间 |
 | `index-video.txt` | 按 URI、接收器和管线代次（`generation`）对照 RTSP 协商、压缩数据首帧、解码器输出和显示端首帧 |
@@ -2327,7 +2368,7 @@ Android 持续采集 `main/system/crash/events` 四个 logcat 缓冲区的全部
 | `index-time-sync.txt` | 按 `cycle/target/trigger/serial` 找到同一校时请求和 `result/code`，再核对远端实际时钟 |
 | `index-rc.txt` | 根据 SDK 通道值、三轴速度、回中和停止命令定位遥控输入 |
 | `index-network.txt` 与网络快照 | 按端口、socket inode 和采样时刻对照套接字绑定、队列、网卡与 UDP 计数 |
-| 原始 QGC 日志 | 在 `gcs.custom.flyviewlink` 中搜索 `Automatic local to 4G switch`，核对触发时的 SYSID 和图传强度。手动和自动切换均可按 `Selecting "cellular" TCP`、`qgc.comms.tcplink` 的连接结果和 `Flight controller heartbeat on "cellular"` 核对 4G 数传进度。通过 `gcs.custom.communicationlink.rcoverride` 检查遥控转发的目标系统、组件和通道释放 |
+| 原始 QGC 日志 | 在 `gcs.custom.flyviewlink` 中用 `Weak local signal prompt` 核对质量、阈值和 SYSID，用 `Weak local signal response` 核对确认或取消。从 local 切到 4G 时，依次查看 `4G candidate connecting`、`4G candidate TCP connected` 及 `4G candidate confirmed` 或 `4G candidate rejected`。通过 `qgc.comms.tcplink` 排查 TCP 错误，通过 `gcs.custom.communicationlink.rcoverride` 核对遥控转发与通道释放 |
 | SSH `control.pcap*`、`journal.txt` 和进程快照 | 抓包依赖远端工具与权限，过滤条件为 UDP `8888` 及 TCP `5000/6000/30002/10086`，不覆盖独立校时端口 UDP `14603`。按 PID、程序哈希和端口核对进程及日志 |
 | SSH `clock-samples.txt`、`snapshot-start.txt`、`snapshot-finish.txt` | 校时会调整设备的系统时间。同一设备按启动标识和 `uptime` 排序，再看 `epoch/wall` 变化。跨设备用同一命令、目标和报文内容关联 |
 
