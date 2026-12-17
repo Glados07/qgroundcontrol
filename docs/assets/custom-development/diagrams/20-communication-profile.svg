@@ -122,7 +122,7 @@
 <polygon fill="#111111" stroke="#111111" points="416,-210.6 416,-210.6 580,-210.6 580,-210.6 416,-210.6" />
 <polygon fill="none" stroke="#111111" points="416,-180 416,-244.8 580,-244.8 580,-180 416,-180" />
 <text xml:space="preserve" text-anchor="middle" x="498" y="-223.4" font-family="Microsoft YaHei" font-weight="bold" font-size="16.00" fill="#111111" textLength="96" lengthAdjust="spacingAndGlyphs">创建目标连接</text>
-<text xml:space="preserve" text-anchor="middle" x="498" y="-190.6" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="139.25" lengthAdjust="spacingAndGlyphs">创建所选 UDP 动态连接</text>
+<text xml:space="preserve" text-anchor="middle" x="498" y="-190.6" font-family="Microsoft YaHei" font-size="13.00" fill="#111111" textLength="116" lengthAdjust="spacingAndGlyphs">local UDP / 4G TCP</text>
 </g>
 
 <g id="node7" class="node">

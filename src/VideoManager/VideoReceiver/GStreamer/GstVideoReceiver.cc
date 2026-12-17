@@ -21,6 +21,10 @@
 #include "GStreamerHelpers.h"
 #include "QGCLoggingCategory.h"
 
+#ifdef QGC_CUSTOM_RTSP_SOURCE_HEADER
+#include QGC_CUSTOM_RTSP_SOURCE_HEADER
+#endif
+
 #include <QtCore/QByteArray>
 #include <QtCore/QDateTime>
 #include <QtCore/QDebug>
@@ -1316,6 +1320,9 @@ GstElement *GstVideoReceiver::_makeSource(const QString &input)
                          // Do not reintroduce the rejected method after PLAY.
                          "do-rtsp-keep-alive", !skipOptions,
                          nullptr);
+#ifdef QGC_CUSTOM_RTSP_SOURCE_HEADER
+            CustomRtspSource::configure(source, _tee, input, _activePipelineGeneration.load());
+#endif
         } else if (isTcpMPEGTS) {
             source = gst_element_factory_make("tcpclientsrc", "source");
             if (!source) {

@@ -1,10 +1,12 @@
 #include "FlyViewLinkController.h"
 
+#include "../VideoManager/FpvRtspProfile.h"
 #include "AutoConnectSettings.h"
 #include "LinkManager.h"
 #include "MAVLinkProtocol.h"
 #include "MultiVehicleManager.h"
 #include "SettingsManager.h"
+#include "TCPLink.h"
 #include "UDPLink.h"
 #include "UniRcLinkStatus.h"
 #include "Vehicle.h"
@@ -21,8 +23,8 @@ constexpr quint16 kLocalPort = 14550;
 constexpr quint16 kCellularPort = 62154;
 const QString kLocalHost = QStringLiteral("192.168.144.125");
 const QString kCellularHost = QStringLiteral("119.45.168.211");
-const QString kLocalVideo = QStringLiteral("rtsp://192.168.144.25:8554/main.264");
-const QString kCellularVideo = QStringLiteral("rtsp://119.45.168.211:52154/main.264");
+using FpvRtspProfile::kLocalVideo;
+using FpvRtspProfile::kCellularVideo;
 const QString kAutoConnectRecoveryKey = QStringLiteral("CustomFlyViewLink/restoreAutoConnectUDP");
 
 const UDPConfiguration* udpConfiguration(const SharedLinkInterfacePtr& link)
@@ -40,6 +42,15 @@ bool onlyTarget(const UDPConfiguration* config, const QString& host, quint16 por
     }
     const auto target = config->targetHosts().first();
     return target->address == QHostAddress(host) && target->port == port;
+}
+
+bool isCellularTcp(const SharedLinkInterfacePtr& link)
+{
+    if (!link || link->linkConfiguration()->isForwarding()) {
+        return false;
+    }
+    const auto tcp = qobject_cast<const TCPConfiguration*>(link->linkConfiguration().get());
+    return tcp && tcp->host() == kCellularHost && tcp->port() == kCellularPort;
 }
 
 bool defaultAutoConnectIsLocal()
@@ -109,8 +120,9 @@ QString FlyViewLinkController::videoUrl() const
 
 QString FlyViewLinkController::communicationEndpoint() const
 {
-    return _selectedProfile == QStringLiteral("cellular")
-        ? QStringLiteral("119.45.168.211:62154") : QStringLiteral("192.168.144.125:14550");
+    const bool cellular = _selectedProfile == QStringLiteral("cellular");
+    return QStringLiteral("%1:%2").arg(cellular ? kCellularHost : kLocalHost)
+                                 .arg(cellular ? kCellularPort : kLocalPort);
 }
 
 QString FlyViewLinkController::_profileForLink(const SharedLinkInterfacePtr& link)
@@ -119,7 +131,7 @@ QString FlyViewLinkController::_profileForLink(const SharedLinkInterfacePtr& lin
     if (onlyTarget(config, kLocalHost, kLocalPort)) {
         return QStringLiteral("local");
     }
-    if (onlyTarget(config, kCellularHost, kCellularPort)) {
+    if (isCellularTcp(link)) {
         return QStringLiteral("cellular");
     }
     return {};
@@ -161,7 +173,8 @@ bool FlyViewLinkController::_selectProfile(const QString& profile, int expectedS
     // ownership with the user and ask them to resolve that configuration first.
     for (const auto& link : links) {
         const auto config = udpConfiguration(link);
-        if (!config || !_profileForLink(link).isEmpty() || _isDefaultLocalAutoLink(link)) {
+        if (!config || onlyTarget(config, kLocalHost, kLocalPort)
+            || onlyTarget(config, kCellularHost, kCellularPort) || _isDefaultLocalAutoLink(link)) {
             continue;
         }
         bool containsProfileTarget = false;
@@ -196,7 +209,9 @@ bool FlyViewLinkController::_selectProfile(const QString& profile, int expectedS
 
     _closingLinks.clear();
     for (const auto& link : links) {
-        if (!_profileForLink(link).isEmpty() || _isDefaultLocalAutoLink(link)) {
+        // Retire a previous single-target UDP profile only during a switch.
+        if (!_profileForLink(link).isEmpty() || _isDefaultLocalAutoLink(link)
+            || onlyTarget(udpConfiguration(link), kCellularHost, kCellularPort)) {
             _closingLinks.append(link);
         }
     }
@@ -204,7 +219,8 @@ bool FlyViewLinkController::_selectProfile(const QString& profile, int expectedS
     for (const auto& link : _closingLinks) {
         link->disconnect();
     }
-    qCInfo(FlyViewLinkLog) << "Selecting" << profile << communicationEndpoint();
+    qCInfo(FlyViewLinkLog) << "Selecting" << profile
+                         << (profile == QStringLiteral("cellular") ? "TCP" : "UDP") << communicationEndpoint();
     emit stateChanged();
     _checkState();
     return true;
@@ -233,6 +249,7 @@ void FlyViewLinkController::_adoptAvailableLink()
 void FlyViewLinkController::_attachLink(const SharedLinkInterfacePtr& link)
 {
     _link = link;
+    _linkError = false;
     _targetSystemId = 0;
     _targetComponentId = 0;
     _heartbeatElapsed.invalidate();
@@ -255,13 +272,17 @@ void FlyViewLinkController::_attachLink(const SharedLinkInterfacePtr& link)
             if (expectedLink->property("customDisconnectRequested").toBool()) {
                 _localSessionSystemId = 0;
             }
-            _fail(tr("Disconnected; select the link to reconnect"));
+            // TCPWorker emits the socket error before its disconnect notification.
+            if (!_linkError) {
+                _fail(tr("Disconnected; select the link to reconnect"));
+            }
             _link.reset();
         }
     });
     connect(link.get(), &LinkInterface::communicationError, this,
             [this, expectedLink](const QString&, const QString& error) {
         if (_link.get() == expectedLink && !_shutdown) {
+            _linkError = true;
             _fail(tr("Connection failed: %1").arg(error));
         }
     });
@@ -273,15 +294,19 @@ void FlyViewLinkController::_createSelectedLink()
     // Video is an independent link. Selecting a profile updates it even when
     // the flight-controller socket cannot open or the aircraft is still off.
     _applyVideoProfile(true);
-    const bool cellular = _selectedProfile == QStringLiteral("cellular");
-    auto udp = std::make_shared<UDPConfiguration>(cellular ? QStringLiteral("4G (Flight View)")
-                                                          : QStringLiteral("local (Flight View)"));
-    udp->setDynamic(true);
-    udp->setProperty("customFixedPeer", cellular);
-    // The dedicated 4G socket must not learn peers from local port 14550.
-    udp->setLocalPort(cellular ? 0 : kLocalPort);
-    udp->addHost(cellular ? kCellularHost : kLocalHost, cellular ? kCellularPort : kLocalPort);
-    SharedLinkConfigurationPtr config = udp;
+    SharedLinkConfigurationPtr config;
+    if (_selectedProfile == QStringLiteral("cellular")) {
+        auto tcp = std::make_shared<TCPConfiguration>(QStringLiteral("4G (Flight View)"));
+        tcp->setHost(kCellularHost);
+        tcp->setPort(kCellularPort);
+        config = tcp;
+    } else {
+        auto udp = std::make_shared<UDPConfiguration>(QStringLiteral("local (Flight View)"));
+        udp->setLocalPort(kLocalPort);
+        udp->addHost(kLocalHost, kLocalPort);
+        config = udp;
+    }
+    config->setDynamic(true);
     _phase = Phase::Connecting;
     _phaseElapsed.start();
     if (!LinkManager::instance()->createConnectedLink(config)) {
@@ -332,11 +357,11 @@ void FlyViewLinkController::_onMessage(LinkInterface* link, const mavlink_messag
     _targetSystemId = message.sysid;
     _targetComponentId = message.compid;
     _heartbeatElapsed.restart();
+    _linkError = false;
     _connected = true;
     _switching = false;
     _phase = Phase::Idle;
-    _statusText = _selectedProfile == QStringLiteral("cellular")
-        && !_link->linkConfiguration()->property("customFixedPeer").toBool()
+    _statusText = _selectedProfile == QStringLiteral("cellular") && !_selectionMade
         ? tr("Connected; select 4G to enable remote control") : tr("Connected");
     _updateControlRoute();
     if (!wasConnected) {
@@ -417,7 +442,7 @@ void FlyViewLinkController::_updateControlRoute()
     const auto vehicle = MultiVehicleManager::instance()->activeVehicle();
     const bool ready = !_shutdown && !_autoConnectChangedByUser && _selectedProfile == QStringLiteral("cellular")
         && _connected && !_switching && !_ambiguousVehicle && _link && _link->isConnected()
-        && _link->linkConfiguration()->property("customFixedPeer").toBool()
+        && _selectionMade && isCellularTcp(_link)
         && vehicle && vehicle->id() == _targetSystemId
         && vehicle->defaultComponentId() == _targetComponentId
         && vehicle->vehicleLinkManager()->containsLink(_link.get());
@@ -458,6 +483,9 @@ void FlyViewLinkController::_applyVideoProfile(bool enableStream)
         video->videoSource()->setRawValue(VideoSettings::videoSourceRTSP);
         video->streamEnabled()->setRawValue(true);
     }
+    qCDebug(FlyViewLinkLog) << "FPV_VIDEO_PROFILE" << _selectedProfile
+                            << "uri" << video->rtspUrl()->rawValue().toString()
+                            << "enabled" << video->streamEnabled()->rawValue().toBool();
 }
 
 void FlyViewLinkController::_suspendDefaultLocalAutoConnect()

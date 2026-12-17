@@ -64,13 +64,27 @@ public:
     explicit LinkConfiguration(const QString& name) : _name(name) {}
     QString name() const { return _name; }
     bool isForwarding() const { return false; }
-    void setDynamic(bool) {}
+    void setDynamic(bool dynamic) { _dynamic = dynamic; }
+    bool isDynamic() const { return _dynamic; }
     LinkInterface* link() const { return active.lock().get(); }
     std::weak_ptr<LinkInterface> active;
 private:
     QString _name;
+    bool _dynamic = false;
 };
 using SharedLinkConfigurationPtr = std::shared_ptr<LinkConfiguration>;
+class TCPConfiguration : public LinkConfiguration {
+    Q_OBJECT
+public:
+    explicit TCPConfiguration(const QString& name) : LinkConfiguration(name) {}
+    void setHost(const QString& host) { _host.setAddress(host); }
+    QString host() const { return _host.toString(); }
+    void setPort(quint16 port) { _port = port; }
+    quint16 port() const { return _port; }
+private:
+    QHostAddress _host;
+    quint16 _port = 5760;
+};
 struct UDPClient { QHostAddress address; quint16 port; };
 class UDPConfiguration : public LinkConfiguration {
     Q_OBJECT

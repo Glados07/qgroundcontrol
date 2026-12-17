@@ -83,6 +83,7 @@ private:
     bool _selectionMade = false;
     bool _switching = false;
     bool _connected = false;
+    bool _linkError = false;
     bool _cellularControlReady = false;
     bool _ambiguousVehicle = false;
     bool _shutdown = false;

@@ -20,15 +20,31 @@ private:
         info.signalQuality = qint8(quality);
         status.update(info);
     }
+    static SharedLinkInterfacePtr connectExisting(SharedLinkConfigurationPtr config) {
+        LinkManager::instance()->createConnectedLink(config);
+        auto link = LinkManager::instance()->sharedLinkInterfacePointerForLink(config->link());
+        link->finishConnecting();
+        return link;
+    }
     static SharedLinkInterfacePtr addUdp(const QString& name, const QString& host, quint16 port, quint16 localPort = 14550) {
         auto config = std::make_shared<UDPConfiguration>(name);
         config->setLocalPort(localPort);
         if (!host.isEmpty()) config->addHost(host, port);
-        SharedLinkConfigurationPtr base = config;
-        LinkManager::instance()->createConnectedLink(base);
-        auto link = LinkManager::instance()->sharedLinkInterfacePointerForLink(config->link());
-        link->finishConnecting();
-        return link;
+        return connectExisting(config);
+    }
+    static SharedLinkInterfacePtr addTcp(const QString& host, quint16 port) {
+        auto config = std::make_shared<TCPConfiguration>("external TCP");
+        config->setHost(host);
+        config->setPort(port);
+        return connectExisting(config);
+    }
+    static void verifyCellularTcp(const SharedLinkInterfacePtr& link) {
+        QVERIFY(link);
+        const auto tcp = qobject_cast<const TCPConfiguration*>(link->linkConfiguration().get());
+        QVERIFY(tcp);
+        QVERIFY(tcp->isDynamic());
+        QCOMPARE(tcp->host(), QString("119.45.168.211"));
+        QCOMPARE(tcp->port(), quint16(62154));
     }
     static void heartbeat(const SharedLinkInterfacePtr& link, int system = 1, int component = 1, int type = MAV_TYPE_QUADROTOR) {
         mavlink_message_t message{};
@@ -95,11 +111,7 @@ private slots:
         auto cellular = controller.currentLink();
         QVERIFY(cellular);
         QCOMPARE(LinkManager::instance()->createCalls, 3);
-        auto config = qobject_cast<const UDPConfiguration*>(cellular->linkConfiguration().get());
-        QCOMPARE(config->localPort(), quint16(0));
-        QCOMPARE(config->targetHosts().size(), 1);
-        QCOMPARE(config->targetHosts().first()->address, QHostAddress("119.45.168.211"));
-        QCOMPARE(config->targetHosts().first()->port, quint16(62154));
+        verifyCellularTcp(cellular);
         cellular->finishConnecting();
         QVERIFY(!controller.connected());
         QCOMPARE(controller.videoUrl(), QString("rtsp://119.45.168.211:52154/main.264"));
@@ -129,7 +141,12 @@ private slots:
         cellular->finishDisconnecting();
         controller._checkState();
         controller.currentLink()->finishConnecting();
-        QVERIFY(!controller.currentLink()->linkConfiguration()->property("customFixedPeer").toBool());
+        const auto localConfig = qobject_cast<const UDPConfiguration*>(controller.currentLink()->linkConfiguration().get());
+        QVERIFY(localConfig && localConfig->isDynamic());
+        QCOMPARE(localConfig->localPort(), quint16(14550));
+        QCOMPARE(localConfig->targetHosts().size(), 1);
+        QCOMPARE(localConfig->targetHosts().first()->address, QHostAddress("192.168.144.125"));
+        QCOMPARE(localConfig->targetHosts().first()->port, quint16(14550));
         QCOMPARE(controller.videoUrl(), QString("rtsp://192.168.144.25:8554/main.264"));
         QCOMPARE(other->disconnectCalls, 0);
         controller.shutdown();
@@ -145,13 +162,19 @@ private slots:
         QVERIFY(controller.selectProfile("cellular"));
         QVERIFY(controller.switching());
         auto link = controller.currentLink();
-        link->finishConnecting();
-        emit link->communicationError("UDP", "bind failed");
+        verifyCellularTcp(link);
+        emit link->communicationError("TCP", "Connection refused");
+        link->finishDisconnecting();
         QVERIFY(!controller.switching());
         QVERIFY(!controller.connected());
+        QVERIFY(!controller.currentLink());
+        QVERIFY(controller.statusText().contains("Connection refused"));
+        QCOMPARE(controller.videoUrl(), QString("rtsp://119.45.168.211:52154/main.264"));
+        QVERIFY(controller.selectProfile("cellular"));
+        verifyCellularTcp(controller.currentLink());
     }
     void adoptedCellularMustBeSelectedBeforeRcForwarding() {
-        auto external = addUdp("existing 4G", "119.45.168.211", 62154, 0);
+        auto external = addTcp("119.45.168.211", 62154);
         Vehicle vehicle;
         vehicle.vehicleLinkManager()->links.append(external.get());
         MultiVehicleManager::instance()->setActiveVehicle(&vehicle);
@@ -164,12 +187,35 @@ private slots:
         QCOMPARE(external->disconnectCalls, 1);
         external->finishDisconnecting();
         controller._checkState();
-        auto fixed = controller.currentLink();
-        fixed->finishConnecting();
-        vehicle.vehicleLinkManager()->links.append(fixed.get());
-        heartbeat(fixed);
+        auto tcp = controller.currentLink();
+        verifyCellularTcp(tcp);
+        tcp->finishConnecting();
+        vehicle.vehicleLinkManager()->links.append(tcp.get());
+        heartbeat(tcp);
         QVERIFY(controller.cellularControlReady());
         controller.shutdown();
+    }
+    void oldCellularUdpIsRetiredOnlyOnSwitch() {
+        auto udp = addUdp("existing 4G", "119.45.168.211", 62154, 0);
+        auto otherHost = addTcp("192.168.144.125", 62154);
+        auto otherPort = addTcp("119.45.168.211", 52154);
+        FlyViewLinkController controller;
+        heartbeat(udp);
+        QVERIFY(!controller.currentLink());
+        QVERIFY(!controller.connected());
+        QCOMPARE(udp->disconnectCalls, 0);
+        QVERIFY(controller.selectProfile("cellular"));
+        QCOMPARE(udp->disconnectCalls, 1);
+        QCOMPARE(otherHost->disconnectCalls, 0);
+        QCOMPARE(otherPort->disconnectCalls, 0);
+        udp->finishDisconnecting();
+        controller._checkState();
+        verifyCellularTcp(controller.currentLink());
+        controller.currentLink()->finishConnecting();
+        heartbeat(udp);
+        QVERIFY(!controller.connected());
+        heartbeat(controller.currentLink());
+        QVERIFY(controller.connected());
     }
     void conflictingLinkIsNotDisconnected() {
         auto other = addUdp("unrelated listener", "10.0.0.5", 9000);
@@ -294,7 +340,7 @@ private slots:
         local->finishDisconnecting();
         controller._checkState();
         auto cellular = controller.currentLink();
-        QVERIFY(cellular && cellular->linkConfiguration()->property("customFixedPeer").toBool());
+        verifyCellularTcp(cellular);
         QCOMPARE(controller.communicationEndpoint(), QString("119.45.168.211:62154"));
         QCOMPARE(controller.videoUrl(), QString("rtsp://119.45.168.211:52154/main.264"));
         cellular->finishConnecting();

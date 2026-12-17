@@ -409,13 +409,13 @@ QtControls.Popup {
                     ProfileButton {
                         objectName: "localLinkProfile"
                         profile: "local"
-                        label: "local"
+                        label: "local · UDP"
                         address: "192.168.144.125:14550"
                     }
                     ProfileButton {
                         objectName: "cellularLinkProfile"
                         profile: "cellular"
-                        label: "4G"
+                        label: "4G · TCP"
                         address: "119.45.168.211:62154"
                     }
                     RowLayout {

@@ -33,6 +33,7 @@
 #include "VideoManager/VideoReceiver/VideoReceiver.h"
 #include "VideoManager/VideoReceiver/GStreamer/A8RtspStreamRecovery.h"
 #include "VideoManager/VideoReceiver/GStreamer/AndroidVideoDecoderRecovery.h"
+#include "VideoManager/VideoReceiver/GStreamer/FpvStreamDiagnostics.h"
 #include "VideoManager/VideoReceiver/GStreamer/AndroidVideoDecoderPolicy.h"
 #include "VideoManager/VideoReceiver/GStreamer/PulledVideoResolutionProbe.h"
 #include "VideoManager/DualVideoManager.h"
@@ -136,6 +137,9 @@ CustomPlugin *CustomPlugin::customInstance()
 
 void CustomPlugin::init()
 {
+#ifdef QGC_GST_STREAMING
+    FpvStreamDiagnostics::logActivation();
+#endif
     _observeNativeRoukeMessages();
     // Install the missing project default before LinkManager reads settings.
     DefaultCommunicationLinkInstaller::ensureInstalled();

@@ -1,4 +1,5 @@
 #include "A8RtspRecoveryPolicy.h"
+#include "FpvRtspProfile.h"
 
 #include <QtTest/QTest>
 
@@ -32,6 +33,7 @@ class A8RtspRecoveryPolicyTest : public QObject
     Q_OBJECT
 private slots:
     void endpointIsolation();
+    void cellularLatencyIsolation();
     void clockArithmetic();
     void senderReports();
     void malformedReports_data();
@@ -61,6 +63,20 @@ void A8RtspRecoveryPolicyTest::endpointIsolation()
     QVERIFY(!Policy::matches(QStringLiteral("rtsp://192.168.144.25.evil/main.264"), a8, mt11));
     QVERIFY(Policy::matches(QStringLiteral("rtsps://[2001:db8::8]/video"),
                             QStringLiteral("[2001:DB8::8]"), QStringLiteral("2001:db8::11")));
+}
+
+void A8RtspRecoveryPolicyTest::cellularLatencyIsolation()
+{
+    using namespace FpvRtspProfile;
+    QCOMPARE(kLocalVideo, uri);
+    QCOMPARE(kCellularVideo, QStringLiteral("rtsp://119.45.168.211:52154/main.264"));
+    QVERIFY(!latencyOverrideMs(kLocalVideo));
+    QCOMPARE(latencyOverrideMs(kCellularVideo).value_or(25u), 200u);
+    QVERIFY(!latencyOverrideMs(QStringLiteral("rtsp://192.168.144.100:8554/live")));
+    QVERIFY(!latencyOverrideMs(QStringLiteral("rtsp://119.45.168.211:52154/sub.264")));
+    QVERIFY(!latencyOverrideMs(QStringLiteral("rtsp://119.45.168.211:62154/main.264")));
+    QVERIFY(!latencyOverrideMs(QStringLiteral("rtsp://119.45.168.212:52154/main.264")));
+    QCOMPARE(latencyOverrideMs(kLocalVideo).value_or(25u), 25u);
 }
 
 void A8RtspRecoveryPolicyTest::clockArithmetic()

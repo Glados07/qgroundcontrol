@@ -103,18 +103,10 @@ Rectangle {
         target: Qt.application
         function onStateChanged() { if (Qt.application.state !== Qt.ApplicationActive) root.closeTransientUi() }
     }
-    component SectionRule: Rectangle {
-        Layout.column: 0
-        Layout.columnSpan: 2
-        Layout.fillWidth: true
-        Layout.leftMargin: root.panelPadding
-        Layout.rightMargin: root.panelPadding
-        implicitHeight: 1
-        color: "#55445664"
-    }
     component CaptureModeButton: CameraControlButton {
         required property int captureMode
-        Layout.row: 8
+        Layout.row: 6
+        Layout.topMargin: root.panelPadding
         Layout.preferredWidth: root.cellWidth
         Layout.preferredHeight: root.captionedHeight
         Layout.alignment: Qt.AlignHCenter | Qt.AlignTop
@@ -140,6 +132,16 @@ Rectangle {
     Connections {
         target: settingsPopup
         function onClosed() { root.settingsClosedAt = Date.now() }
+    }
+    // Group the two capture modes without changing the grid's touch targets.
+    Rectangle {
+        objectName: "captureModeBackground"
+        anchors.left: controls.left
+        anchors.right: controls.right
+        y: controls.y + tofMode.y
+        height: tofMode.height
+        radius: ScreenTools.defaultFontPixelHeight * 0.44
+        color: "#140f2d40"
     }
     // The flight-view host constrains and scrolls this complete two-column panel.
     GridLayout {
@@ -333,13 +335,9 @@ Rectangle {
             known: Boolean(root.manager && root.manager.sdCardStatusKnown)
             inserted: Boolean(root.manager && root.manager.sdCardInserted)
         }
-        SectionRule {
-            objectName: "focusSeparator"
-            Layout.row: 5
-        }
         CameraControlButton {
             objectName: "focusButton"
-            Layout.row: 6
+            Layout.row: 5
             Layout.column: 0
             Layout.preferredWidth: root.cellWidth
             Layout.preferredHeight: root.captionedHeight
@@ -352,7 +350,7 @@ Rectangle {
         }
         CameraControlButton {
             objectName: "saveFocusValueButton"
-            Layout.row: 6
+            Layout.row: 5
             Layout.column: 1
             Layout.preferredWidth: root.cellWidth
             Layout.preferredHeight: root.captionedHeight
@@ -383,11 +381,8 @@ Rectangle {
                 color: "#187653"
             }
         }
-        SectionRule {
-            objectName: "photoCaptureModeSeparator"
-            Layout.row: 7
-        }
         CaptureModeButton {
+            id: tofMode
             objectName: "tofPhotoModeButton"
             Layout.column: 0
             captureMode: 1

@@ -87,7 +87,7 @@
 |  | &emsp;[3.10.3 近距阈值与告警](#radar-alerts) | 默认阈值为 5.0 m。距离低于阈值时对应方向标红，工具栏图标以 800 ms 为周期闪烁。 |
 |  | &emsp;[3.10.4 测距雷达源码](#radar-source-files) | 定位测距消息解析、方向数据绑定、提示阈值编辑和工具栏告警显示代码。 |
 | **通信链路** | **[3.11 local／4G 与飞控连接](#comms)** | 切换飞控通信链路并同步 A8 视频地址，管理 4G 遥控转发、初始化资源和 USB 串口。 |
-|  | &emsp;[3.11.1 飞控与视频地址](#link-endpoints) | 列出 local 和 4G 对应的飞控 UDP 端点、A8 Mini 首路 RTSP 地址与首次启动配置。 |
+|  | &emsp;[3.11.1 飞控与视频地址](#link-endpoints) | 列出 local 的 UDP 端点、4G 的 TCP 端点、A8 Mini 第一路 RTSP 地址与首次启动配置。 |
 |  | &emsp;[3.11.2 链路切换与接管](#link-routing) | local 失联且 UniRC 图传强度 ≤ 20% 时自动连接 4G，核对原飞控身份后启用遥控转发。 |
 |  | &emsp;[3.11.3 4G 遥控转发](#cellular-override) | 用 `RC_CHANNELS_OVERRIDE`（ID 70）以最高 20 Hz 转发 16 路输入。样本满 350 ms 后停止转发，链路可写时释放通道。 |
 |  | &emsp;[3.11.4 连接进度与资源缓存](#component-metadata) | 列出九个初始化阶段、事件元数据 CRC 校验、翻译文件缓存与强制联网更新开关的行为。 |
@@ -144,7 +144,7 @@ custom/
 │  ├─ VideoManager/                 第二路视频、解码格式和恢复策略
 │  ├─ Gimbal/                       A8／Rouke 协议、动作、参数、媒体和姿态
 │  ├─ Android/                      UniRC 协议／串口／蓝牙、媒体 JNI
-│  ├─ Comms/                        local／4G 连接、UDP 与 RC_CHANNELS_OVERRIDE（ID 70）遥控转发
+│  ├─ Comms/                        local UDP、4G TCP 连接与 RC_CHANNELS_OVERRIDE（ID 70）遥控转发
 │  ├─ FuelCellController/           FCS 控制请求和状态数据
 │  ├─ FuelCellMonitor/              监测快照、事件和告警过程
 │  ├─ FuelCellTelemetry/            机载电脑 UDP 扩展遥测
@@ -440,11 +440,23 @@ Balsam 依次从 `QGC_VIEWER3D_BALSAM`、应用目录、Qt Kit 的 `bin` 目录�
 
 <a href="docs/assets/custom-development/diagrams/04-android-hardware-decode.svg"><img src="docs/assets/custom-development/diagrams/04-android-hardware-decode.svg" alt="A8 与 Rouke 的 Android 硬件解码路径" width="50%" /></a>
 
+**4G 下的 A8 Mini 视频。** 切换到 4G 时，飞控数传连接 TCP `62154`，第一路视频独立连接 RTSP 服务 `119.45.168.211:52154`。`rtspsrc` 通过 `DESCRIBE` 获取 SDP，按视频轨的 `encoding-name` 识别 H.264 或 H.265。`SETUP` 成功应答的 `Transport` 字段给出 RTP 实际传输方式。UDP 单播使用协商的端口接收 RTP 和 RTCP，TCP 交织传输使用 RTSP 连接中的 `interleaved` 通道。
+
+**RTP 抖动缓冲。** [FpvRtspProfile.h](custom/src/VideoManager/FpvRtspProfile.h) 统一定义 A8 Mini 的两条地址。接收器每次创建 `rtspsrc` 时，[CustomRtspSource::configure()](custom/src/VideoManager/VideoReceiver/GStreamer/CustomRtspSource.h) 在管线开始播放前按本次 URI 设置 `latency`。抖动缓冲给乱序和晚到的 RTP 包留出等待时间。增大缓冲可能增加画面延迟。
+
+| 拉流地址 | 抖动缓冲 | 生效时机 |
+|---|---:|---|
+| `rtsp://119.45.168.211:52154/main.264` | **200 ms** | 手动或自动切到 4G、手动填写该地址、同一地址断流重连 |
+| `rtsp://192.168.144.25:8554/main.264` | **25 ms** | local 启动、从 4G 切回 local、本地流重连 |
+| Rouke `rtsp://192.168.144.100:8554/live` 和其他 RTSP 地址 | **25 ms** | 每条管线单独使用接收器默认值 |
+
+**云端视频进入硬解的条件。** `PLAY` 成功后，接收器将收到的 RTP 视频解包，`parsebin` 输出压缩视频帧。local 和 4G 均按本次会话的压缩 CAPS 选择 Android 适配器。判定 4G 视频能否硬解时，按 `119.45.168.211:52154` 的 URI 和管线启动编号核对编码、参数集、关键帧及[解码与显示首帧](#video-recovery)。
+
 **新载荷的网络接入。** `GstVideoReceiver::_makeSource()` 按 URI 选择接收方式。飞行视图的两路地址框用于 RTSP。接收器还支持直接传入 RTP 或 MPEG-TS 数据源。
 
 | 接收器入口 | 载荷发送的数据 | 进入压缩视频解析器的过程 |
 |---|---|---|
-| `rtsp://` | RTSP 会话中的 RTP 视频 | `rtspsrc` 按 SDP 识别视频，协商 UDP 单播、UDP 组播或 TCP 交织传输。抖动缓冲延迟为 25 ms，`parsebin` 选择解包器和解析器 |
+| `rtsp://` | RTSP 会话中的 RTP 视频 | `rtspsrc` 按 SDP 识别视频，协商 UDP 单播、UDP 组播或 TCP 交织传输。`parsebin` 选择解包器和解析器 |
 | `udp://` | UDP 承载 RTP H.264，90 kHz 时钟 | `udpsrc` 按 H.264 RTP CAPS 交给 `parsebin` 解包 |
 | `udp265://` | UDP 承载 RTP H.265，90 kHz 时钟 | `udpsrc` 按 H.265 RTP CAPS 交给 `parsebin` 解包 |
 | `mpegts://` | UDP 承载 MPEG-TS | `udpsrc` → `tsdemux` 分离视频轨 → `parsebin` |
@@ -467,7 +479,19 @@ Balsam 依次从 `QGC_VIEWER3D_BALSAM`、应用目录、Qt Kit 的 `bin` 目录�
 
 #### 3.2.4 首帧判断、断流恢复与显示资源重建
 
-**首帧记录。** `videoPipelineGenerationStarted` 为每次启动记录接收器、URI 和代次（`generation`）。同一路地址重新启动时，程序为新代次重新记录压缩数据、解码输出和显示端的首帧时间。`onVideoPipelineError` 根据出错分支和本代次已到达的阶段选择恢复方式。
+**首帧记录。** 每次启动管线时，接收器发出 `videoPipelineGenerationStarted`。Android 第一路的 `AndroidVideoDecoderRecovery` 在 `RTSP_PIPELINE_START` 中记录 URI 和本次启动编号（`generation`）。同一地址重连后，程序按新编号分别记录压缩首帧、解码首帧和视频 sink 首帧。`onVideoPipelineError` 根据出错分支和本次已到达的阶段选择恢复方式。
+
+**启动失败与超时。** `RTSP_PIPELINE_START_FAILED` 记录接收器启动返回的状态码。`RTSP_PIPELINE_TIMEOUT` 记录超时时的解码器工厂，以及本次拉流是否收到过压缩帧（`sourceFrameReceived`）、解码输出（`decoderFrameReceived`）和 sink 首帧（`sinkFrameReceived`）。三个标记均为真时，首帧已通过整条管线，按超时前的 RTP 和解码日志检查后续断流。
+
+**4G 黑屏定位。** `fpv-start` 打开 `gcs.custom.video.fpvstream` 调试分类。启动标记为 `FPV_DIAGNOSTICS schema=2`。采集器在 A8 Mini 两条预设地址的管线进入播放状态前安装探针。连续有数据时约每 2 秒记录一次累计值，首包、首个压缩帧和首次识别到的关键帧立即记录。切换地址释放探针时，`FPV_RTP_IN` 和 `FPV_AU` 以 `final=true` 记录本轮收包和压缩帧总数。普通启动时关闭探针。
+
+| 日志标记 | 观察位置及字段含义 |
+|---|---|
+| `FPV_SOURCE`、`FPV_SDP` | 从 `rtspsrc` 读回 `latencyMs`，随后在 `on-sdp` 信号到达时记录服务器返回会话描述的时间 |
+| `FPV_RTP_CAPS`、`FPV_RTP_IN` | 在 `rtpbin` 的 `recv_rtp_sink_N` 上按会话记录输入。用 `media=video` 找到视频轨，核对 `encoding` 和 RTP 收包数 `received`。入口处检测到的 RTCP 控制包和异常包头分别计入 `rtcp`、`invalidHeaders` |
+| `FPV_JITTER` | 按 RTP 会话和同步源标识符（SSRC）查询抖动缓冲。[GStreamer 统计字段](https://gstreamer.freedesktop.org/documentation/rtpmanager/rtpjitterbuffer.html#rtpjitterbuffer:stats)包括已输出包数 `pushed`、判丢包数 `lost`、迟到包数 `late`、重复包数 `duplicates` 和平均抖动 `avgJitterNs`（纳秒）。同一包可能先判丢再迟到，分别比较各计数器的增量 |
+| `FPV_CONFIG` | 在压缩视频分流点读取编码、格式、分辨率、帧率、Profile、Level、位深和色度采样。解析 `codec_data` 中的配置参数集，记录 `configVPS/configSPS/configPPS`。以 `scanReady` 判断当前格式是否可按完整访问单元扫描 |
+| `FPV_AU` | 在解码前扫描长度前缀或 Annex B 数据。`seen` 记录缓冲区总数，`inspected` 记录成功解析的访问单元数，`malformed` 记录格式异常数。H.264 的 IDR 和 H.265 的 IRAP 按图像计入 `keyframes`。帧内 `vps/sps/pps` 与配置参数集分开统计，解码成功以解码器实际输出首帧为准 |
 
 | 信号 | 本次播放已完成的阶段 | 后续判断 |
 |---|---|---|
@@ -535,6 +559,7 @@ Balsam 依次从 `QGC_VIEWER3D_BALSAM`、应用目录、Qt Kit 的 `bin` 目录�
 | 主路接收与地址初始化 | [VideoManager.cc](src/VideoManager/VideoManager.cc)、[GimbalVideoStreamSupport.cc](custom/src/Gimbal/GimbalVideoStreamSupport.cc)、[VideoCustomSettings.cc](custom/src/Settings/VideoCustomSettings.cc) | 主路接收器启停、A8 Mini 初始配置、第二路地址迁移 |
 | 第二路生命周期 | [DualVideoManager.cc](custom/src/VideoManager/DualVideoManager.cc) | 配置检查、窗口初始化、代次、重连和图形资源恢复 |
 | 源、parser 与录像分支 | [GstVideoReceiver.cc](src/VideoManager/VideoReceiver/GStreamer/GstVideoReceiver.cc) | URI 协议识别、RTSP 参数、压缩码流和显示分支 |
+| A8 Mini 码流诊断 | [FpvStreamDiagnostics.cc](custom/src/VideoManager/VideoReceiver/GStreamer/FpvStreamDiagnostics.cc)、[FpvAccessUnitStats.h](custom/src/VideoManager/VideoReceiver/GStreamer/FpvAccessUnitStats.h) | 监听 RTSP 会话、RTP 入口和抖动缓冲，在解码与录像分支前检查压缩帧 |
 | Android 解码选择 | [AndroidVideoDecoderPolicy.cc](custom/src/VideoManager/VideoReceiver/GStreamer/AndroidVideoDecoderPolicy.cc) | factory 筛选、rank 和适配器注册 |
 | 封装转换 | [AndroidH264HardwareDecoderAdapter.cc](custom/src/VideoManager/VideoReceiver/GStreamer/AndroidH264HardwareDecoderAdapter.cc)、[AndroidH265HardwareDecoderAdapter.cc](custom/src/VideoManager/VideoReceiver/GStreamer/AndroidH265HardwareDecoderAdapter.cc) | parser、CAPS filter、MediaCodec 和 2 帧队列 |
 | H.265 路径与格式 | [AndroidH265DecoderRoutePolicy.cc](custom/src/VideoManager/VideoReceiver/GStreamer/AndroidH265DecoderRoutePolicy.cc)、[AndroidH265DecoderCapsPolicy.cc](custom/src/VideoManager/VideoReceiver/GStreamer/AndroidH265DecoderCapsPolicy.cc) | 选择硬解路径，检查解码器的输入格式 |
@@ -792,7 +817,7 @@ Rouke 固定使用 Video 2。`DualVideoManager` 从 RTSP 地址拉流，`RoukePa
 
 #### 3.4.3 一级相机栏与四页设置
 
-**两列布局。** 一级栏前三行依次为切换视角／对焦模式、回中／设置、拍照／录像。SD 卡指示下方的两条横线之间，左侧“对焦”触发一次自动对焦，右侧“存储”保存当前焦距值。底部为 TOF／手动拍照选择。功能开启即可浏览设置，离线时仍能编辑参数草稿和本地速度上限。
+**两列布局。** 一级栏前三行依次为切换视角／对焦模式、回中／设置、拍照／录像。SD 卡指示下方，左侧“对焦”触发一次自动对焦，右侧“存储”保存当前焦距值。底部的“TOF”和“手动”共用一块浅色圆角背景，与上一行通过留白分组。载荷确认的当前拍照模式以浅灰色高亮。功能开启即可浏览设置，离线时仍能编辑参数草稿和本地速度上限。
 
 **单击切换视角。** [RoukeCameraControl.qml](custom/src/FlightDisplay/RoukeCameraControl.qml) 在切换图标下方默认显示 `LR1`。点击图标后，[RoukeControlManager](custom/src/Gimbal/RoukeControlManager.h) 将 `switchView()` 交给 [RoukePayloadController](custom/src/Gimbal/RoukePayloadController.cc) 处理。首次点击调用 `setView(4)` 选择 LR1。确认后再点击调用 `setView(5)` 选择 OV2735，图标下方在成功应答后显示 `OV`。此后每次点击在两个视角之间切换。
 
@@ -1943,10 +1968,10 @@ A8 未指定参考系时采用 `legacyYawReference=VehicleHeading`、`legacyYawR
 
 飞行视图右侧的设置按钮打开 [FlyViewLinkSettings.qml](custom/src/FlightDisplay/FlyViewLinkSettings.qml)。“通信”页选择 local 或 4G，由 `FlyViewLinkController` 调用原生 `LinkManager` 建立飞控连接。“视频”页与“应用设置 → 视频”共用[两路 RTSP 地址](#video-settings)。
 
-| 方案 | 飞控 UDP 目标 | QGC 本地绑定 | 第一路 RTSP 预设地址 | SDK 遥控转发 |
+| 方案 | 飞控数传协议与目标 | QGC 连接方式 | 第一路 RTSP 预设地址 | SDK 遥控转发 |
 |---|---|---|---|---|
-| `local` | `192.168.144.125:14550` | `0.0.0.0:14550` | `rtsp://192.168.144.25:8554/main.264` | 关闭 SDK 遥控转发 |
-| 4G（`cellular`） | `119.45.168.211:62154` | `0.0.0.0:0`，系统分配源端口 | `rtsp://119.45.168.211:52154/main.264` | 控制路由和 SDK 输入就绪后转发 |
+| `local` | UDP `192.168.144.125:14550` | 监听 `0.0.0.0:14550` | `rtsp://192.168.144.25:8554/main.264` | 关闭 SDK 遥控转发 |
+| 4G（`cellular`） | TCP `119.45.168.211:62154` | QGC 主动连接，系统分配源端口 | `rtsp://119.45.168.211:52154/main.264` | 控制路由和 SDK 输入就绪后转发 |
 
 **通信和视频页。** 面板从右侧设置按钮向左展开，最大宽度为默认字体像素宽的 46 倍。通信页突出当前方案，底部显示连接结果。视频页分别编辑两路 RTSP 地址。较长地址在未聚焦时省略中间部分，进入编辑时显示完整文本并支持水平滚动。切页或关闭时调用 `finishVideoEdits()` 提交草稿，关闭后释放输入焦点。两页共享竖向导航，正文高度超过[可用显示区域](#pip-camera)时可滚动。
 
@@ -1958,9 +1983,9 @@ A8 未指定参考系时采用 `legacyYawReference=VehicleHeading`、`legacyYawR
 
 <a href="docs/assets/custom-development/diagrams/20-communication-profile.svg"><img src="docs/assets/custom-development/diagrams/20-communication-profile.svg" alt="通信方案自动切换与连接建立" width="50%" /></a>
 
-**接管已有链路。** 启动时若已保存的第一路地址与 4G 预设完全一致，初选 4G，否则初选 local。首次手动或自动切换前，`_adoptAvailableLink()` 接管首条符合方案的单目标 UDP 链路或默认 local 自动监听。此时只校正两个内置视频地址，保留自定义 URL。已连接的普通 UDP 即使目标是 4G 服务器，仍需手动选择 4G 建立固定对端链路，才能转发遥控数据。
+**接管已有链路。** 启动时若已保存的第一路地址与 4G 预设完全一致，初选 4G，否则初选 local。首次手动或自动切换前，`_adoptAvailableLink()` 按 `LinkManager` 列表顺序接管第一条匹配的非转发链路。local 匹配指向 `192.168.144.125:14550` 的单目标 UDP 链路或默认 local 自动监听，4G 匹配连接 `119.45.168.211:62154` 的 TCP 链路。接管时只校正两个内置视频地址，保留自定义 URL。接管的 4G 链路可显示飞控连接状态，用户在通信页选择 4G 后才启用遥控转发流程。
 
-**手动选择。** `selectProfile()` 先检查是否有多目标 UDP 链路包含预设端点，选择 local 时还检查端口 `14550` 是否被其他连接配置占用。有冲突时提示配置冲突并保留原连接。用户已手动选定且连接成功后，再选同一方案会复用连接并恢复该方案的视频预设。
+**手动选择。** 通信页的 `local · UDP` 和 `4G · TCP` 按钮调用 `selectProfile()`。控制器检查是否有多目标 UDP 链路包含预设端点，选择 local 时还检查端口 `14550` 是否被其他连接配置占用。有冲突时提示配置冲突并保留原连接。手动或自动切换成功后，再选同一方案会复用连接并恢复该方案的第一路视频地址。
 
 <a id="local-failover"></a>
 
@@ -1975,23 +2000,25 @@ Android 端的 [CustomPlugin](custom/src/CustomPlugin.cc) 将 [UniRC 图传状�
 
 两个条件可以先后出现。图传先变弱时，等到 local 失联再检查最新强度。local 先失联时，继续检查后续图传应答，期间若心跳恢复则保持 local。若飞控心跳和图传应答同时中断，图传样本在第 3 秒过期，第 4 秒判定心跳丢失时仍等待新的有效弱信号。
 
-每次 local 失联只发起一次自动切换。控制器通过 `_selectProfile()` 建立 4G 固定对端连接，同步 A8 Mini 第一路视频地址。4G 心跳的 SYSID 须与原 local 飞控一致，COMPID 须为 1。控制路由就绪后，按 [3.11.3](#cellular-override) 转发 16 路遥控输入。图传强度恢复后保持 4G，手动选回 local 并收到飞控心跳后重新启用自动切换。
+每次 local 失联只发起一次自动切换。控制器调用 `_selectProfile("cellular", systemId)`，按手动切换的流程更新 A8 Mini 第一路视频地址并建立 4G TCP 连接。4G 心跳的 SYSID 须与原 local 飞控一致，COMPID 须为 1。控制路由就绪后，按 [3.11.3](#cellular-override) 转发 16 路遥控输入。图传强度恢复后保持 4G，手动选回 local 并收到飞控心跳后重新启用自动切换。
 
 **连接切换与飞控身份确认**
 
 | 阶段 | 实现与判定条件 |
 |---|---|
-| `Closing` | 发出 `overrideRouteAboutToChange`，通过旧路由尝试释放遥控通道。断开与两种方案匹配的链路和默认 local 自动监听，等待 `LinkManager` 移除它们，达到 `5000 ms` 仍未完成则提示重试 |
-| `Connecting` | `_createSelectedLink()` 先写入第一路 `Video/rtspUrl`，设置 RTSP 来源并启用视频，再创建动态 UDP 连接。即使 UDP 打开失败或飞控尚未开机，视频设置也已生效 |
+| `Closing` | 发出 `overrideRouteAboutToChange`，通过旧路由尝试释放遥控通道。断开匹配的 local UDP、4G TCP、默认 local 自动监听及单独指向 `119.45.168.211:62154` 的 UDP 链路。等待 `LinkManager` 移除它们，达到 `5000 ms` 仍未完成则提示重试 |
+| `Connecting` | `_createSelectedLink()` 先写入第一路 `Video/rtspUrl`，设置 RTSP 来源并启用视频。随后创建动态配置，local 使用 `UDPConfiguration`，4G 使用 `TCPConfiguration`，交给 `LinkManager::createConnectedLink()` 建立数传连接 |
 | 识别飞控 | `MAVLinkProtocol::messageReceived` 向 `_onMessage()` 传递报文。只接受所选链路的 `HEARTBEAT`（ID 0），要求 `sysid > 0`、`compid = MAV_COMP_ID_AUTOPILOT1`（1）、类型非 GCS、`autopilot != MAV_AUTOPILOT_INVALID`。第一个有效心跳确定目标并进入 `Idle`，出现第二个飞控身份则停止控制，需重新选择链路 |
 | 等待与失联 | `_stateTimer` 每 `250 ms` 检查状态。从开始创建连接起 `15000 ms` 内未收到有效心跳则结束界面等待，保留已打开的 socket。已连接后连续 `4000 ms` 没有有效心跳则标记失联并撤销控制路由 |
-| `cellularControlReady` | 当前选择 `cellular`，已连接且未处于切换过程，飞控身份唯一，`customFixedPeer=true`。活动 `Vehicle` 的 SYSID 和默认 COMPID 与目标一致，且其 `VehicleLinkManager` 包含该链路 |
+| `cellularControlReady` | 手动或自动选择了 `cellular`，`isCellularTcp()` 确认当前链路为非转发 TCP 且对端为 `119.45.168.211:62154`。链路已连接、切换结束、飞控身份唯一。活动 `Vehicle` 的 SYSID 和默认 COMPID 与目标一致，且其 `VehicleLinkManager` 包含该链路 |
 
-**UDP 收发。** 4G 链路只接受表中指定 IP 和端口发来的数据报，也只向该端点发送。local 和普通 UDP 会把非空数据报的来源加入 `_sessionTargets`，发送时合并配置目标和本次会话学到的目标，按地址与端口去重。绑定失败时，`UDPWorker` 发出断开通知，供 `LinkManager` 清理连接。
+**4G TCP 收发。** `TCPWorker::connectToHost()` 向 `119.45.168.211:62154` 发起连接，`waitForConnected()` 最长等待 `1000 ms`。成功后在同一 TCP 连接上收发 MAVLink 字节流。飞控在线状态由有效心跳确认。连接失败时，通信页保留套接字返回的错误信息。
+
+**local UDP 收发。** `UDPWorker` 将非空数据报的来源加入 `_sessionTargets`，发送时合并配置目标和本次会话学到的目标，按地址与端口去重。绑定失败时发出断开通知，供 `LinkManager` 清理连接。
 
 默认自动监听若使用 `14550` 且目标为空或正好是 local 端点，切换方案时会暂时关闭该监听，原值保存在 `CustomFlyViewLink/restoreAutoConnectUDP`。正常退出或下次启动时恢复，期间若用户更改开关，则以用户设置为准。方案切换保留第二路 `secondaryRtspUrl`、[A8 SDK](#a8)（默认 `192.168.144.25:37260`）、[Rouke 控制](#rouke)（默认 `192.168.144.110:8888`）和燃料遥测各自的端点。
 
-源码见 [FlyViewLinkController.cc](custom/src/Comms/FlyViewLinkController.cc)、[超时定义](custom/src/Comms/FlyViewLinkController.h)、[UDPLink.cc](custom/src/Comms/UDPLink.cc) 和 [LinkManager.cc](src/Comms/LinkManager.cc)。
+源码见 [FlyViewLinkController.cc](custom/src/Comms/FlyViewLinkController.cc)、[超时定义](custom/src/Comms/FlyViewLinkController.h)、[TCPLink.cc](src/Comms/TCPLink.cc)、[UDPLink.cc](custom/src/Comms/UDPLink.cc) 和 [LinkManager.cc](src/Comms/LinkManager.cc)。
 
 <a id="cellular-override"></a>
 
@@ -2250,7 +2277,7 @@ cmake --build build/Desktop_Qt_6_8_3-Debug --config Debug --target check_rouke_p
 | 姿态遥测 | `check_gimbal_heading_telemetry`、`check_gimbal_azimuth_policy`、`check_gimbal_azimuth_provider` | 参考系转换、方位角计算和数据有效期 |
 | UniRC SDK | `check_unirc_protocol`、`check_unirc_link_status`、`check_unirc_serial_port` | 通道与图传帧、输入策略、状态超时和串口收发。伪终端用例依赖 Unix |
 | 4G 遥控 | `check_unirc_override` | `RC_CHANNELS_OVERRIDE`（ID 70）编码与 CRC、16 路 PWM 原值转发、`20 Hz` 限速、`350 ms` 过期与通道释放 |
-| 方案切换 | `check_flyview_link` | [FlyViewLinkControllerTest](custom/test/Comms/FlyViewLinkControllerTest.cc) 检查失联与弱信号的先后顺序、20% 分界、样本过期、手动断开、飞控身份校验和 URL 切换。[UDPFixedPeerTest](custom/test/Comms/UDPFixedPeerTest.cc) 检查固定对端与主动关闭 |
+| 方案切换 | `check_flyview_link` | [FlyViewLinkControllerTest](custom/test/Comms/FlyViewLinkControllerTest.cc) 检查手动与自动选择 4G 时的 TCP 目标、切回 local 的 UDP 端口、TCP 连接失败与重试、失联与弱信号的先后顺序、20% 分界、样本过期、手动断开、飞控身份和第一路 URL。[UDPFixedPeerTest](custom/test/Comms/UDPFixedPeerTest.cc) 检查固定对端与主动关闭 |
 | 燃料电池 | [FuelCellControllerManagerTest](custom/test/FuelCellController/FuelCellControllerManagerTest.cc) | ID 61000／61001 请求、状态确认、重发和会话变化，ID 61002 的 UDP 来源、字段有效位和过期逻辑 |
 | 初始化下载 | `check_file_download_recovery` | HTTP 超时、重定向、缓存命中、资源身份、强制刷新和完成回调 |
 | 元数据缓存 | `check_component_metadata_cache` | SHA-256、同标签替换、旧缓存迁移、写入和 LRU |
@@ -2268,7 +2295,7 @@ ctest --test-dir build/Desktop_Qt_6_8_3-Debug/custom -C Debug -R "^FuelCellContr
 
 ### 4.3 遥控器与机载端日志采集
 
-在 Ubuntu 上通过 [rouke-diagnostics-capture.sh](custom/tools/rouke-diagnostics-capture.sh) 分别采集遥控器和远端 Linux 设备。**ADB 的 `start` 会强制停止并重新启动 QGC。** 为记录首次自动校时，先启动远端采集，再启动遥控器采集。收到“采集已启动并通过独立 ADB 会话检查”后再拔 USB。完整操作顺序见[采集使用说明](custom/tools/rouke-diagnostics-capture-使用说明.md)。
+在 Ubuntu 上通过 [rouke-diagnostics-capture.sh](custom/tools/rouke-diagnostics-capture.sh) 分别采集遥控器和远端 Linux 设备。**ADB 的 `start` 和 `fpv-start` 会强制停止并重新启动 QGC。** 为记录首次自动校时，先启动远端采集，再启动遥控器采集。收到“采集已启动并通过独立 ADB 会话检查”后再拔 USB。完整操作顺序见[采集使用说明](custom/tools/rouke-diagnostics-capture-使用说明.md)。
 
 <a href="docs/assets/custom-development/diagrams/25-diagnostics-capture.svg"><img src="docs/assets/custom-development/diagrams/25-diagnostics-capture.svg" alt="遥控器与机载端诊断日志采集" width="50%" /></a>
 
@@ -2278,6 +2305,8 @@ ctest --test-dir build/Desktop_Qt_6_8_3-Debug/custom -C Debug -R "^FuelCellContr
 |---|---|
 | `ssh-start osdk user@host`、`ssh-start psdk user@host` | 在机载电脑或载荷端启动后台采集，允许使用 SSH 配置别名。每个目标至少需要 `64 MiB` 可用空间 |
 | `ssh-status`、`ssh-finish` | 后接与启动时相同的角色和主机，分别查看状态、结束并导出 `rouke-ssh-<role>-*.tar.gz` |
+| `fpv-start`、`status`、`finish` | 采集 A8 Mini 切换链路时的数传、RTSP 和 Android 解码日志。启动成功后拔掉 USB，按 local → 4G → local 测试，重新连接 USB 后用 `finish` 导出 |
+| `fpv-report <日志目录>` | 用 Python 3 读取已导出目录下的 `device/logcat.txt` 及其轮转文件，离线重建 FPV 摘要和索引 |
 | `start`、`status`、`finish` | 依次用于启动遥控器采集、查询状态、结束并导出 `rouke-diagnostics-*.tar.gz`。遥控器至少需 `1 GiB` 可用空间，启动时检查 APK 日志中的 `schema=5` 和 `reservePolicy=ignored` |
 | `ROUKE_CAPTURE_SECONDS` | 默认 `1200 s`，范围 `[180,3600] s`。各设备独立计时，到时停止，仍需分别导出 |
 | `ROUKE_CAPTURE_OUTPUT_DIR` | Ubuntu 上的导出目录，默认 `$HOME` |
@@ -2285,17 +2314,20 @@ ctest --test-dir build/Desktop_Qt_6_8_3-Debug/custom -C Debug -R "^FuelCellContr
 | `ROUKE_SSH_PORT` | 可选端口 `[1,65535]`，未设置则沿用 SSH 配置 |
 | `ROUKE_CAPTURE_VERBOSE_VIDEO` | 默认 `0`，设为 `1` 增加 GStreamer 视频日志 |
 
-Android 持续采集 `main/system/crash/events` 四个 logcat 缓冲区的全部进程。当前日志加 31 个轮转文件，每个 `16384 KiB`，合计约 `512 MiB`。先查看 `coverage.txt` 和 SSH 包中的 `capture-status.txt`，确认采集区间、缺项和轮转情况。`observation.txt` 是现场记录模板，填写后需重新打包。
+Android 持续采集 `main/system/crash/events` 四个 logcat 缓冲区的全部进程。当前日志加 31 个轮转文件，每个 `16384 KiB`，合计约 `512 MiB`。FPV 测试先看 `fpv-summary.txt`。Rouke 测试先查看 `coverage.txt` 和 SSH 包中的 `capture-status.txt`，确认采集区间、缺项和轮转情况。`observation.txt` 是 Rouke 现场记录模板，填写后需重新打包。
 
 | 记录 | 排查方法 |
 |---|---|
+| `fpv-summary.txt`、`fpv-timeline.txt` | 对照链路选择、数传连接与飞控心跳，按第一路 RTSP 地址及 `generation` 查看各次启动的进度与错误 |
+| `fpv-stats.tsv` | 将每次采样列为一行，按进程、地址方案、启动编号、RTP 会话及 SSRC 比较接收包数、缓冲输出、迟到包、参数集和关键帧 |
+| `fpv-rtsp.txt`、`fpv-decoder.txt` | 查找 RTSP 协商、RTP 接收、压缩 CAPS、MediaCodec 工厂、解码输出和显示端首帧，结合原始日志核对接收器与时间 |
 | `index-video.txt` | 按 URI、接收器和管线代次（`generation`）对照 RTSP 协商、压缩数据首帧、解码器输出和显示端首帧 |
 | `index-payload.txt` | 以读取 ISO 为例，按 `session` 和命令串起 `ROUKE_TX`、UDP 写入、`ROUKE_RX cmd` 和 `ROUKE_RX_RESULT`，核对 `ack`、`accepted`、`pendingMatch` 与最终结果 |
 | `index-53022-raw.txt` | 查看 `VK_PAYLOAD_DATA_RELAY`（ID 53022）的外层字段、字节样本与累计量，按 `lane/session/sample` 对齐明细 |
 | `index-time-sync.txt` | 按 `cycle/target/trigger/serial` 找到同一校时请求和 `result/code`，再核对远端实际时钟 |
 | `index-rc.txt` | 根据 SDK 通道值、三轴速度、回中和停止命令定位遥控输入 |
 | `index-network.txt` 与网络快照 | 按端口、socket inode 和采样时刻对照套接字绑定、队列、网卡与 UDP 计数 |
-| 原始 QGC 日志 | 在 `gcs.custom.flyviewlink` 中搜索 `Automatic local to 4G switch`，核对触发时的 SYSID 和图传强度，再核对 4G 端点与飞控心跳。通过 `gcs.custom.communicationlink.rcoverride` 检查遥控转发的目标系统、组件和通道释放 |
+| 原始 QGC 日志 | 在 `gcs.custom.flyviewlink` 中搜索 `Automatic local to 4G switch`，核对触发时的 SYSID 和图传强度。手动和自动切换均可按 `Selecting "cellular" TCP`、`qgc.comms.tcplink` 的连接结果和 `Flight controller heartbeat on "cellular"` 核对 4G 数传进度。通过 `gcs.custom.communicationlink.rcoverride` 检查遥控转发的目标系统、组件和通道释放 |
 | SSH `control.pcap*`、`journal.txt` 和进程快照 | 抓包依赖远端工具与权限，过滤条件为 UDP `8888` 及 TCP `5000/6000/30002/10086`，不覆盖独立校时端口 UDP `14603`。按 PID、程序哈希和端口核对进程及日志 |
 | SSH `clock-samples.txt`、`snapshot-start.txt`、`snapshot-finish.txt` | 校时会调整设备的系统时间。同一设备按启动标识和 `uptime` 排序，再看 `epoch/wall` 变化。跨设备用同一命令、目标和报文内容关联 |
 

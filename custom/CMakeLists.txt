@@ -3,6 +3,7 @@ message(STATUS "QGC: Adding Custom Plugin")
 set_property(DIRECTORY ${CMAKE_SOURCE_DIR}
     APPEND PROPERTY COMPILE_DEFINITIONS
     QGC_CUSTOM_BUILD
+    QGC_CUSTOM_RTSP_SOURCE_HEADER="VideoManager/VideoReceiver/GStreamer/CustomRtspSource.h"
     CUSTOMHEADER="CustomPlugin.h"
     CUSTOMCLASS=CustomPlugin
 )
@@ -701,10 +702,12 @@ if(QGC_BUILD_TESTING AND NOT ANDROID AND NOT IOS)
     )
     qt_add_executable(A8RtspRecoveryPolicyTest
         test/VideoManager/VideoReceiver/GStreamer/A8RtspRecoveryPolicyTest.cc
+        src/VideoManager/FpvRtspProfile.h
         src/VideoManager/VideoReceiver/GStreamer/A8RtspRecoveryPolicy.cc
         src/VideoManager/VideoReceiver/GStreamer/A8RtspRecoveryPolicy.h
     )
     target_include_directories(A8RtspRecoveryPolicyTest PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/VideoManager
         ${CMAKE_CURRENT_SOURCE_DIR}/src/VideoManager/VideoReceiver/GStreamer
     )
     target_link_libraries(A8RtspRecoveryPolicyTest PRIVATE Qt6::Core Qt6::Test)
@@ -715,6 +718,15 @@ if(QGC_BUILD_TESTING AND NOT ANDROID AND NOT IOS)
         WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
         USES_TERMINAL
     )
+    qt_add_executable(FpvAccessUnitStatsTest
+        test/VideoManager/VideoReceiver/GStreamer/FpvAccessUnitStatsTest.cc
+        src/VideoManager/VideoReceiver/GStreamer/FpvAccessUnitStats.h
+    )
+    target_include_directories(FpvAccessUnitStatsTest PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/VideoManager/VideoReceiver/GStreamer
+    )
+    target_link_libraries(FpvAccessUnitStatsTest PRIVATE Qt6::Core Qt6::Test)
+    add_test(NAME FpvAccessUnitStatsTest COMMAND $<TARGET_FILE:FpvAccessUnitStatsTest>)
     qt_add_executable(SiyiProtocolTest
         test/Gimbal/SiyiProtocolTest.cc
         src/Gimbal/A8MiniSdkPollPolicy.h

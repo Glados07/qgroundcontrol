@@ -464,6 +464,8 @@ Rectangle {
     def assert_equal_panel_widths(record_name):
         selector = ancestor_with_property(named("selectA8"), "selectedCamera")
         panel = ancestor_with_property(named(record_name), "recordingSeconds")
+        if record_name == "recordButton":
+            rouke.assert_rouke_action_rows(panel, named)
         assert abs(selector.width() - panel.width()) <= 1, ("Selector and actions must have one width", selector.width(), panel.width())
         assert abs(selector.mapToScene(QPointF()).x() - panel.mapToScene(QPointF()).x()) <= 1
         # The former rail was 134 px at the fixture's 20 px base font.
@@ -1410,8 +1412,7 @@ Rectangle {
                 payload.update(cameraParameters={"photoMode": mode, "triggerPhoto": mode})
                 QTest.mouseMove(view, QPoint(8, view.height() - 8))
                 QTest.qWait(120)
-                separator = named("photoCaptureModeSeparator")
-                assert not any(child.property("text") for child in ui.descendants(separator)), "Mode divider has no heading"
+                rouke.assert_rouke_action_rows(ancestor_with_property(center, "recordingSeconds"), named)
                 for name in ("tofPhotoModeButton", "manualPhotoModeButton"):
                     button = named(name)
                     caption = next(child for child in ui.descendants(button)
@@ -1426,7 +1427,7 @@ Rectangle {
         view.setSource(QUrl())
         QTest.qWait(60)
         rouke.assert_no_qml_warnings(warnings)
-        print("PASS: both camera rails idle/pending/recording/failure/stop geometry, readable status, SD movement without overlap, compact idle return, recording STOP reachability and compass/scroll bounds; mode divider without heading, light selected background with a distinct outline and dark icon/caption; no QML warnings")
+        print("PASS: both camera rails idle/pending/recording/failure/stop geometry, readable status, SD movement without overlap, compact idle return, recording STOP reachability and compass/scroll bounds; aligned focus and capture rows with full touch targets, light selected background with a distinct outline and dark icon/caption; no QML warnings")
         view.close()
         return
 

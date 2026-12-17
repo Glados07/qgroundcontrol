@@ -20,7 +20,7 @@ STUBS = ROOT / "custom/test/UI/FlyViewSettingsLayout"
 sys.path.insert(0, str(STUBS))
 import run as ui
 import PySide6
-from PySide6.QtCore import QObject, Property, Signal, Slot, QResource, QUrl, QPoint, QPointF, Qt, QTranslator, QMetaObject
+from PySide6.QtCore import QObject, Property, Signal, Slot, QResource, QUrl, QPoint, QPointF, QRectF, Qt, QTranslator, QMetaObject
 from PySide6.QtGui import QColor, QGuiApplication, QFontDatabase, QFontMetricsF, QRawFont
 from PySide6.QtQml import QQmlExpression, qmlRegisterSingletonInstance
 from PySide6.QtQuick import QQuickItem, QQuickView
@@ -247,6 +247,30 @@ def assert_no_qml_warnings(warnings):
         message.startswith("QFontDatabase: Cannot find font directory ")
         and "\nNote that Qt no longer ships fonts." in message)]
     assert not messages, "\n".join(messages)
+
+
+def assert_rouke_action_rows(panel, named):
+    """Compare both rows in panel coordinates, including buttons inside nested layouts."""
+    def bounds(name):
+        item = named(name)
+        pos = item.mapToItem(panel, QPointF())
+        return QRectF(pos.x(), pos.y(), item.width(), item.height())
+
+    focus, save = bounds("focusButton"), bounds("saveFocusValueButton")
+    tof, manual = bounds("tofPhotoModeButton"), bounds("manualPhotoModeButton")
+    track = bounds("captureModeBackground")
+    assert track.adjusted(-1, -1, 1, 1).contains(tof.united(manual)), "Both modes share the background"
+    assert not track.intersects(focus.united(save)), "Focus actions remain outside the mode group"
+    assert bounds("sdStatusRow").bottom() < min(focus.top(), save.top())
+    assert max(focus.bottom(), save.bottom()) < min(tof.top(), manual.top()), "Leave space between action rows"
+    assert max(tof.bottom(), manual.bottom()) <= panel.height() + 1
+    for left, right in ((focus, save), (tof, manual)):
+        assert abs(left.top() - right.top()) <= 1 and left.right() <= right.left(), (left, right)
+        for button in (left, right):
+            assert abs(button.width() - panel.property("cellWidth")) <= 1, button
+            assert abs(button.height() - panel.property("captionedHeight")) <= 1, button
+    for upper, lower in ((focus, tof), (save, manual)):
+        assert abs(upper.center().x() - lower.center().x()) <= 1, (upper, lower)
 
 
 def assert_control_fonts(named):
@@ -868,11 +892,7 @@ Rectangle {
     assert top(named("centerButton")) == top(named("settingsButton")) < top(named("photoButton"))
     assert named("centerButton").x() < named("settingsButton").x() and top(mode_button) < top(named("centerButton"))
     assert focus_button.property("caption") == "Focus" and save_button.property("caption") == "Save"
-    assert focus_button.height() == save_button.height() == named("tofPhotoModeButton").height()
-    assert top(named("sdStatusRow")) < top(named("focusSeparator")) < top(focus_button)
-    assert top(focus_button) == top(save_button) and focus_button.x() < save_button.x()
-    assert top(save_button) + save_button.height() <= top(named("photoCaptureModeSeparator"))
-    assert top(named("photoCaptureModeSeparator")) < top(named("tofPhotoModeButton"))
+    assert_rouke_action_rows(root, named)
     assert mode_button.property("caption") == "MF" and not focus_button.isEnabled()
     click_item(mode_button)
     assert manager.actions[-1] == "toggle-focus-mode" and mode_button.property("caption") == "MF"
