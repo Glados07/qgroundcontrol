@@ -19,36 +19,40 @@ Row {
     id:                 indicatorRow
     anchors.top:        parent.top
     anchors.bottom:     parent.bottom
-    anchors.margins:    _toolIndicatorMargins
+    anchors.margins:    indicatorMargin
     spacing:            ScreenTools.defaultFontPixelWidth * 1.75
 
-    property var  _activeVehicle:           QGroundControl.multiVehicleManager.activeVehicle
-    property real _toolIndicatorMargins:    ScreenTools.defaultFontPixelHeight * 0.66
+    readonly property real indicatorMargin:         ScreenTools.defaultFontPixelHeight * 0.66
+    readonly property url  remoteIDIndicatorSource: _vehicleIndicators.remoteID
+
+    readonly property var    _activeVehicle:        QGroundControl.multiVehicleManager.activeVehicle
+    readonly property var    _vehicleIndicators:    vehicleToolIndicators()
     readonly property string _uniRcIndicatorSource: "qrc:/Custom/qml/QGroundControl/Toolbar/UniRcLinkIndicator.qml"
 
     function vehicleToolIndicators() {
+        const indicators = { scrollable: [], remoteID: "" }
         if (!_activeVehicle) {
-            return []
+            return indicators
         }
         const nativeIndicators = _activeVehicle.toolIndicators
-        if (!QGroundControl.corePlugin || !QGroundControl.corePlugin.uniRcChannelController) {
-            return nativeIndicators
-        }
+        let insertUniRc = !!QGroundControl.corePlugin?.uniRcChannelController
 
-        // Preserve each firmware's order and place the air link immediately
-        // before its gimbal entry, including custom resource replacements.
-        const indicators = []
-        let inserted = false
         for (let index = 0; index < nativeIndicators.length; ++index) {
-            if (!inserted && String(nativeIndicators[index]).endsWith("/GimbalIndicator.qml")) {
-                indicators.push(_uniRcIndicatorSource)
-                inserted = true
+            const source = String(nativeIndicators[index])
+            // Only pin RID when the firmware provides it. Keep the original resource URL.
+            if (source.endsWith("/RemoteIDIndicator.qml")) {
+                indicators.remoteID = source
+                continue
             }
-            indicators.push(nativeIndicators[index])
+            if (insertUniRc && source.endsWith("/GimbalIndicator.qml")) {
+                indicators.scrollable.push(_uniRcIndicatorSource)
+                insertUniRc = false
+            }
+            indicators.scrollable.push(nativeIndicators[index])
         }
         // Some firmware (for example ArduSub) has no gimbal indicator.
-        if (!inserted) {
-            indicators.push(_uniRcIndicatorSource)
+        if (insertUniRc) {
+            indicators.scrollable.push(_uniRcIndicatorSource)
         }
         return indicators
     }
@@ -66,7 +70,7 @@ Row {
 
     Repeater {
         id:     toolIndicatorsRepeater
-        model:  indicatorRow.vehicleToolIndicators()
+        model:  indicatorRow._vehicleIndicators.scrollable
 
         Loader {
             objectName:         String(modelData) === indicatorRow._uniRcIndicatorSource ? "uniRcLinkIndicatorLoader" : ""

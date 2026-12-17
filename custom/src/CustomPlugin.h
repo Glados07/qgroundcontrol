@@ -83,6 +83,7 @@ public:
     void cleanup() final;
     bool metadataResourceRefreshEnabled() const;
     void setMetadataResourceRefreshEnabled(bool enabled);
+    bool overrideSettingsGroupVisibility(const QString &name) final;
     bool adjustSettingMetaData(const QString &settingsGroup, FactMetaData &metaData) final;
     QQmlApplicationEngine *createQmlApplicationEngine(QObject *parent) final;
     void *createVideoSink(QQuickItem *widget, QObject *parent) final;

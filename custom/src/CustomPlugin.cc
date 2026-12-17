@@ -9,6 +9,7 @@
 #include "AppSettings.h"
 #include "AutoConnectSettings.h"
 #include "Android/UniRcChannelController.h"
+#include "BrandImageSettings.h"
 #include "Comms/DefaultCommunicationLinkInstaller.h"
 #include "Comms/FlyViewLinkController.h"
 #include "Comms/UniRcOverrideController.h"
@@ -481,6 +482,14 @@ void CustomPlugin::_observeNativeRoukeMessages()
                 << "logReplay" << link->isLogReplay() << "channelCount" << sample.count;
         }, Qt::DirectConnection);
     qCDebug(RoukeNativeTraceLog) << "ROUKE_NATIVE_OBSERVER installed observation-only";
+}
+
+bool CustomPlugin::overrideSettingsGroupVisibility(const QString &name)
+{
+    if (name == BrandImageSettings::name) {
+        return false;
+    }
+    return QGCCorePlugin::overrideSettingsGroupVisibility(name);
 }
 
 bool CustomPlugin::adjustSettingMetaData(const QString &settingsGroup, FactMetaData &metaData)
