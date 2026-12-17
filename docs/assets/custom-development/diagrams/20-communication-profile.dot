@@ -7,91 +7,110 @@ digraph Diagram {
   edge [color="#171717", penwidth=1, arrowsize=0.65];
 
   subgraph cluster_system {
-    graph [label=<<B>Local 到 4G 的通信链路切换</B>>, labelloc=t, labeljust=l,
+    graph [label=<<B>Local 与 4G 双向切换及数传断开</B>>, labelloc=t, labeljust=l,
            style="dashed", color="#111111", penwidth=1.8, margin=18];
 
     Prompt [label=<
-      <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="7" WIDTH="452" COLOR="#111111" BGCOLOR="white">
-        <TR><TD WIDTH="450"><FONT POINT-SIZE="17"><B>Local 链路图传质量提示</B></FONT></TD></TR>
+      <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="7" WIDTH="356" COLOR="#111111" BGCOLOR="white">
+        <TR><TD WIDTH="354"><FONT POINT-SIZE="17"><B>Local 弱信号提示</B></FONT></TD></TR>
         <HR/>
-        <TR><TD WIDTH="450"><FONT POINT-SIZE="15">UniRC 0x44 样本有效，图传质量 ≤ 阈值（默认 4）<BR/>主视图弹窗询问是否切换至 4G 通信链路</FONT></TD></TR>
+        <TR><TD WIDTH="354"><FONT POINT-SIZE="15">UniRC 0x44 图传质量 ≤ 阈值（默认 4）<BR/>右上角询问是否切换至 4G</FONT></TD></TR>
       </TABLE>
     >];
 
-    Manual [label=<
-      <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="7" WIDTH="176" COLOR="#111111" BGCOLOR="white">
-        <TR><TD WIDTH="174"><FONT POINT-SIZE="17"><B>手动选择</B></FONT></TD></TR>
+    Actions [label=<
+      <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="7" WIDTH="356" COLOR="#111111" BGCOLOR="white">
+        <TR><TD WIDTH="354"><FONT POINT-SIZE="17"><B>右侧通信设置</B></FONT></TD></TR>
         <HR/>
-        <TR><TD WIDTH="174"><FONT POINT-SIZE="15">打开通信设置<BR/>选择 4G · TCP</FONT></TD></TR>
-      </TABLE>
-    >];
-
-    Accept [label=<
-      <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="7" WIDTH="176" COLOR="#111111" BGCOLOR="white">
-        <TR><TD WIDTH="174"><FONT POINT-SIZE="17"><B>点击“确认”</B></FONT></TD></TR>
-        <HR/>
-        <TR><TD WIDTH="174"><FONT POINT-SIZE="15">关闭提示窗口<BR/>发起 4G 连接</FONT></TD></TR>
+        <TR><TD WIDTH="354"><FONT POINT-SIZE="15">Local 使用 UDP，4G 使用 TCP<BR/>每条链路均有独立的断开按钮</FONT></TD></TR>
       </TABLE>
     >];
 
     Dismiss [label=<
-      <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="7" WIDTH="222" COLOR="#111111" BGCOLOR="white">
-        <TR><TD WIDTH="220"><FONT POINT-SIZE="17"><B>点击“取消”</B></FONT></TD></TR>
+      <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="7" WIDTH="165" COLOR="#111111" BGCOLOR="white">
+        <TR><TD WIDTH="163"><FONT POINT-SIZE="17"><B>点击“取消”</B></FONT></TD></TR>
         <HR/>
-        <TR><TD WIDTH="220"><FONT POINT-SIZE="15">保持 Local。质量回升至阈值<BR/>以上再转弱时重新提示</FONT></TD></TR>
+        <TR><TD WIDTH="163"><FONT POINT-SIZE="15">继续使用 Local<BR/>保持两路视频</FONT></TD></TR>
+      </TABLE>
+    >];
+
+    Accept [label=<
+      <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="7" WIDTH="165" COLOR="#111111" BGCOLOR="white">
+        <TR><TD WIDTH="163"><FONT POINT-SIZE="17"><B>点击“确认”</B></FONT></TD></TR>
+        <HR/>
+        <TR><TD WIDTH="163"><FONT POINT-SIZE="15">开始连接 4G<BR/>保留 Local 数传</FONT></TD></TR>
+      </TABLE>
+    >];
+
+    Manual [label=<
+      <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="7" WIDTH="165" COLOR="#111111" BGCOLOR="white">
+        <TR><TD WIDTH="163"><FONT POINT-SIZE="17"><B>点击目标链路</B></FONT></TD></TR>
+        <HR/>
+        <TR><TD WIDTH="163"><FONT POINT-SIZE="15">从 4G 切至 Local<BR/>或从 Local 切至 4G</FONT></TD></TR>
+      </TABLE>
+    >];
+
+    Disconnect [label=<
+      <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="7" WIDTH="165" COLOR="#111111" BGCOLOR="white">
+        <TR><TD WIDTH="163"><FONT POINT-SIZE="17"><B>断开当前链路</B></FONT></TD></TR>
+        <HR/>
+        <TR><TD WIDTH="163"><FONT POINT-SIZE="15">仅断开当前数传<BR/>保持两路视频</FONT></TD></TR>
       </TABLE>
     >];
 
     Candidate [label=<
-      <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="7" WIDTH="528" COLOR="#111111" BGCOLOR="white">
-        <TR><TD WIDTH="526"><FONT POINT-SIZE="17"><B>保留 Local UDP 和原视频，建立 4G 候选链路</B></FONT></TD></TR>
+      <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="7" WIDTH="540" COLOR="#111111" BGCOLOR="white">
+        <TR><TD WIDTH="538"><FONT POINT-SIZE="17"><B>建立新数传连接，保持原数传和两路视频</B></FONT></TD></TR>
         <HR/>
-        <TR><TD WIDTH="526"><FONT POINT-SIZE="15">TCP 119.45.168.211:62154，握手最长 5 s<BR/>等待目标飞控 HEARTBEAT（ID 0），含握手最长 15 s</FONT></TD></TR>
+        <TR><TD WIDTH="538"><FONT POINT-SIZE="15">等待新链路收到目标飞控的 HEARTBEAT（ID 0）<BR/>总等待上限 15 s，含 4G TCP 握手时间（最长 5 s）</FONT></TD></TR>
       </TABLE>
     >];
 
     Failure [label=<
-      <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="7" WIDTH="300" COLOR="#111111" BGCOLOR="white">
-        <TR><TD WIDTH="298"><FONT POINT-SIZE="17"><B>切换失败</B></FONT></TD></TR>
+      <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="7" WIDTH="356" COLOR="#111111" BGCOLOR="white">
+        <TR><TD WIDTH="354"><FONT POINT-SIZE="17"><B>取消切换或验证失败</B></FONT></TD></TR>
         <HR/>
-        <TR><TD WIDTH="298"><FONT POINT-SIZE="15">TCP 连接失败、等待心跳超时<BR/>或飞控身份不匹配</FONT></TD></TR>
+        <TR><TD WIDTH="354"><FONT POINT-SIZE="15">点击新链路的断开按钮、连接出错、<BR/>心跳超时或飞控 SYSID 不匹配</FONT></TD></TR>
       </TABLE>
     >];
 
     Confirm [label=<
-      <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="7" WIDTH="300" COLOR="#111111" BGCOLOR="white">
-        <TR><TD WIDTH="298"><FONT POINT-SIZE="17"><B>收到目标飞控心跳</B></FONT></TD></TR>
+      <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="7" WIDTH="356" COLOR="#111111" BGCOLOR="white">
+        <TR><TD WIDTH="354"><FONT POINT-SIZE="17"><B>收到有效心跳且飞控身份匹配</B></FONT></TD></TR>
         <HR/>
-        <TR><TD WIDTH="298"><FONT POINT-SIZE="15">沿用候选 TCP 连接<BR/>断开匹配的旧链路</FONT></TD></TR>
+        <TR><TD WIDTH="354"><FONT POINT-SIZE="15">启用已验证的新数传链路<BR/>断开原数传链路</FONT></TD></TR>
       </TABLE>
     >];
 
-    KeepLocal [label=<
-      <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="7" WIDTH="300" COLOR="#111111" BGCOLOR="white">
-        <TR><TD WIDTH="298"><FONT POINT-SIZE="17"><B>保持 Local 方案</B></FONT></TD></TR>
+    Keep [label=<
+      <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="7" WIDTH="356" COLOR="#111111" BGCOLOR="white">
+        <TR><TD WIDTH="354"><FONT POINT-SIZE="17"><B>保留原链路</B></FONT></TD></TR>
         <HR/>
-        <TR><TD WIDTH="298"><FONT POINT-SIZE="15">关闭候选 TCP 连接<BR/>保留 Local UDP 配置<BR/>A8 Mini 视频地址不变</FONT></TD></TR>
+        <TR><TD WIDTH="354"><FONT POINT-SIZE="15">关闭本次建立的候选连接<BR/>原数传继续收发<BR/>两路视频地址保持不变</FONT></TD></TR>
       </TABLE>
     >];
 
     Forward [label=<
-      <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="7" WIDTH="300" COLOR="#111111" BGCOLOR="white">
-        <TR><TD WIDTH="298"><FONT POINT-SIZE="17"><B>切换 A8 Mini 图传与 4G 遥控</B></FONT></TD></TR>
+      <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="7" WIDTH="356" COLOR="#111111" BGCOLOR="white">
+        <TR><TD WIDTH="354"><FONT POINT-SIZE="17"><B>切换 A8 Mini 第一路 RTSP 地址</B></FONT></TD></TR>
         <HR/>
-        <TR><TD WIDTH="298"><FONT POINT-SIZE="15">rtsp://119.45.168.211:52154/main.264<BR/>控制路由就绪且 SDK 输入有效时发送<BR/>RC_CHANNELS_OVERRIDE（ID 70）</FONT></TD></TR>
+        <TR><TD WIDTH="354"><FONT POINT-SIZE="15">Local  ·  rtsp://192.168.144.25:8554/main.264<BR/>4G  ·  rtsp://119.45.168.211:52154/main.264<BR/>第二路视频地址保持不变</FONT></TD></TR>
       </TABLE>
     >];
-    { rank=same; Manual; Accept; Dismiss; }
+    { rank=same; Prompt; Actions; }
+    { rank=same; Dismiss; Accept; Manual; Disconnect; }
     { rank=same; Failure; Confirm; }
-    { rank=same; KeepLocal; Forward; }
+    { rank=same; Keep; Forward; }
   }
 
-  Prompt -> Accept;
   Prompt -> Dismiss;
-  Manual -> Candidate;
+  Prompt -> Accept;
+  Actions -> Manual;
+  Actions -> Disconnect;
   Accept -> Candidate;
+  Manual -> Candidate;
   Candidate -> Failure;
   Candidate -> Confirm;
-  Failure -> KeepLocal;
+  Failure -> Keep;
   Confirm -> Forward;
 }

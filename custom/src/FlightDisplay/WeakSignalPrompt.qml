@@ -9,15 +9,19 @@ Controls.Popup {
     objectName: "weakSignalPrompt"
     required property var manager
     required property bool flightViewVisible
-    readonly property real unit: ScreenTools.defaultFontPixelHeight
-
-    parent: Controls.Overlay.overlay
-    anchors.centerIn: parent
-    width: parent ? Math.min(parent.width - unit * 2, unit * 21) : unit * 21
-    padding: unit
-    modal: true
-    focus: true
-    dim: true
+    readonly property Item viewport: Controls.Overlay.overlay
+    // Keep the prompt clear of the centre of short landscape video views.
+    readonly property real unit: Math.min(ScreenTools.defaultFontPixelHeight,
+                                          viewport ? Math.max(18, viewport.height / 20) : ScreenTools.defaultFontPixelHeight)
+    readonly property real promptFontSize: ScreenTools.defaultFontPointSize * unit / ScreenTools.defaultFontPixelHeight
+    width: Math.min(unit * 14, viewport ? viewport.width * (viewport.width > viewport.height ? 0.33 : 0.6) : unit * 14)
+    x: -width - Math.round(unit * 0.4)
+    y: 0
+    margins: 4
+    padding: unit * 0.65
+    modal: false
+    focus: false
+    dim: false
     z: 130
     closePolicy: Controls.Popup.NoAutoClose
     visible: !!parent && flightViewVisible && !!manager && manager.weakSignalPromptVisible
@@ -34,7 +38,7 @@ Controls.Popup {
         required property bool confirm
         Layout.fillWidth: true
         Layout.preferredWidth: 1
-        implicitHeight: Math.max(root.unit * 2.2, ScreenTools.isMobile ? ScreenTools.minTouchPixels : 0)
+        implicitHeight: Math.max(root.unit * 1.85, ScreenTools.isMobile ? ScreenTools.minTouchPixels * 0.8 : 0)
         onClicked: root.manager.respondToWeakSignal(confirm)
         background: Rectangle {
             radius: root.unit * 0.38
@@ -48,24 +52,23 @@ Controls.Popup {
             horizontalAlignment: Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter
             font.family: ScreenTools.normalFontFamily
-            font.pointSize: ScreenTools.defaultFontPointSize
+            font.pointSize: root.promptFontSize
             font.weight: Font.DemiBold
             color: choice.confirm ? "#ffffff" : "#23384a"
         }
     }
 
     contentItem: ColumnLayout {
-        spacing: root.unit
+        spacing: root.unit * 0.6
         Keys.onEscapePressed: root.manager.respondToWeakSignal(false)
         Text {
             objectName: "weakSignalMessage"
             Layout.fillWidth: true
-            Layout.topMargin: root.unit * 0.15
             text: qsTr("The current link signal is weak. Switch to 4G?")
             wrapMode: Text.Wrap
             horizontalAlignment: Text.AlignHCenter
             font.family: ScreenTools.normalFontFamily
-            font.pointSize: ScreenTools.defaultFontPointSize
+            font.pointSize: root.promptFontSize
             font.weight: Font.DemiBold
             lineHeight: 1.15
             color: "#1e303e"

@@ -626,6 +626,17 @@ if(QGC_BUILD_TESTING AND NOT ANDROID AND NOT IOS)
         USES_TERMINAL
     )
 
+    qt_add_executable(DefaultCommunicationLinkInstallerTest
+        test/Comms/DefaultCommunicationLinkInstallerTest.cc
+        src/Comms/DefaultCommunicationLinkInstaller.cc
+    )
+    target_include_directories(DefaultCommunicationLinkInstallerTest PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/Comms
+        ${CMAKE_SOURCE_DIR}/src/Comms
+    )
+    target_link_libraries(DefaultCommunicationLinkInstallerTest PRIVATE Qt6::Core Qt6::Test)
+    add_test(NAME DefaultCommunicationLinkInstallerTest COMMAND $<TARGET_FILE:DefaultCommunicationLinkInstallerTest>)
+
     qt_add_executable(FlyViewLinkControllerTest
         test/Comms/FlyViewLinkControllerTest.cc
         test/Comms/LinkProfileStubs/TestDoubles.h
@@ -680,10 +691,11 @@ if(QGC_BUILD_TESTING AND NOT ANDROID AND NOT IOS)
     target_link_libraries(TCPHandshakeTest PRIVATE Qt6::Core Qt6::Network Qt6::Test)
     add_test(NAME TCPHandshakeTest COMMAND $<TARGET_FILE:TCPHandshakeTest>)
     add_custom_target(check_flyview_link
+        COMMAND $<TARGET_FILE:DefaultCommunicationLinkInstallerTest>
         COMMAND $<TARGET_FILE:FlyViewLinkControllerTest>
         COMMAND $<TARGET_FILE:UDPFixedPeerTest>
         COMMAND $<TARGET_FILE:TCPHandshakeTest>
-        DEPENDS FlyViewLinkControllerTest UDPFixedPeerTest TCPHandshakeTest
+        DEPENDS DefaultCommunicationLinkInstallerTest FlyViewLinkControllerTest UDPFixedPeerTest TCPHandshakeTest
         USES_TERMINAL
     )
 

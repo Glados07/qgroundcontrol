@@ -1,8 +1,6 @@
 /****************************************************************************
  *
- * Custom default communication-link installer.
- * Installs the project default UDP configuration only when the saved
- * communication-link list is empty. Existing configurations are untouched.
+ * One-time migration of the previously installed Local UDP profile.
  *
  ****************************************************************************/
 
@@ -11,5 +9,5 @@
 class DefaultCommunicationLinkInstaller
 {
 public:
-    static void ensureInstalled();
+    static void removeLegacyDefault();
 };

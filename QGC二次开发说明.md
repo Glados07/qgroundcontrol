@@ -20,7 +20,7 @@
 |  | &emsp;[3.1.5 三维视图源码](#scene-source-files) | 从 Viewer3D.qml 定位场景入口、地图解析、模型导入和航线绘制代码。 |
 | **视频显示** | **[3.2 双路 RTSP 视频与 PIP](#video)** | 独立接收 A8 Mini 和 Rouke 视频，在地图与两路视频之间切换主画面。 |
 |  | &emsp;[3.2.1 视频接收与分流](#video-receivers) | Video 1 绑定 A8 Mini，Video 2 绑定 Rouke。各路分别处理画面显示、截图和录像。 |
-|  | &emsp;[3.2.2 RTSP 地址同步](#video-settings) | 应用设置和飞行视图共享两路 RTSP 地址，切换 local 与 4G 时只更新第一路视频地址。 |
+|  | &emsp;[3.2.2 RTSP 地址同步](#video-settings) | 应用设置和飞行视图共享两路 RTSP 地址，Local 与 4G 双向切换时，在目标链路收到有效飞控心跳后更新第一路视频地址。 |
 |  | &emsp;[3.2.3 码流与 Android 硬解](#android-codecs) | 对比 A8 Mini（H.265，1080p25）与 Rouke（H.264，720p30）的实测规格，列出 CAPS 和 MediaCodec 硬解条件。 |
 |  | &emsp;[3.2.4 首帧与断流恢复](#video-recovery) | 跟踪接收、解码和显示首帧，处理 A8 停帧、断流重连和第二路图形资源重建。 |
 |  | &emsp;[3.2.5 PIP 与相机栏联动](#pip-camera) | 视频切入主画面时选中对应相机，地图切回主画面时保留当前选择。 |
@@ -87,8 +87,8 @@
 |  | &emsp;[3.10.3 近距阈值与告警](#radar-alerts) | 默认阈值为 5.0 m。距离低于阈值时对应方向标红，工具栏图标以 800 ms 为周期闪烁。 |
 |  | &emsp;[3.10.4 测距雷达源码](#radar-source-files) | 定位测距消息解析、方向数据绑定、提示阈值编辑和工具栏告警显示代码。 |
 | **通信链路** | **[3.11 local／4G 与飞控连接](#comms)** | 切换飞控通信链路并同步 A8 视频地址，管理 4G 遥控转发、初始化资源和 USB 串口。 |
-|  | &emsp;[3.11.1 飞控与视频地址](#link-endpoints) | 列出 local 的 UDP 端点、4G 的 TCP 端点、A8 Mini 第一路 RTSP 地址与首次启动配置。 |
-|  | &emsp;[3.11.2 弱信号提示与链路切换](#link-routing) | 图传质量达到设定阈值时询问是否切换。用户确认后验证 4G 数传和飞控身份，再更新第一路视频。 |
+|  | &emsp;[3.11.1 通信地址与手动连接](#link-endpoints) | 配置 Local UDP 和 4G TCP 对端，查看飞控连接状态，断开当前链路或从左上角连接 Local，核对 A8 Mini 视频地址。 |
+|  | &emsp;[3.11.2 弱信号提示与双向切换](#link-routing) | 通过手动选择或弱信号确认建立新链路。先验证目标飞控心跳，再断开原数传，切换 A8 Mini 视频。 |
 |  | &emsp;[3.11.3 4G 遥控转发](#cellular-override) | 用 `RC_CHANNELS_OVERRIDE`（ID 70）按 5、10、20 或 50 Hz 转发 16 路输入。样本满 350 ms 后停止转发，链路可写时释放通道。 |
 |  | &emsp;[3.11.4 连接进度与资源缓存](#component-metadata) | 列出九个初始化阶段、事件元数据 CRC 校验、翻译文件缓存与强制联网更新开关的行为。 |
 |  | &emsp;[3.11.5 Android USB 串口](#android-usb) | 通过 USB Host 枚举设备、匹配驱动并申请权限，处理串口收发、关闭和重新打开。 |
@@ -195,7 +195,7 @@ custom/
 
 | 执行时机 | 调用入口 | 实现与结果 |
 |---|---|---|
-| 读取连接配置前 | `init()` → `DefaultCommunicationLinkInstaller::ensureInstalled()` | 在配置列表为空时写入 local 连接参数，自动连接关闭。端点及切换流程见 [3.11 通信链路](#comms) |
+| 读取连接配置前 | `init()` → `DefaultCommunicationLinkInstaller::removeLegacyDefault()` | 首次启动时清理旧版自动写入的 `local` 配置。飞行视图的两组数传地址由 [FlyViewLinkController](#link-endpoints) 单独保存 |
 | 初始化业务对象 | `init()` → `_ensure…()` | 加载翻译，注册三维与燃料电池类型，创建设置、相机、云台、视频和链路对象。Android 另建 `UniRcChannelController` |
 | 绑定模块信号 | `_ensureGimbalModeController()`、`_ensureFlyViewLinkController()` | 姿态动作开始时取消待处理的模式请求。链路变更前清除旧遥控路由，确认新目标后更新转发对象 |
 | 设置视频策略 | `AndroidVideoDecoderPolicy::apply()`、`GimbalVideoStreamSupport::installA8MiniDefaults()` | 根据硬解开关配置 GStreamer 解码优先级，按配置版本初始化 A8 视频参数 |
@@ -381,7 +381,7 @@ Balsam 依次从 `QGC_VIEWER3D_BALSAM`、应用目录、Qt Kit 的 `bin` 目录�
 
 #### 3.2.2 两路地址、配置生效与接收器启停
 
-**地址设置。** [应用设置 → 视频](custom/src/UI/AppSettings/VideoSettings.qml) 在视频源为 RTSP 且未启用视频自动配置时显示地址输入区。[飞行视图右侧设置 → 视频](custom/src/FlightDisplay/FlyViewTopRightColumnLayout.qml) 绑定同一组 `settingsManager.videoSettings.rtspUrl` 和 `corePlugin.videoCustomSettings.secondaryRtspUrl`。快捷设置在编辑结束、切页或关闭时去掉首尾空白并提交修改。Fact 保存地址后，另一页面和接收器同步更新。[切换通信链路](#comms)时仅写入第一路地址。
+**地址设置。** [应用设置 → 视频](custom/src/UI/AppSettings/VideoSettings.qml) 在视频源为 RTSP 且未启用视频自动配置时显示地址输入区。[飞行视图右侧设置 → 视频](custom/src/FlightDisplay/FlyViewTopRightColumnLayout.qml) 绑定同一组 `settingsManager.videoSettings.rtspUrl` 和 `corePlugin.videoCustomSettings.secondaryRtspUrl`。快捷设置在编辑结束、切页或关闭时去掉首尾空白并提交修改。Fact 保存地址后，另一页面和接收器同步更新。[切换通信链路](#comms)时，收到新数传链路的有效飞控心跳后才更新第一路地址。手动断开数传时，两路 RTSP 地址与播放开关均保持原值。
 
 | 地址与配置键 | local 天空端链路 | 4G 链路 |
 |---|---|---|
@@ -440,7 +440,7 @@ Balsam 依次从 `QGC_VIEWER3D_BALSAM`、应用目录、Qt Kit 的 `bin` 目录�
 
 <a href="docs/assets/custom-development/diagrams/04-android-hardware-decode.svg"><img src="docs/assets/custom-development/diagrams/04-android-hardware-decode.svg" alt="A8 与 Rouke 的 Android 硬件解码路径" width="50%" /></a>
 
-**4G 下的 A8 Mini 视频。** 从已连接的 local 切到 4G 时，[通信控制器](#link-routing)在 TCP `62154` 收到目标飞控心跳后更新第一路 RTSP 地址。`rtspsrc` 独立连接 `119.45.168.211:52154`，建立 TCP 控制连接后通过 `DESCRIBE` 获取 SDP，按视频轨的 `encoding-name` 识别 H.264 或 H.265。`SETUP` 成功应答的 `Transport` 字段给出 RTP 实际传输方式。UDP 单播使用协商的端口接收 RTP 和 RTCP，TCP 交织传输使用 RTSP 连接中的 `interleaved` 通道。
+**4G 下的 A8 Mini 视频。** 从已连接的 local 切到 4G 时，[通信控制器](#link-routing)在 4G TCP 连接（默认端口 `62154`）收到目标飞控心跳后更新第一路 RTSP 地址。`rtspsrc` 独立连接 `119.45.168.211:52154`，建立 TCP 控制连接后通过 `DESCRIBE` 获取 SDP，按视频轨的 `encoding-name` 识别 H.264 或 H.265。`SETUP` 成功应答的 `Transport` 字段给出 RTP 实际传输方式。UDP 单播使用协商的端口接收 RTP 和 RTCP，TCP 交织传输使用 RTSP 连接中的 `interleaved` 通道。
 
 **RTP 抖动缓冲。** [FpvRtspProfile.h](custom/src/VideoManager/FpvRtspProfile.h) 统一定义 A8 Mini 的两条地址。接收器每次创建 `rtspsrc` 时，[CustomRtspSource::configure()](custom/src/VideoManager/VideoReceiver/GStreamer/CustomRtspSource.h) 在管线开始播放前按本次 URI 设置 `latency`。抖动缓冲给乱序和晚到的 RTP 包留出等待时间。增大缓冲可能增加画面延迟。
 
@@ -1971,30 +1971,45 @@ A8 未指定参考系时采用 `legacyYawReference=VehicleHeading`、`legacyYawR
 
 <a id="link-endpoints"></a>
 
-#### 3.11.1 飞控连接与视频端点
+#### 3.11.1 通信地址、手动连接与视频端点
 
-飞行视图右侧的通信天线图标下方显示 **Local** 或 **4G**，文字绑定 `FlyViewLinkController::selectedProfile`。点击图标打开 [FlyViewLinkSettings.qml](custom/src/FlightDisplay/FlyViewLinkSettings.qml)。“通信”页选择链路、遥控帧率与质量阈值。“视频”页与“应用设置 → 视频”共用[两路 RTSP 地址](#video-settings)。
+**当前链路与在线状态。** [飞行视图右上角](custom/src/FlightDisplay/FlyViewTopRightColumnLayout.qml)的通信图标下方显示 `selectedProfile` 对应的 **Local** 或 **4G**。图标和文字的颜色由 `FlyViewLinkController::connected` 控制。未连接、等待飞控心跳或失联时显示灰色，收到当前链路的有效飞控 `HEARTBEAT`（ID 0）后显示绿色。双向切换时，图标继续显示原链路的实时状态。新链路通过飞控心跳验证后，图标更新为目标方案。
 
-| 方案 | 飞控数传协议与目标 | QGC 连接方式 | 第一路 RTSP 预设地址 | SDK 遥控转发 |
+| 方案 | 飞控数传协议与默认对端 | QGC 连接方式 | 第一路 RTSP 预设地址 | SDK 遥控转发 |
 |---|---|---|---|---|
 | `local` | UDP `192.168.144.125:14550` | 监听 `0.0.0.0:14550` | `rtsp://192.168.144.25:8554/main.264` | 关闭 SDK 遥控转发 |
 | 4G（`cellular`） | TCP `119.45.168.211:62154` | QGC 主动连接，系统分配源端口 | `rtsp://119.45.168.211:52154/main.264` | 控制路由和 SDK 输入就绪后转发 |
 
-**4G 网络路径。** 机载 4G 模块把飞控和 FPV 数据送到公网服务器。地面站通过遥控器的联网接口主动连接服务器，数传使用 TCP `62154`，图传使用 RTSP `52154`。遥控器可连接有移动数据的手机热点，或使用自身蜂窝网络。天空端网口与 Wi-Fi 同时在线时，Android 路由决定两个公网连接实际使用的出口。切换测试后可从[采集摘要](#link-diagnostics)核对目标地址的路由、QGC 套接字源地址和连接状态。
+**4G 网络路径。** 机载 4G 模块把飞控和 FPV 数据送到公网服务器。地面站通过遥控器的联网接口主动连接服务器，数传默认使用 TCP `62154`，图传使用 RTSP `52154`。遥控器可连接有移动数据的手机热点，或使用自身蜂窝网络。天空端网口与 Wi-Fi 同时在线时，Android 路由决定两个公网连接实际使用的出口。切换测试后可从[采集摘要](#link-diagnostics)核对目标地址的路由、QGC 套接字源地址和连接状态。
 
-**通信和视频页。** 面板从右侧通信图标向左展开，最大宽度为默认字体像素宽的 46 倍。通信页突出当前方案，方案卡片下方显示连接结果和两个下拉设置。视频页分别编辑两路 RTSP 地址。较长地址在未聚焦时省略中间部分，进入编辑时显示完整文本并支持水平滚动。切页或关闭时调用 `finishVideoEdits()` 提交草稿，关闭后释放输入焦点。两页共享竖向导航，正文高度超过[可用显示区域](#pip-camera)时可滚动。
+**通信页操作。** 点击右上角通信图标打开 [FlyViewLinkSettings.qml](custom/src/FlightDisplay/FlyViewLinkSettings.qml)。两行分别显示 Local UDP 和 4G TCP 的目标地址。方案按钮右侧依次为编辑和断开按钮。
 
-**首次启动。** [CustomPlugin.cc](custom/src/CustomPlugin.cc) 在 `LinkManager` 加载配置前调用 [DefaultCommunicationLinkInstaller.cc](custom/src/Comms/DefaultCommunicationLinkInstaller.cc) 的 `ensureInstalled()`。当 `LinkConfigurations/count` 缺失或为 `0` 时，清空旧的 `Link0`，按表中 local 端点写入一条名为 `local` 的 UDP 配置，设置 `auto=false`、`high_latency=false`、`hostCount=1`、`count=1`。非零或无法解析的 `count` 保持原样。产品将原生自动监听开关 `autoConnectUDP` 的默认值设为 `false`，保存默认连接本身不会启动监听。
+| 操作 | 实现 |
+|---|---|
+| 修改 IP 和端口 | 点击铅笔图标，输入 IPv4 地址和 `1～65535` 的对端端口，点击对勾保存，点击叉号取消。活动链路需先断开，另一条空闲链路可直接编辑。切换期间锁定编辑 |
+| 保存并使用地址 | `setEndpoint()` 校验地址及端口，按 `IP:端口` 保存到 `CustomFlyViewLink/localEndpoint` 或 `CustomFlyViewLink/cellularEndpoint`。下次连接和重启后均读取保存值。Local 对端端口决定 UDP 发送目标，地面站的接收端口固定为 `14550` |
+| 连接 Local | 点击 Local 行，或在没有活动飞控时点击左上角“已断开，点击手动连接”。[MainStatusIndicator.qml](custom/src/QmlControls/MainStatusIndicator.qml) 与通信页共用 `selectProfile("local")`，直接连接已保存的 Local UDP 对端 |
+| 连接 4G | 点击 4G 行或确认右上角弱信号提示，调用 `selectProfile("cellular")`，使用已保存的 TCP 对端。握手与心跳验证见 [3.11.2](#link-routing) |
+| 断开 Local 或 4G 数传 | 点击当前行的电源按钮。`disconnectProfile()` 在 4G 正在转发遥控时先通过原 TCP 链路释放 `RC_CHANNELS_OVERRIDE`（ID 70），再关闭所选数传连接。控制器等待 `LinkManager` 移除该连接后回到空闲状态。两路 RTSP 地址、视频源和播放开关均保持原值 |
+| 取消正在进行的切换 | 等待心跳时，`pendingProfile` 标识新链路，原链路的断开按钮暂时锁定。点击新链路行的电源按钮，`_discardCandidate()` 关闭本次建立的候选连接，继续使用原数传和视频 |
+
+**视频页。** 与“应用设置 → 视频”共用[两路 RTSP 地址](#video-settings)。地址较长时省略中间部分，点击输入框后可水平滚动。切页或关闭面板时，`finishVideoEdits()` 提交当前内容。编辑数传地址只更新通信配置，新链路通过心跳验证后按上表更新第一路视频。
+
+**应用设置中的通信链路。** 飞行视图通过 `LinkManager` 创建动态连接，应用设置中的通信链路列表由用户维护。产品的 `autoConnectUDP` 默认关闭。[CustomPlugin::init()](custom/src/CustomPlugin.cc) 在加载配置前调用 [removeLegacyDefault()](custom/src/Comms/DefaultCommunicationLinkInstaller.cc) 执行一次迁移。旧版自动创建的首项 `Link0` 具有以下八个字段，全部匹配时删除该项，将后续配置依次前移并更新 `count`。迁移标记为 `CustomFlyViewLink/legacyLocalMigrated`。
+
+| 名称与类型 | 连接选项 | UDP 监听端口 | 目标数量与地址 |
+|---|---|---|---|
+| `name=local`、`type=TypeUdp` | `auto=false`、`high_latency=false` | `port=14550` | `hostCount=1`、`host0=192.168.144.125`、`port0=14550` |
 
 <a id="link-routing"></a>
 
 #### 3.11.2 方案切换与控制路由
 
-<a href="docs/assets/custom-development/diagrams/20-communication-profile.svg"><img src="docs/assets/custom-development/diagrams/20-communication-profile.svg" alt="Local 弱信号提示、用户确认与 4G 连接建立" width="50%" /></a>
+<a href="docs/assets/custom-development/diagrams/20-communication-profile.svg"><img src="docs/assets/custom-development/diagrams/20-communication-profile.svg" alt="Local 与 4G 双向切换及数传断开" width="50%" /></a>
 
-**接管已有链路。** 启动时若已保存的第一路地址与 4G 预设完全一致，初选 4G，否则初选 local。首次选择链路前，`_adoptAvailableLink()` 按 `LinkManager` 列表顺序接管第一条匹配的非转发链路。local 匹配指向 `192.168.144.125:14550` 的单目标 UDP 链路或默认 local 自动监听，4G 匹配连接 `119.45.168.211:62154` 的 TCP 链路。接管时只校正两个内置视频地址，保留自定义 URL。接管的 4G 链路可显示飞控连接状态，用户在通信页选择 4G 后才启用遥控转发流程。
+**接管已有链路。** 启动时若已保存的第一路地址与 4G 预设完全一致，初选 4G，否则初选 local。首次选择链路前，`_adoptAvailableLink()` 按 `LinkManager` 列表顺序接管第一条匹配的非转发链路。Local 匹配目标为当前 Local 地址的单目标 UDP 链路或默认 Local 自动监听，4G 匹配当前 4G 地址的 TCP 链路。接管后收到首个有效飞控心跳时，程序按链路校正两个内置视频地址，保留自定义 URL。接管的 4G 链路可显示飞控连接状态，用户在通信页选择 4G 后才启用遥控转发流程。
 
-**手动选择。** 通信页的 `local · UDP` 和 `4G · TCP` 按钮调用 `selectProfile()`。控制器检查是否有多目标 UDP 链路包含预设端点，选择 local 时还检查端口 `14550` 是否被其他连接配置占用。有冲突时保留原连接，界面显示“切换失败”，日志记录冲突配置。切换成功后，再选同一方案会复用连接并恢复该方案的第一路视频地址。
+**手动选择。** 通信页的 `local · UDP` 和 `4G · TCP` 按钮调用 `selectProfile()`。控制器检查是否有多目标 UDP 链路包含当前 Local 对端或旧版 4G UDP 对端，选择 local 时还检查端口 `14550` 是否被其他连接配置占用。有冲突时保留原连接，界面显示“切换失败”，日志记录冲突配置。切换成功后，再选同一方案会复用连接并恢复该方案的第一路视频地址。
 
 <a id="link-quality-prompt"></a>
 
@@ -2004,7 +2019,7 @@ A8 未指定参考系时采用 `legacyYawReference=VehicleHeading`、`legacyYawR
 
 | 条件或操作 | 主视图和通信链路的处理 |
 |---|---|
-| 有效质量值 ≤ 阈值 | [WeakSignalPrompt.qml](custom/src/FlightDisplay/WeakSignalPrompt.qml) 在飞行主视图居中显示“当前通信链路信号较弱，是否切换至4G通信链路？”默认阈值为 4，质量为 4 时即触发 |
+| 有效质量值 ≤ 阈值 | [WeakSignalPrompt.qml](custom/src/FlightDisplay/WeakSignalPrompt.qml) 在飞行视图右上角紧靠控制栏左侧显示“当前通信链路信号较弱，是否切换至 4G 通信链路？”提示框采用非模态布局，主视图可继续操作。默认阈值为 4，质量为 4 时即触发 |
 | 点击“确认” | `respondToWeakSignal(true)` 调用 `selectProfile("cellular")`，与通信页选择 4G 共用 TCP 连接、心跳确认和视频切换流程 |
 | 点击“取消” | 关闭弹窗，继续使用 Local。同一段弱信号期间只提示一次，仍可在通信页手动选择 4G |
 | 有效质量值 > 阈值 | 关闭尚未处理的提示，重新允许下一次提醒。例如默认阈值下，质量按 4 → 2 → 5 → 4 变化时，在首个和最后一个 4 提示 |
@@ -2020,22 +2035,24 @@ A8 未指定参考系时采用 `legacyYawReference=VehicleHeading`、`legacyYawR
 
 两个下拉框每次显示三行，可以上下滚动。选中后即写入 [QSettings](#settings-storage)，再次打开 QGC 时恢复上次选择。
 
-**从 local 切换到 4G**
+**Local 与 4G 双向切换**
 
-| 阶段 | 控制器动作 | 通信页与视频 |
+`selectProfile()` 将当前连接留在 `_link`，调用 `_startCandidate()` 和 `_openLink()` 建立目标连接 `_candidate`。两个连接在同一时间段分别接收数据。`_onMessage()` 依据消息所属的 `LinkInterface` 区分心跳来源，原链路的心跳只刷新原链路的在线状态。
+
+| 切换方向 | 建立目标数传与等待心跳 | 收到匹配的飞控心跳后 |
 |---|---|---|
-| 建立 TCP 连接 | `_startCellularCandidate()` 通过 `LinkManager` 创建动态 `TCPConfiguration`，向 `119.45.168.211:62154` 发起连接。TCP 握手上限为 5 s | 保留 local 的 UDP 接收及当前视频，通信页仍选中 local，显示正在连接 4G 服务器 |
-| 核对飞控 | 从创建 TCP 链路开始计时，含握手共等待 15 s。`_onMessage()` 只用该 TCP 链路的有效飞控 `HEARTBEAT`（ID 0）确认连接。已知 local 飞控 SYSID 时，4G 心跳的 SYSID 必须匹配 | 握手成功后显示等待飞控心跳。local 心跳独立更新本地连接状态 |
-| 验证失败 | 创建失败、TCP 出错或断开、飞控身份不符、等待心跳超时，调用 `_discardCandidate()` 清理本次 4G 连接 | 保留 local 方案及原视频地址，通信页显示“切换失败”，日志保留详细原因，可再次选择 4G |
-| 验证通过 | `_confirmCandidate()` 复用收到心跳的 TCP 连接，暂停默认 local 自动监听，关闭旧方案链路。进入 `RetiringLocal`，最多等待 5 s 让 `LinkManager` 移除旧连接 | 选中 4G，更新第一路视频为 `rtsp://119.45.168.211:52154/main.264`。旧连接移除后检查遥控转发条件 |
+| Local → 4G | 使用通信页保存的 4G 对端创建 `TCPConfiguration`。TCP 握手上限为 5 s。握手和心跳验证共用 15 s 时间窗口，期间保留 Local UDP 和当前视频 | 复用通过验证的 TCP 连接，断开原 Local UDP，第一路切换到 `rtsp://119.45.168.211:52154/main.264`。旧连接移除后检查 4G 遥控转发条件 |
+| 4G → Local | 创建 `UDPConfiguration`，监听本地 `14550`，发送目标为通信页保存的 Local 对端。等待 UDP 链路的飞控心跳，最长 15 s。原 TCP 链路持续收发，已启用的 4G 遥控在心跳、飞控身份和 SDK 输入有效时继续转发 | 通过原 TCP 连接释放遥控覆盖，启用通过验证的 Local UDP，断开原 4G TCP，第一路切换到 `rtsp://192.168.144.25:8554/main.264` |
 
-**首次建链与切回 local。** 没有 local 链路时直接选择 4G，或从 4G 切回 local，控制器先通过 `overrideRouteAboutToChange` 释放旧路由的遥控覆盖。`Closing` 阶段关闭匹配的 local UDP、4G TCP、默认 local 自动监听及单独指向 `119.45.168.211:62154` 的旧 UDP 连接，最多等待 5 s。`Connecting` 阶段由 `_createSelectedLink()` 更新第一路视频地址并创建对应的动态连接。等待飞控心跳 15 s 后，已打开的连接继续接收后续上电的飞控心跳。
+**确认与撤销。** 已知原飞控 SYSID 时，目标链路返回的 SYSID 必须与之相同。验证成功后，`_confirmCandidate()` 将已验证的连接交给 `_attachLink()`，发起旧连接断开，进入 `RetiringPrevious` 阶段，最多等待 5 s 让 `LinkManager` 移除旧连接。同一次心跳处理中，`_applyVideoProfile(true)` 更新第一路 RTSP 地址并启用视频。第二路保持原设置。连接创建失败、传输出错、心跳超时或飞控身份不匹配时，`_discardCandidate()` 清理新连接，通信页显示“切换失败”，原数传和视频保持原状态。
+
+**首次连接与断开后重连。** 没有活动数传时，`_createSelectedLink()` 建立用户选择的连接。`_videoProfilePending` 记录本次连接等待同步视频的状态。收到首个有效飞控心跳后，程序更新第一路视频并清除此标记。若 15 s 内没有心跳，已打开的连接继续监听，飞控稍后上电仍可完成连接。后续周期心跳以及同一连接上的心跳恢复均保留用户编辑的视频地址。
 
 **飞控身份与遥控转发**
 
 | 判定 | 实现 |
 |---|---|
-| 有效心跳 | `MAVLinkProtocol::messageReceived` 向 `_onMessage()` 传递 `HEARTBEAT`（ID 0）。要求 `sysid > 0`、`compid = MAV_COMP_ID_AUTOPILOT1`（1）、类型非 GCS、`autopilot != MAV_AUTOPILOT_INVALID` |
+| 有效心跳 | `MAVLinkProtocol::messageReceived` 向 `_onMessage()` 传递 `HEARTBEAT`（ID 0）。要求 `sysid > 0`、`compid = MAV_COMP_ID_AUTOPILOT1`（1）、`autopilot != MAV_AUTOPILOT_INVALID`。过滤地面站、机载电脑、云台和 ADS-B 设备类型 |
 | 已连接飞控失联 | 每 250 ms 检查一次。连续 4 s 未收到有效心跳则标记失联并撤销控制路由。出现第二个飞控身份时停止控制，重新选择链路后再确认身份 |
 | 4G 遥控就绪 | 旧连接已移除，4G 连接有效、飞控身份唯一，活动 `Vehicle` 的 SYSID 和默认 COMPID 与目标一致，且 `VehicleLinkManager` 包含该 TCP 链路。`cellularControlReady` 置为真后按 [3.11.3](#cellular-override) 转发 `RC_CHANNELS_OVERRIDE`（ID 70） |
 
@@ -2209,6 +2226,7 @@ Android 端开启 `uniRcChannelControlEnabled` 后，[UniRcChannelController](cu
 | [VideoSettings](src/Settings/VideoSettings.cc) | `Video` | 第一路 `rtspUrl`、视频来源、录制容器和容量 |
 | [VideoCustomSettings](custom/src/Settings/VideoCustomSettings.cc) | `Video/secondaryRtspUrl` | 默认 `rtsp://192.168.144.100:8554/live`，留空停用第二路 |
 | [FuelCellTelemetrySettings](custom/src/Settings/FuelCellTelemetrySettings.cc) | `FuelCellTelemetry` | QML 单例，`boxAddress` 默认 `192.168.144.110`，`saveBoxAddress()` 校验单播 IPv4 地址。`boxPort` 默认 `14602`，范围 `[1,65535]` |
+| [FlyViewLinkController](custom/src/Comms/FlyViewLinkController.cc) | `CustomFlyViewLink/localEndpoint`、`CustomFlyViewLink/cellularEndpoint` | Local UDP 和 4G TCP 分别保存 IPv4 地址和对端端口。任一项缺失或无效时，该项使用 [3.11.1 的默认值](#link-endpoints) |
 | [FlyViewLinkController](custom/src/Comms/FlyViewLinkController.cc) | `CustomFlyViewLink/overrideRateHz`、`CustomFlyViewLink/qualityThreshold` | 4G 遥控帧率默认 `20`，图传质量阈值默认 `4`。加载时逐项校验合法值，见 [3.11.2](#link-quality-prompt) |
 | [AppSettings](src/Settings/App.SettingsGroup.json) | 根键 `appFontPointSize` | `uint32`，允许 `[6,48] pt`，平台初值和缩放见下文 |
 
@@ -2316,7 +2334,7 @@ cmake --build build/Desktop_Qt_6_8_3-Debug --config Debug --target check_rouke_p
 | 姿态遥测 | `check_gimbal_heading_telemetry`、`check_gimbal_azimuth_policy`、`check_gimbal_azimuth_provider` | 参考系转换、方位角计算和数据有效期 |
 | UniRC SDK | `check_unirc_protocol`、`check_unirc_link_status`、`check_unirc_serial_port` | 通道与图传帧、输入策略、状态超时和串口收发。伪终端用例依赖 Unix |
 | 4G 遥控 | `check_unirc_override` | `RC_CHANNELS_OVERRIDE`（ID 70）编码与 CRC、16 路 PWM 原值转发、四档发送间隔、运行时变频、`350 ms` 过期与通道释放 |
-| 方案切换 | `check_flyview_link` | [FlyViewLinkControllerTest](custom/test/Comms/FlyViewLinkControllerTest.cc) 检查质量阈值、确认与取消、同一段弱信号单次提醒、设置持久化、飞控身份、失败保留 local、RTSP 地址和遥控放行时序。[TCPHandshakeTest](custom/test/Comms/TCPHandshakeTest.cc) 在本机回环测试 TCP 收发、拒绝、超时与取消。[UDPFixedPeerTest](custom/test/Comms/UDPFixedPeerTest.cc) 检查固定对端与主动关闭 |
+| 方案切换 | `check_flyview_link` | [DefaultCommunicationLinkInstallerTest](custom/test/Comms/DefaultCommunicationLinkInstallerTest.cc) 检查旧版 Local 配置识别、保留其他配置和重复启动。[FlyViewLinkControllerTest](custom/test/Comms/FlyViewLinkControllerTest.cc) 检查地址保存、断开与重连、双向切换、候选连接取消与超时、质量阈值、确认与取消、同一段弱信号单次提醒、设置持久化、飞控身份、失败后保留原链路、视频地址和遥控转发时序。[TCPHandshakeTest](custom/test/Comms/TCPHandshakeTest.cc) 在本机回环测试 TCP 收发、拒绝、超时与取消。[UDPFixedPeerTest](custom/test/Comms/UDPFixedPeerTest.cc) 检查固定对端与主动关闭 |
 | 燃料电池 | [FuelCellControllerManagerTest](custom/test/FuelCellController/FuelCellControllerManagerTest.cc) | ID 61000／61001 请求、状态确认、重发和会话变化，ID 61002 的 UDP 来源、字段有效位和过期逻辑 |
 | 初始化下载 | `check_file_download_recovery` | HTTP 超时、重定向、缓存命中、资源身份、强制刷新和完成回调 |
 | 元数据缓存 | `check_component_metadata_cache` | SHA-256、同标签替换、旧缓存迁移、写入和 LRU |

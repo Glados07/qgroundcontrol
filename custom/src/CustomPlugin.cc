@@ -141,8 +141,8 @@ void CustomPlugin::init()
     FpvStreamDiagnostics::logActivation();
 #endif
     _observeNativeRoukeMessages();
-    // Install the missing project default before LinkManager reads settings.
-    DefaultCommunicationLinkInstaller::ensureInstalled();
+    // Migrate the old persisted Local entry before LinkManager loads the list.
+    DefaultCommunicationLinkInstaller::removeLegacyDefault();
 
     const QLocale locale;
     if (locale.name() != QStringLiteral("en_US")) {

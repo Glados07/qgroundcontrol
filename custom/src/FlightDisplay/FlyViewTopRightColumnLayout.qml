@@ -101,6 +101,12 @@ Item {
     }
     Component.onCompleted: syncCameraToMainView()
 
+    CustomFlightDisplay.WeakSignalPrompt {
+        manager: root._linkController
+        parent: cameraControlDock
+        flightViewVisible: root.visible
+    }
+
     CustomFlightDisplay.FlyViewLinkSettings {
         id: linkSettingsPopup
         manager: root._linkController
@@ -290,6 +296,7 @@ Item {
                         topInset: entryColumn.inset
                         bottomInset: entryColumn.inset
                         iconName: "communication"
+                        iconColor: root._linkController && root._linkController.connected ? "#187653" : "#63717d"
                         caption: !root._linkController ? "—"
                                  : root._linkController.selectedProfile === "cellular" ? "4G" : "Local"
                         text: root._linkSettingsExpanded ? qsTr("Collapse link settings") : qsTr("Expand link settings")
@@ -303,11 +310,12 @@ Item {
                                 anchors.centerIn: parent
                                 width: parent.width
                                 CustomFlightDisplay.CameraControlIcon {
+                                    objectName: "activeLinkIcon"
                                     anchors.horizontalCenter: parent.horizontalCenter
                                     width: Math.round(ScreenTools.defaultFontPixelHeight * 1.15)
                                     height: width
                                     kind: linkPanelToggle.iconName
-                                    color: linkPanelToggle.foreground
+                                    color: linkPanelToggle.iconColor
                                 }
                                 Text {
                                     objectName: "activeLinkLabel"
@@ -319,7 +327,7 @@ Item {
                                     font.pixelSize: Math.round(ScreenTools.defaultFontPixelHeight * 0.72)
                                     fontSizeMode: Text.HorizontalFit
                                     minimumPixelSize: Math.max(8, Math.round(font.pixelSize * 0.8))
-                                    color: linkPanelToggle.foreground
+                                    color: linkPanelToggle.iconColor
                                 }
                             }
                         }

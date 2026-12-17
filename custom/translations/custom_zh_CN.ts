@@ -2363,6 +2363,38 @@
 <context>
     <name>FlyViewLinkSettings</name>
     <message>
+        <source>Edit endpoint</source>
+        <translation>编辑地址</translation>
+    </message>
+    <message>
+        <source>Disconnect</source>
+        <translation>断开</translation>
+    </message>
+    <message>
+        <source>Cancel connection</source>
+        <translation>取消连接</translation>
+    </message>
+    <message>
+        <source>IP address</source>
+        <translation>IP 地址</translation>
+    </message>
+    <message>
+        <source>Port</source>
+        <translation>端口</translation>
+    </message>
+    <message>
+        <source>Save</source>
+        <translation>保存</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>取消</translation>
+    </message>
+    <message>
+        <source>Invalid IP address or port</source>
+        <translation>IP 地址或端口无效</translation>
+    </message>
+    <message>
         <source>4G RC rate</source>
         <translation>4G 遥控帧率</translation>
     </message>
@@ -2419,7 +2451,7 @@
     <name>WeakSignalPrompt</name>
     <message>
         <source>The current link signal is weak. Switch to 4G?</source>
-        <translation>当前通信链路信号较弱，是否切换至4G通信链路？</translation>
+        <translation>当前通信链路信号较弱，&#10;是否切换至 4G 通信链路？</translation>
     </message>
     <message>
         <source>Cancel</source>
@@ -2445,20 +2477,24 @@
         <translation>4G 数传端口已连接，等待飞控心跳</translation>
     </message>
     <message>
-        <source>4G connection failed. Check the ground station's Internet access and server port 62154.</source>
-        <translation>4G 连接失败，请检查地面站公网连接和服务器端口 62154</translation>
+        <source>Connecting to Local</source>
+        <translation>正在连接 Local</translation>
     </message>
     <message>
-        <source>4G server disconnected before the flight controller heartbeat</source>
-        <translation>4G 服务器已断开，未收到飞控心跳</translation>
+        <source>Waiting for Local flight controller heartbeat</source>
+        <translation>等待 Local 飞控心跳</translation>
     </message>
     <message>
-        <source>No 4G flight controller heartbeat within 15 seconds</source>
-        <translation>4G 数传在 15 秒内未收到飞控心跳</translation>
+        <source>New link disconnected before the flight controller heartbeat</source>
+        <translation>新链路已断开，未收到飞控心跳</translation>
     </message>
     <message>
-        <source>4G flight controller identity does not match local</source>
-        <translation>4G 飞控身份与 local 不一致</translation>
+        <source>No flight controller heartbeat on the new link within 15 seconds</source>
+        <translation>新链路在 15 秒内未收到飞控心跳</translation>
+    </message>
+    <message>
+        <source>Flight controller identity mismatch on the new link</source>
+        <translation>新链路飞控身份与当前飞控不一致</translation>
     </message>
     <message>
         <source>Port 14550 is used by another automatic UDP connection</source>

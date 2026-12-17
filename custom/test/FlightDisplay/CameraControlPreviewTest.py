@@ -9,6 +9,7 @@ main-view bridge, and in-memory settings with mock map/video contents.
 Screenshots are real Qt Quick component previews, not full QGC runs.
 """
 import argparse
+import ipaddress
 from pathlib import Path
 import re
 import subprocess
@@ -81,6 +82,9 @@ class LinkProfileManager(QObject):
         super().__init__()
         self.primary_video_fact = primary_video_fact or ui.Fact("rtsp://192.168.144.25:8554/main.264")
         self.profile = "local"
+        self.open_profile = ""
+        self.pending_profile = ""
+        self.endpoints = {"local": ("192.168.144.125", 14550), "cellular": ("119.45.168.211", 62154)}
         self.busy = False
         self.failure = ""
         self.prompt = False
@@ -90,10 +94,18 @@ class LinkProfileManager(QObject):
         self.actions = []
 
     selectedProfile = Property(str, lambda self: self.profile, notify=stateChanged)
+    openProfile = Property(str, lambda self: self.open_profile, notify=stateChanged)
+    pendingProfile = Property(str, lambda self: self.pending_profile, notify=stateChanged)
+    localHost = Property(str, lambda self: self.endpoints["local"][0], notify=stateChanged)
+    localPort = Property(int, lambda self: self.endpoints["local"][1], notify=stateChanged)
+    cellularHost = Property(str, lambda self: self.endpoints["cellular"][0], notify=stateChanged)
+    cellularPort = Property(int, lambda self: self.endpoints["cellular"][1], notify=stateChanged)
     switching = Property(bool, lambda self: self.busy, notify=stateChanged)
     switchFailed = Property(bool, lambda self: bool(self.failure), notify=stateChanged)
     connected = Property(bool, lambda self: self.online, notify=stateChanged)
-    statusText = Property(str, lambda self: self.failure or ("Switching…" if self.busy else "Connected" if self.online else "Not connected"), notify=stateChanged)
+    statusText = Property(str, lambda self: self.failure or QGuiApplication.translate(
+        "FlyViewLinkController", "Switching link" if self.busy else "Connected" if self.online else "Not connected"),
+        notify=stateChanged)
     videoUrl = Property(str, lambda self: self.primary_video_fact.rawValue, notify=stateChanged)
     weakSignalPromptVisible = Property(bool, lambda self: self.prompt, notify=stateChanged)
 
@@ -119,11 +131,36 @@ class LinkProfileManager(QObject):
     @Slot(str)
     def selectProfile(self, profile):
         self.actions.append(profile)
+        self.pending_profile = profile if self.open_profile and self.open_profile != profile else ""
         self.busy = True
         self.failure = ""
         self.stateChanged.emit()
 
+    @Slot(str, str, int, result=bool)
+    def setEndpoint(self, profile, address, port):
+        if profile == self.open_profile or self.busy or not 1 <= port <= 65535:
+            return False
+        try:
+            ipaddress.IPv4Address(address)
+        except ValueError:
+            return False
+        self.endpoints[profile] = (address, port)
+        self.stateChanged.emit()
+        return True
+
+    @Slot(str)
+    def disconnectProfile(self, profile):
+        if profile == self.pending_profile:
+            self.pending_profile = ""
+        elif not self.pending_profile and profile == self.open_profile:
+            self.open_profile, self.online = "", False
+        else:
+            return
+        self.busy = False
+        self.stateChanged.emit()
+
     def finish(self, profile, online=True):
+        self.open_profile, self.pending_profile = profile, ""
         self.profile, self.busy, self.online = profile, False, online
         self.primary_video_fact.rawValue = ("rtsp://119.45.168.211:52154/main.264" if profile == "cellular"
                                            else "rtsp://192.168.144.25:8554/main.264")
@@ -253,6 +290,7 @@ def main():
     for name in ("PiP", "pipHide", "pipResize"):
         ElementTree.SubElement(assets, "file", alias=f"qmlimages/{name}.svg").text = str(ROOT / f"src/FlightMap/Images/{name}.svg")
     ElementTree.SubElement(assets, "file", alias="res/buttonRight.svg").text = str(ROOT / "resources/buttonRight.svg")
+    ElementTree.SubElement(assets, "file", alias="res/pencil.svg").text = str(ROOT / "resources/pencil.svg")
     icons = output / "native-icons.qrc"
     ElementTree.ElementTree(tree).write(icons, encoding="utf-8")
     subprocess.run([str(rcc), "--binary", str(icons), "-o", str(output / "native-icons.rcc")], check=True)
@@ -317,10 +355,6 @@ Rectangle {
     property bool columnActive: true
     property bool includeVideo1: true
     property bool includeVideo2: true
-    CustomFlightDisplay.WeakSignalPrompt {
-        manager: QGroundControl.corePlugin.flyViewLinkController
-        flightViewVisible: previewStage.columnActive
-    }
     property real extraBottomInset: 0
     readonly property string _cameraMainViewKey: __MAIN_VIEW_BINDING__
     __BOUNDS_BINDING__
@@ -618,11 +652,25 @@ Rectangle {
     QTest.qWait(100)
     assert named("activeLinkLabel").property("text") == "Local"
     assert named("linkPanelToggle").property("iconName") == "communication"
+    assert named("activeLinkLabel").property("color").name() == "#63717d"
+    core.links.finish("local")
+    assert named("activeLinkLabel").property("color").name() == "#187653"
+
+    def check_prompt_placement():
+        prompt = named("weakSignalPrompt")
+        assert prompt.property("visible") and not prompt.property("modal")
+        origin = prompt.property("contentItem").mapToScene(QPointF(-prompt.property("leftPadding"),
+                                                                  -prompt.property("topPadding")))
+        dock = named("cameraControlDock").mapToScene(QPointF())
+        assert abs(origin.y() - dock.y()) <= 2 and origin.x() + prompt.property("width") <= dock.x()
+        assert origin.x() >= 0 and origin.y() + prompt.property("height") < view.height()
+        assert origin.x() >= view.width() / 2 or origin.y() + prompt.property("height") < view.height() / 2
+
     for confirm in (False, True):
         core.links.prompt = True
         core.links.stateChanged.emit()
         QTest.qWait(80)
-        assert named("weakSignalPrompt").property("visible")
+        check_prompt_placement()
         if confirm:
             capture("link-weak-signal")
         click("confirmWeakSignal" if confirm else "cancelWeakSignal")
@@ -658,7 +706,54 @@ Rectangle {
         assert (core.links.rate if size == 4 else core.links.threshold) == changed
     core.links.set_rate(20)
     core.links.set_threshold(4)
+
+    def video_urls():
+        return core.primaryVideoFact.rawValue, core.secondaryVideoFact.rawValue
+
+    def check_cancel_and_disconnect(current, candidate):
+        before = video_urls()
+        label = named("activeLinkLabel")
+        current_label = label.property("text")
+        current_stop = named(current + "Disconnect")
+        candidate_stop = named(candidate + "Disconnect")
+        click(candidate + "LinkProfile")
+        assert core.links.pending_profile == candidate and core.links.open_profile == current
+        assert named(current + "LinkProfile").property("selected")
+        assert not named(candidate + "LinkProfile").property("selected")
+        assert not current_stop.isEnabled() and candidate_stop.isEnabled()
+        assert candidate_stop.property("text") == QGuiApplication.translate("FlyViewLinkSettings", "Cancel connection")
+        assert label.property("text") == current_label and label.property("color").name() == "#187653"
+        assert video_urls() == before
+        click(candidate + "Disconnect")
+        assert not core.links.pending_profile and core.links.open_profile == current
+        assert current_stop.isEnabled() and not candidate_stop.isEnabled()
+        assert label.property("text") == current_label and label.property("color").name() == "#187653"
+        assert video_urls() == before
+        click(current + "Disconnect")
+        assert not core.links.open_profile and label.property("color").name() == "#63717d"
+        assert not current_stop.isEnabled() and not candidate_stop.isEnabled()
+        assert video_urls() == before
+
     capture("link-local")
+    assert not named("localEditEndpoint").isEnabled() and named("localDisconnect").isEnabled()
+    click("cellularEditEndpoint")
+    named("cellularHostEditor").setProperty("text", "999.1.2.3")
+    click("cellularSaveEndpoint")
+    assert named("cellularHostEditor").isVisible()
+    click("cellularCancelEndpoint")
+    assert core.links.endpoints["cellular"] == ("119.45.168.211", 62154)
+    check_cancel_and_disconnect("local", "cellular")
+    assert core.links.actions == ["cellular"]
+    core.links.actions.clear()
+    capture("link-disconnected")
+    click("localEditEndpoint")
+    capture("link-edit-local")
+    named("localHostEditor").setProperty("text", "192.168.144.126")
+    named("localPortEditor").setProperty("text", "14551")
+    click("localSaveEndpoint")
+    assert core.links.endpoints["local"] == ("192.168.144.126", 14551)
+    assert core.links.setEndpoint("local", "192.168.144.125", 14550)
+    core.links.finish("local")
 
     # Outside-press closing must not swallow/reopen the gear's own release.
     click("linkPanelToggle")
@@ -688,7 +783,8 @@ Rectangle {
         named("cellularLinkProfile").mapToScene(QPointF()), named("cellularLinkProfile").size())
     assert not named("localLinkProfile").isEnabled() and not named("cellularLinkProfile").isEnabled()
     original_secondary = core.secondaryVideoFact.rawValue
-    core.links.busy, core.links.online = False, True
+    assert not named("localDisconnect").isEnabled() and named("cellularDisconnect").isEnabled()
+    core.links.busy, core.links.online, core.links.pending_profile = False, True, ""
     core.links.failure = "切换失败"
     core.links.stateChanged.emit()
     QTest.qWait(80)
@@ -701,9 +797,14 @@ Rectangle {
     QTest.qWait(80)
     assert named("cellularLinkProfile").property("selected")
     assert named("activeLinkLabel").property("text") == "4G"
+    assert named("activeLinkIcon").property("color").name() == "#187653"
     capture("link-cellular")
     assert_selection_outline(named("cellularLinkProfile"), profile=True)
     assert_selection_outline(named("localLinkProfile"), profile=True)
+    check_cancel_and_disconnect("cellular", "local")
+    assert core.links.actions == ["cellular", "cellular", "local"]
+    core.links.actions.clear()
+    core.links.finish("cellular")
     click("videoLinkButton")
     assert link_popup.property("visible") and link_popup.property("selectedPage") == 1
     primary_editor = named("primaryVideoUrlEditor")
@@ -760,10 +861,12 @@ Rectangle {
     core.secondaryVideoFact.rawValue = "rtsp://127.0.0.1:8557/app-settings-secondary"
     QTest.qWait(80)
     assert secondary_editor.property("text") == core.secondaryVideoFact.rawValue
-    secondary_before_switch = core.secondaryVideoFact.rawValue
+    primary_before_switch, secondary_before_switch = video_urls()
     click("communicationLinkButton")
     click("localLinkProfile")
-    assert core.links.actions == ["cellular", "cellular", "local"]
+    assert core.links.actions == ["local"]
+    assert video_urls() == (primary_before_switch, secondary_before_switch)
+    assert named("activeLinkLabel").property("text") == "4G"
     core.links.finish("local")
     QTest.qWait(100)
     assert_selection_outline(named("localLinkProfile"), profile=True)
@@ -800,7 +903,15 @@ Rectangle {
         QTest.qWait(100)
         assert link_scroll.property("contentY") > 0, "Both pages remain scrollable at 150% scale"
         capture("link-" + navigation + "-731x411-150")
-    assert core.links.actions == ["cellular", "cellular", "local"]
+    assert core.links.actions == ["local"]
+    click("linkPanelToggle")
+    core.links.prompt = True
+    core.links.stateChanged.emit()
+    QTest.qWait(100)
+    capture("link-weak-signal-731x411-150")
+    check_prompt_placement()
+    click("cancelWeakSignal")
+    click("linkPanelToggle")
     host.setProperty("mobileStage", False)
     style.mobile_value, style.scale_value, style.viewport_height = False, 1.0, 660
     style.changed.emit()

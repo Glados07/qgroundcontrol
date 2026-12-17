@@ -17,6 +17,12 @@ class FlyViewLinkController : public QObject
 {
     Q_OBJECT
     Q_PROPERTY(QString selectedProfile READ selectedProfile NOTIFY stateChanged)
+    Q_PROPERTY(QString openProfile READ openProfile NOTIFY stateChanged)
+    Q_PROPERTY(QString pendingProfile READ pendingProfile NOTIFY stateChanged)
+    Q_PROPERTY(QString localHost READ localHost NOTIFY endpointsChanged)
+    Q_PROPERTY(int localPort READ localPort NOTIFY endpointsChanged)
+    Q_PROPERTY(QString cellularHost READ cellularHost NOTIFY endpointsChanged)
+    Q_PROPERTY(int cellularPort READ cellularPort NOTIFY endpointsChanged)
     Q_PROPERTY(bool switching READ switching NOTIFY stateChanged)
     Q_PROPERTY(bool switchFailed READ switchFailed NOTIFY stateChanged)
     Q_PROPERTY(bool connected READ connected NOTIFY stateChanged)
@@ -33,6 +39,12 @@ public:
     ~FlyViewLinkController() override;
 
     QString selectedProfile() const { return _selectedProfile; }
+    QString openProfile() const { return _link && !_shutdown ? _selectedProfile : QString(); }
+    QString pendingProfile() const { return _profileForLink(_candidate); }
+    QString localHost() const { return _local.host; }
+    int localPort() const { return _local.port; }
+    QString cellularHost() const { return _cellular.host; }
+    int cellularPort() const { return _cellular.port; }
     bool switching() const { return _switching || _candidate != nullptr; }
     bool connected() const { return _connected; }
     QString statusText() const;
@@ -51,23 +63,34 @@ public:
     int targetComponentId() const { return _targetComponentId; }
 
     Q_INVOKABLE bool selectProfile(const QString& profile);
+    Q_INVOKABLE bool disconnectProfile(const QString& profile);
+    Q_INVOKABLE bool setEndpoint(const QString& profile, const QString& host, int port);
     void shutdown();
 
 signals:
     /// Direct listeners release the old RC override before its link is closed.
     void overrideRouteAboutToChange();
     void stateChanged();
+    void endpointsChanged();
     void overrideRateHzChanged(int rate);
     void qualityThresholdChanged(int threshold);
     void weakSignalPromptChanged();
 
 private:
     friend class FlyViewLinkControllerTest;
-    enum class Phase { Idle, Closing, Connecting, RetiringLocal };
+    enum class Phase { Idle, Closing, Connecting, RetiringPrevious, Disconnecting };
 
-    static QString _profileForLink(const SharedLinkInterfacePtr& link);
-    static bool _isDefaultLocalAutoLink(const SharedLinkInterfacePtr& link);
-    void _startCellularCandidate();
+    struct Endpoint {
+        QString host;
+        quint16 port;
+        QString address() const;
+        void load(const QString& key);
+    };
+    QString _profileForLink(const SharedLinkInterfacePtr& link) const;
+    bool _isDefaultLocalAutoLink(const SharedLinkInterfacePtr& link) const;
+    bool _defaultAutoConnectIsLocal() const;
+    SharedLinkInterfacePtr _openLink(const QString& profile);
+    void _startCandidate(const QString& profile);
     void _discardCandidate(const QString& notice);
     void _confirmCandidate(int systemId);
     void _closeProfileLinks();
@@ -85,6 +108,8 @@ private:
     void _suspendDefaultLocalAutoConnect();
     void _restoreDefaultLocalAutoConnect();
 
+    Endpoint _local;
+    Endpoint _cellular;
     QString _selectedProfile = QStringLiteral("local");
     QString _statusText;
     QString _switchNotice;
@@ -107,6 +132,7 @@ private:
     bool _selectionMade = false;
     bool _switching = false;
     bool _connected = false;
+    bool _videoProfilePending = false;
     bool _linkError = false;
     bool _cellularControlReady = false;
     bool _ambiguousVehicle = false;

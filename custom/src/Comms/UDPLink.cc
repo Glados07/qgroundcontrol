@@ -646,6 +646,11 @@ void UDPLink::_onDisconnected()
 void UDPLink::_onErrorOccurred(const QString &errorString)
 {
     qCWarning(UDPLinkLog) << "Communication error:" << errorString;
+    const auto switchError = _udpConfig->property("customSwitchErrorText").toString();
+    if (!switchError.isEmpty()) {
+        emit communicationError(QStringLiteral("Local"), switchError);
+        return;
+    }
     emit communicationError(tr("UDP Link Error"), tr("Link %1: %2").arg(_udpConfig->name(), errorString));
 }
 
