@@ -436,12 +436,347 @@ SSH_REMOTE
     esac
 )
 
+# Index only the continuous logcat ring in capture order. Launch/tail dumps
+# overlap that ring and can contain events from earlier QGC processes.
+fpv_report() {
+    python3 - "$1" <<'PY_FPV'
+import csv
+import re
+import sys
+from collections import Counter
+from ipaddress import IPv4Address
+from pathlib import Path
+
+root = Path(sys.argv[1])
+device = root / "device"
+if not device.is_dir():
+    sys.exit("Expected a pulled capture directory with device/ inside")
+rotated = sorted((p for p in device.glob("logcat.txt.*") if p.suffix[1:].isdigit()),
+                 key=lambda p: int(p.suffix[1:]), reverse=True)
+files = rotated + [device / "logcat.txt"]
+profiles = {"rtsp://192.168.144.25:8554/main.264": "local",
+            "rtsp://119.45.168.211:52154/main.264": "4G"}
+stages = {
+    "RTSP_PIPELINE_START": "启动拉流",
+    "FPV_SOURCE": "RTSP 缓冲",
+    "FPV_SDP": "取得 SDP",
+    "Negotiated compressed video source caps": "压缩流 CAPS",
+    "First source media frame reached the receiver": "压缩首帧",
+    "Decoder element instantiated": "创建解码器",
+    "Decoder produced its first output frame": "解码首帧",
+    "First decoded video frame reached the sink": "首帧到达 sink",
+}
+errors = ("RTSP_PIPELINE_START_FAILED", "RTSP_PIPELINE_TIMEOUT",
+          "GStreamer error", "Android primary RTSP decoding did not become healthy",
+          "Android primary video pipeline stopped")
+samples = {"FPV_RTP_CAPS": "RTP 轨道", "FPV_RTP_IN": "RTP 入口",
+           "FPV_JITTER": "抖动缓冲", "FPV_CONFIG": "码流配置", "FPV_AU": "压缩帧统计"}
+events = re.compile("|".join(map(re.escape, (*errors, *stages, *samples))))
+fields = re.compile(r'(\w+)\s+(?:"([^"]*)"|([^\s]+))')
+link = re.compile(r"Selecting [\"']?(?:cellular|local)\b|Flight controller heartbeat on|Automatic local to 4G|Weak local signal (?:prompt|response)|RC_OVERRIDE frame rate Hz|4G candidate |FPV_VIDEO_PROFILE")
+stamp = re.compile(r"^\s*(?:\d{4}-)?\d\d-\d\d\s+(\d\d:\d\d:\d\d\.\d+)\s+(\d+)\s+\d+\s+")
+address = re.compile(r'\brtsp://[^\s"<>]+')
+generation = re.compile(r"\bgeneration[ =:]+(\d+)\b")
+timeline = re.compile(r"QGC_FPV_CAPTURE|flyviewlink|comms\.tcplink|119\.45\.168\.211:62154|watchdog|timed? ?out|FATAL EXCEPTION|ANR in org\.mavlink|dropped \d+ lines", re.I)
+rtsp = re.compile(r"rtspsrc|rtspconnection|\b(?:OPTIONS|DESCRIBE|SETUP|PLAY|TEARDOWN)\b|RTP/AVP|interleaved=|client_port|server_port|application/x-rtp|rtp(?:bin|session|jitterbuffer|h26[45]depay)|udpsrc|not-negotiated|packet loss|discont", re.I)
+decoder = re.compile(r"amcvid|mediacodec|ccodec|acodec|omx\.|c2\.|androidvideo|androidh26|[hv]26[45]parse|avdec_|qgcsink|qtsink|glupload|qtgl|EGL_BAD|SurfaceTexture|SurfaceFlinger.*qgroundcontrol", re.I)
+groups, switches, capped = {}, [], set()
+
+def lines(name):
+    path = device / name
+    if path.is_file():
+        with path.open(encoding="utf-8", errors="replace") as stream:
+            yield from stream
+
+# USB can disconnect Ethernet. Keep full indexes and TSV, but only diagnose
+# the unplugged intervals. Captures are limited to one hour, including midnight.
+windows = []
+start = None
+for line in lines("timeline.txt"):
+    wall = re.search(r"wall=\S+T(\d\d:\d\d:\d\d)", line)
+    if not wall:
+        continue
+    state = line.split(" uptime=")[0].strip().upper()
+    if state in ("USB_SYSFS_DISCONNECTED", "USB_SYSFS_NOT ATTACHED"):
+        start = start or wall[1]
+    elif start and state.startswith(("USB_SYSFS_", "USB_RETURN_FINISH", "CAPTURE_END_")):
+        windows.append((start, wall[1]))
+        start = None
+if start:
+    windows.append((start, None))
+
+def between(t, begin, end):
+    return begin <= t <= end if begin <= end else t >= begin or t <= end
+
+def in_test(time):
+    t = time[:8]
+    for begin, end in windows:
+        if end is None:
+            return t >= begin or (begin >= "23:" and t < "01:")
+        if t != end and between(t, begin, end):
+            return True
+    return not windows
+
+cloud = "119.45.168.211"
+counts, first_ref = Counter(), {}
+def count(label, ref):
+    counts[label] += 1
+    first_ref.setdefault(label, ref)
+
+first_4g = last_4g = None
+cloud_source = {}
+
+indexes = {name: (root / ("fpv-" + name + ".txt")).open("wb")
+           for name in ("timeline", "rtsp", "decoder")}
+stats_file = (root / "fpv-stats.tsv").open("w", encoding="utf-8", newline="")
+columns = ("time profile pid generation tag session ssrc stage media encoding latencyMs "
+           "received rtcp invalidHeaders pushed lost late duplicates avgJitterNs codec format alignment width height "
+           "fps bitDepth chroma codecProfile level scanReady lengthSize configVPS configSPS configPPS "
+           "seen inspected keyframes vps sps pps malformed unmapped corrupt discont final source").split()
+stats = csv.DictWriter(stats_file, columns, delimiter="\t", extrasaction="ignore")
+stats.writeheader()
+
+def save(name, ref, line):
+    out = indexes[name]
+    if out.tell() < 24 * 1024 * 1024:
+        out.write((ref + " " + line.rstrip() + "\n").encode("utf-8"))
+    else:
+        capped.add(name)
+
+for path in files:
+    if not path.is_file():
+        continue
+    with path.open(encoding="utf-8", errors="replace") as stream:
+        for number, line in enumerate(stream, 1):
+            ref = f"{path.name}:{number}"
+            event = events.search(line)
+            change = link.search(line)
+            network = cloud in line and ("qgc.comms.tcplink" in line or "Could not connect to " + cloud in line)
+            if event or change or network or timeline.search(line):
+                save("timeline", ref, line)
+            if (event and event.group().startswith(("FPV_RTP", "FPV_JITTER", "FPV_SDP", "FPV_SOURCE"))) or rtsp.search(line) or "gst_rtsp_connection" in line:
+                save("rtsp", ref, line)
+            if event or decoder.search(line):
+                save("decoder", ref, line)
+            if not (event or change or network):
+                continue
+            m = stamp.match(line)
+            if not m:
+                continue
+            time, pid = m.groups()
+            active = in_test(time)
+            if active and (network or (change and ("4G candidate " in line or "cellular" in line))):
+                first_4g = first_4g or time[:8]
+                last_4g = time[:8]
+            if active and network and "qgc.comms.tcplink" in line and "62154" in line:
+                if "Attempting to connect to host:" in line:
+                    count("TCP 尝试", ref)
+                elif "Socket connected:" in line:
+                    count("TCP 已连接", ref)
+                elif "TCP handshake timed out after" in line:
+                    timeout = re.search(r"timed out after (\d+) ms", line)
+                    count(f"TCP 超时 ({timeout[1]} ms)" if timeout else "TCP 超时", ref)
+                elif "Socket error:" in line:
+                    count("TCP 套接字错误", ref)
+                elif "Connection to " in line and "failed:" in line:
+                    reason = line.split("failed:", 1)[1].split(" (qgc.")[0].strip(' "')
+                    count("TCP 超时 (Socket operation timed out)" if reason == "Socket operation timed out" else "TCP " + reason, ref)
+            if active and network and pid in cloud_source and "gst_rtsp_connection" in line and "Could not connect to " + cloud in line:
+                reason = line.split("Could not connect to " + cloud, 1)[1].split(" (qgc.")[0].strip(": ")
+                count("RTSP " + reason, ref)
+                groups[cloud_source[pid]]["connect_error"] = f"{reason}  [{ref}]"
+            if active and change:
+                switches.append(f"{time}  {line[change.start():].strip()[:185]}  [{ref}]")
+                if re.search(r"Flight controller heartbeat on [\"']?cellular\b", line):
+                    count("飞控心跳确认", ref)
+                elif "4G candidate rejected" in line:
+                    count("候选链路未通过", ref)
+                elif "4G candidate confirmed" in line:
+                    count("候选链路通过", ref)
+            if not event:
+                continue
+            # Group video stages by URI and generation. TCP and GStreamer
+            # connection errors above use their explicit destination address.
+            uri = address.search(line, event.end())
+            gen = generation.search(line, event.end())
+            if not uri or uri.group() not in profiles or not gen:
+                continue
+            key = (pid, profiles[uri.group()], gen.group(1))
+            tag = event.group()
+            detail = line[gen.end():].strip()
+            if tag in samples or tag == "FPV_SOURCE":
+                values = {name: quoted or plain for name, quoted, plain in fields.findall(detail)}
+                values["codecProfile"] = values.pop("profile", "")
+                values.update(time=time, profile=key[1], pid=pid, generation=key[2], tag=tag, source=ref)
+                stats.writerow(values)
+            if not active:
+                continue
+            if key[1] == "4G":
+                first_4g = first_4g or time[:8]
+                last_4g = time[:8]
+            if tag in ("RTSP_PIPELINE_START", "FPV_SOURCE"):
+                if key[1] == "4G":
+                    cloud_source[pid] = key
+                else:
+                    cloud_source.pop(pid, None)
+            group = groups.setdefault(key, {"first": time, "events": {}, "errors": [], "last": {}})
+            if tag in samples:
+                # Session ids distinguish audio/video. SSRCs in a session
+                # can change on the server, so keep their samples separate.
+                track = (tag, values.get("session"), values.get("ssrc"), values.get("stage"))
+                group["last"][track] = (values, f"{time}  {detail[:440]}  [{ref}]")
+                continue
+            if tag in errors:
+                group["errors"].append(f"{time}  {tag} {detail[:660]}  [{ref}]")
+            else:
+                label = stages[tag]
+                if label not in ("RTSP 缓冲", "压缩流 CAPS", "创建解码器", "解码首帧"):
+                    detail = ""
+                group["events"].setdefault(label, f"{time} {detail[:260]}  [{ref}]")
+
+stats_file.close()
+for out in indexes.values():
+    out.close()
+
+# Route lookups during USB restoration can precede the polled USB marker.
+# Restrict route samples to the first through last observed 4G events.
+routes, neighbors = Counter(), Counter()
+sockets = {62154: Counter(), 52154: Counter()}
+remote = IPv4Address(cloud).packed[::-1].hex().upper()
+uid = next((m[1] for m in (re.search(r"\buserId=(\d+)", line) for line in lines("package.txt")) if m), None)
+for name in ("network-stats.txt", "socket-queues.txt"):
+    active = tcp = False
+    for line in lines(name):
+        if line.startswith(("NET_SAMPLE ", "SOCKET_SAMPLE ")):
+            wall = re.search(r"wall=\S+T(\d\d:\d\d:\d\d)", line)
+            active = bool(wall and in_test(wall[1]))
+            if active and name == "network-stats.txt" and first_4g:
+                active = between(wall[1], first_4g, last_4g)
+            gateways = set()
+            tcp = False
+        elif active and line.startswith(("ROUTE " + cloud + " ", "APP_ROUTE " + cloud + " ")):
+            source, _, detail = line.strip().partition(" " + cloud + " ")
+            if not detail:
+                continue
+            routes[("QGC UID" if source == "APP_ROUTE" else "ADB", detail)] += 1
+            gateway = re.search(r"\bvia (\S+) dev (\S+)", detail)
+            if gateway:
+                gateways.add(gateway.groups())
+        elif active and line.startswith("NEIGH "):
+            parts = line.split()
+            if len(parts) == 4 and (parts[1], parts[2]) in gateways:
+                neighbors[" ".join(parts[1:])] += 1
+        elif active and line.startswith("Uid:") and len(line.split()) >= 2:
+            uid = line.split()[1]
+        elif active and line.startswith("PROC_BEGIN "):
+            tcp = "path=/proc/net/tcp" in line
+        elif active and tcp:
+            # /proc/net/tcp{,6} stores IPv4 and IPv4-mapped addresses in host byte order.
+            fields_tcp = line.split()
+            if len(fields_tcp) < 8 or fields_tcp[7] != uid:
+                continue
+            addr, _, port = fields_tcp[2].upper().partition(":")
+            if addr not in (remote, "0000000000000000FFFF0000" + remote) or not re.fullmatch("[0-9A-F]{4}", port):
+                continue
+            if int(port, 16) not in sockets:
+                continue
+            src = fields_tcp[1].split(":")[0][-8:]
+            state = {"01": "ESTABLISHED", "02": "SYN_SENT"}.get(fields_tcp[3], "state=" + fields_tcp[3])
+            if re.fullmatch("[0-9A-Fa-f]{8}", src):
+                sockets[int(port, 16)][f"{IPv4Address(bytes.fromhex(src)[::-1])} {state}"] += 1
+
+summary = ["A8 Mini | local → 4G → local", "4G 网络诊断  " + cloud]
+summary.append("仅统计 USB 断开区间  " + "、".join(a + "–" + (b or "结束") for a, b in windows)
+               if windows else "缺少 USB 断开标记，以下按全时段统计，包含 USB 插拔影响。")
+if first_4g:
+    summary.append(f"  4G 事件区间  {first_4g}–{last_4g}")
+for (source, route), n in routes.most_common(6):
+    summary.append(f"  路由 {source}  {route}  ×{n}")
+for neighbor, n in neighbors.most_common(6):
+    summary.append(f"  网关邻居  {neighbor}  ×{n}")
+video = [g["events"] for (_, profile, _), g in groups.items() if profile == "4G"]
+for port, label in ((62154, "数传 TCP"), (52154, "图传 RTSP")):
+    items = [f"{k} ×{n} [{first_ref[k]}]" for k, n in counts.items() if k.startswith("RTSP ") == (port == 52154)]
+    if port == 52154 and video:
+        items.insert(0, f"有视频事件的拉流 {len(video)} 次，取得 SDP {sum('取得 SDP' in v for v in video)} 次，首帧到达 sink {sum('首帧到达 sink' in v for v in video)} 次")
+    summary.append(f"  {label} {port}  " + ("，".join(items) or "未记录连接事件"))
+    if sockets[port]:
+        summary.append("    QGC 套接字采样  " + "，".join(f"{key} ×{n}" for key, n in sockets[port].items()))
+summary.append("\n链路选择、地址应用与飞控心跳")
+summary.extend(switches or ["未记录链路切换标记，请核对 APK、采集时段及 fpv-timeline.txt。"])
+if not video:
+    summary.append("未记录带 4G 地址和重连编号的视频事件，不能判定 4G 图传结果。")
+if video and not any("RTSP 缓冲" in events_seen for events_seen in video):
+    summary.append("未检测到 FPV_SOURCE。核对新版 APK、视频地址、日志开关及采集时段。")
+for (pid, profile, gen), group in groups.items():
+    summary.append(f"\n{group['first']}  {profile}  PID {pid}  generation {gen}")
+    found = group["events"]
+    for stage in stages.values():
+        if stage in found:
+            summary.append(f"  {stage}  {found[stage]}")
+    last = group["last"]
+    for (tag, _, _, _), (values, text) in last.items():
+        summary.append(f"  {samples[tag]}  {text}")
+    au = last.get(("FPV_AU", None, None, None), ({}, ""))[0]
+    config = last.get(("FPV_CONFIG", None, None, None), ({}, ""))[0]
+    has_rtp = any(track[0] in ("FPV_RTP_IN", "FPV_JITTER") and data.get("received", "0") != "0"
+                  for track, (data, _) in last.items())
+    if any(track[0] == "FPV_JITTER" and data.get("late", "0") != "0"
+           for track, (data, _) in last.items()):
+        summary.append("  有迟到包。按 session、SSRC 查看 fpv-stats.tsv 中 late、lost 随时间的变化。")
+    if "首帧到达 sink" in found:
+        hint = "已到 sink，若仍黑屏，核对画面绑定、GL 渲染和后续断流。"
+    elif "解码首帧" in found:
+        hint = "已输出解码帧，核对 GL 上传、视频 sink 和渲染协商。"
+    elif config.get("scanReady") == "false":
+        hint = "未取得可按 AU 扫描的配置。核对 alignment、codec_data 和解析器协商。"
+    elif au.get("inspected", "0") != "0" and au.get("keyframes") == "0":
+        hint = "已扫描的压缩帧中未见 H.264 IDR 或 H.265 IRAP，核对关键帧周期与丢包。"
+    elif au.get("keyframes", "0") != "0":
+        hint = "已识别关键帧，核对配置及帧内参数集、数据完整性和解码器输出。"
+    elif "创建解码器" in found and "压缩首帧" in found:
+        hint = "核对实际解码器、参数集、关键帧和 MediaCodec 首帧输出。"
+    elif "压缩首帧" in found:
+        hint = "核对压缩流 CAPS、解码器选择与初始化。"
+    elif has_rtp:
+        hint = "RTP 已到接收管线。按轨道核对视频包、抖动缓冲输出、解包及解析器。"
+    elif "压缩流 CAPS" in found or "创建解码器" in found:
+        hint = "核对 RTP 数据到达、丢包、解包和关键帧。"
+    elif "取得 SDP" in found:
+        hint = "已收到会话描述，核对 SETUP 的 Transport、PLAY 应答、RTP 回传和采样覆盖。"
+    elif "connect_error" in group:
+        hint = "RTSP 建连失败  " + group["connect_error"]
+    else:
+        hint = "核对 RTSP 连接、DESCRIBE、SETUP 的 Transport、PLAY 和 RTP 入流。"
+    summary.append("  " + hint)
+    for error in group["errors"][-3:]:
+        summary.append("  错误  " + error)
+summary.append("\n采集区间")
+if (device / "timeline.txt").is_file():
+    summary.extend((device / "timeline.txt").read_text(encoding="utf-8", errors="replace").splitlines())
+if not (device / "recorder.done").is_file():
+    summary.append("采集器结束标记缺失，请核对 device/recorder.stderr.txt。")
+if rotated and int(rotated[0].suffix[1:]) >= 31:
+    summary.append("日志已达到轮转上限，开头可能被覆盖。")
+if capped:
+    summary.append("以下索引达到容量上限，后续内容见原始 logcat：" + ", ".join(sorted(capped)))
+summary.append("RTP 和 AU 显示末次采样，final true 为探针释放时的计数。lost 与 late 可重叠。完整序列见 fpv-stats.tsv，USB 插拔时间见 device/timeline.txt。")
+(root / "fpv-summary.txt").write_text("\n".join(summary) + "\n", encoding="utf-8")
+print("FPV 摘要已生成，记录到 %d 次有视频事件的 4G 拉流。" % sum(k[1] == "4G" for k in groups))
+PY_FPV
+}
+
 MODE=${1:-help}
+PROFILE=rouke
 case "$MODE" in
     ssh-start|ssh-status|ssh-finish) run_ssh_capture "$@"; exit $? ;;
+    fpv-start) MODE=start; PROFILE=fpv ;;
+    fpv-report) fpv_report "${2:?请指定已导出的日志目录}"; exit $? ;;
     start|finish|status) ;;
     help|-h|--help)
-        printf 'Usage: bash %s start|finish|status\n' "$0"
+        printf 'Usage: bash %s fpv-start|start|finish|status\n' "$0"
+        printf 'fpv-start 采集 A8 Mini 的 local → 4G → local 切换和 Android 硬解，重新接 USB 后用 finish 导出。\n'
+        printf '       bash %s fpv-report 已导出的日志目录（Python 3 离线重建摘要）\n' "$0"
         printf '       bash %s ssh-start|ssh-status|ssh-finish osdk|psdk user@host\n' "$0"
         printf 'start 重启 QGC 并在遥控器本地采集；成功后拔 USB 测试。\nfinish 重新接 USB 后导出；status 仅供连接 USB 时检查。\n'
         printf 'ssh-* 独立采集机载电脑/载荷的时间、进程、控制端口和可用日志，不需要 ADB；不修改设备时间或发送指令。\n'
@@ -467,11 +802,12 @@ ADB=(adb -s "$SERIAL")
 [[ $("${ADB[@]}" get-state | tr -d '\r') == device ]] || exit 2
 REMOTE_ROOT=/sdcard/Download/QGC_Rouke_Diagnostics
 
-"${ADB[@]}" shell sh -s -- "$MODE" "$DURATION" "$VERBOSE_VIDEO" <<'ANDROID'
+"${ADB[@]}" shell sh -s -- "$MODE" "$DURATION" "$VERBOSE_VIDEO" "$PROFILE" <<'ANDROID'
 set -eu
 MODE=$1
 DURATION=$2
 VERBOSE_VIDEO=${3:-0}
+PROFILE=$4
 ROOT=/sdcard/Download/QGC_Rouke_Diagnostics
 PACKAGE=org.mavlink.qgroundcontrol
 ACTIVITY=org.mavlink.qgroundcontrol.QGCActivity
@@ -480,6 +816,7 @@ valid_capture() {
     printf '%s\n' "$1" | grep -Eq '^/sdcard/Download/QGC_Rouke_Diagnostics/session_[0-9]{8}_[0-9]{6}_[0-9]+$'
 }
 valid_capture "$CAP" || CAP=''
+if [ "$MODE" != start ] && [ -n "$CAP" ] && [ -f "$CAP/fpv-profile.txt" ]; then PROFILE=fpv; fi
 # PID reuse protection: boot + /proc start ticks + an exact command argument.
 same_process() {
     KIND=$1
@@ -498,6 +835,9 @@ snapshot() {
       getprop ro.build.fingerprint; getprop ro.product.model; getprop ro.build.version.release;
       getprop ro.build.version.sdk; df -Pk /sdcard; } > "$CAP/device-$DEST.txt" 2>&1
     { ip addr; ip route; ip rule; ip route get 192.168.144.100; ip route get 192.168.144.110;
+      if [ "$PROFILE" = fpv ]; then
+          ip route get 119.45.168.211; ip route get 192.168.144.25; ip route get 192.168.144.125
+      fi
       cat /proc/net/dev /proc/net/route /proc/net/udp /proc/net/udp6; } > "$CAP/network-$DEST.txt" 2>&1 || true
     dumpsys -t 3 usb > "$CAP/usb-$DEST.txt" 2>&1 || true
     dumpsys -t 3 connectivity > "$CAP/connectivity-$DEST.txt" 2>&1 || true
@@ -510,6 +850,7 @@ snapshot() {
 if [ "$MODE" = status ]; then
     [ -n "$CAP" ] && [ -d "$CAP" ] || { echo 'No capture found on this controller.' >&2; exit 7; }
     echo "Device capture: $CAP"
+    echo "Profile: $PROFILE"
     if same_process recorder; then echo 'recorder: running'; else echo 'recorder: not running'; fi
     if same_process logger; then echo 'logcat: running'; else echo 'logcat: not running'; fi
     cat "$CAP/heartbeat.txt" "$CAP/recorder.done" 2>/dev/null || true
@@ -537,6 +878,9 @@ if [ "$MODE" = start ]; then
     printf '%s\n' "$CAP" > "$ROOT/current"
     cat /proc/sys/kernel/random/boot_id > "$CAP/boot-id.txt"
     printf '%s\n' "$DURATION" > "$CAP/duration-seconds.txt"
+    if [ "$PROFILE" = fpv ]; then
+        printf 'A8 Mini local 192.168.144.25:8554 / 4G 119.45.168.211:52154\n' > "$CAP/fpv-profile.txt"
+    fi
     snapshot start
     dumpsys -l > "$CAP/dumpsys-services.txt" 2>&1 || true
     dumpsys package "$PACKAGE" > "$CAP/package.txt" 2>&1 || true
@@ -547,9 +891,20 @@ if [ "$MODE" = start ]; then
     GST_LEVELS='2,rtspsrc:5'
     if [ "$VERBOSE_VIDEO" = 1 ]; then
         GST_LEVELS='2,rtspsrc:5,rtpsession:4,rtpjitterbuffer:5,rtph265depay:4,rtph264depay:4,h265parse:4,h264parse:4,decodebin3:4,amcvideodec:5,amc:4,videodecoder:4,qtsink:5,qgcsinkbin:5,qtglwidget:5,qtglutility:4,glupload:4,glcolorconvert:4'
+    elif [ "$PROFILE" = fpv ]; then
+        GST_LEVELS="$GST_LEVELS,rtpsession:4,rtpjitterbuffer:4,rtph264depay:4,rtph265depay:4,h264parse:4,h265parse:4,decodebin3:4,amcvideodec:4,amc:4,videodecoder:4,qtsink:4,qgcsinkbin:4,qtglwidget:4,glupload:4"
     fi
-    printf 'verbose_video=%s\ngst_debug=%s\n' "$VERBOSE_VIDEO" "$GST_LEVELS" > "$CAP/capture-profile.txt"
-    APP_ARGS="--logging:gcs.custom.customplugin,gcs.custom.videomanager.dualvideo,gcs.custom.video.androidh264hardwaredecoderadapter,gcs.custom.video.androidh265decoderfallback,gcs.custom.video.androidh265hardwaredecoderadapter,gcs.custom.video.androidvideodecoderpolicy,gcs.custom.video.androidvideodecoderrecovery,gcs.custom.video.a8rtsprecovery,gcs.custom.gimbal.pulledvideoresolution,gcs.custom.gimbal.rouke.payload,gcs.custom.gimbal.rouke.control,gcs.custom.gimbal.rouke.trace,gcs.custom.gimbal.rouke.raw,gcs.custom.gimbal.rouke.channels,gcs.custom.gimbal.rouke.native,gcs.custom.android.unircchannel,gcs.custom.android.unircchannel.trace,qgc.comms.udplink,qgc.android.androidserial,qgc.android.libs.qtandroidserialport.qserialport_android,qgc.videomanager.videomanager,qgc.videomanager.videoreceiver.gstreamer,qgc.videomanager.videoreceiver.gstreamer.gstvideoreceiver,qgc.videomanager.videoreceiver.gstreamer.api --gst-debug=$GST_LEVELS"
+    if [ "$PROFILE" = fpv ]; then
+        GST_LEVELS="$GST_LEVELS,rtspconnection:4,rtpbin:4,udpsrc:4,parsebin:4"
+    fi
+    printf 'profile=%s\nverbose_video=%s\ngst_debug=%s\n' "$PROFILE" "$VERBOSE_VIDEO" "$GST_LEVELS" > "$CAP/capture-profile.txt"
+    VIDEO_LOGS='gcs.custom.customplugin,gcs.custom.videomanager.dualvideo,gcs.custom.video.androidh264hardwaredecoderadapter,gcs.custom.video.androidh265decoderfallback,gcs.custom.video.androidh265hardwaredecoderadapter,gcs.custom.video.androidvideodecoderpolicy,gcs.custom.video.androidvideodecoderrecovery,gcs.custom.video.a8rtsprecovery,gcs.custom.gimbal.pulledvideoresolution,qgc.comms.udplink,qgc.videomanager.videomanager,qgc.videomanager.videoreceiver.gstreamer,qgc.videomanager.videoreceiver.gstreamer.gstvideoreceiver,qgc.videomanager.videoreceiver.gstreamer.api'
+    if [ "$PROFILE" = fpv ]; then
+        LINK_LOGS='gcs.custom.flyviewlink,qgc.comms.tcplink,qgc.comms.linkmanager,gcs.custom.video.fpvstream'
+    else
+        LINK_LOGS='gcs.custom.gimbal.rouke.payload,gcs.custom.gimbal.rouke.control,gcs.custom.gimbal.rouke.trace,gcs.custom.gimbal.rouke.raw,gcs.custom.gimbal.rouke.channels,gcs.custom.gimbal.rouke.native,gcs.custom.android.unircchannel,gcs.custom.android.unircchannel.trace,qgc.android.androidserial,qgc.android.libs.qtandroidserialport.qserialport_android'
+    fi
+    APP_ARGS="--logging:$LINK_LOGS,$VIDEO_LOGS --gst-debug=$GST_LEVELS"
     printf '%s\n' "$APP_ARGS" > "$CAP/launch-arguments.txt"
     cat > "$CAP/recorder.sh" <<'RECORDER'
 #!/system/bin/sh
@@ -557,7 +912,13 @@ if [ "$MODE" = start ]; then
 CAP=$1
 DURATION=$2
 VERBOSE_VIDEO=${3:-0}
+PROFILE=$4
+PERIOD=5
+if [ "$PROFILE" = fpv ]; then PERIOD=2; fi
 PACKAGE=org.mavlink.qgroundcontrol
+if [ "$PROFILE" = fpv ]; then
+    QGC_UID=$(awk -F= '/^[[:space:]]*userId=[0-9]+$/ {print $2; exit}' "$CAP/package.txt" 2>/dev/null)
+fi
 printf '%s\n' "$$" > "$CAP/recorder.pid"
 sed 's/.*) //' "/proc/$$/stat" | awk '{print $20}' > "$CAP/recorder.ticks"
 START=$(cut -d. -f1 /proc/uptime)
@@ -586,6 +947,19 @@ sample_network() {
             printf 'PROC_UNAVAILABLE path=/proc/stat reason=read_error\n'
     else printf 'PROC_UNAVAILABLE path=/proc/stat reason=permission_or_missing\n'; fi
     read_proc /proc/net/softnet_stat
+    if [ "$PROFILE" = fpv ]; then
+        awk '$1 == "Tcp:"' /proc/net/snmp
+        for HOST in 119.45.168.211 192.168.144.25 192.168.144.125; do
+            printf 'ROUTE %s ' "$HOST"; ip route get "$HOST"
+        done
+        # Android selects routes by UID. Inspect routing and neighbor tables
+        # locally, without opening a second TCP connection to either service.
+        if [ -n "$QGC_UID" ]; then
+            printf 'APP_ROUTE 119.45.168.211 '
+            ip route get 119.45.168.211 uid "$QGC_UID" 2>&1
+        fi
+        ip -4 neigh show | awk '$2 == "dev" {print "NEIGH", $1, $3, $NF}'
+    fi
     APP_PIDS=$(pidof "$PACKAGE" 2>/dev/null || true)
     if [ -z "$APP_PIDS" ]; then printf 'APP_UNAVAILABLE package=%s reason=no_pid\n' "$PACKAGE"; fi
     for P in $APP_PIDS; do
@@ -618,27 +992,42 @@ while kill -0 "$LOGGER" 2>/dev/null; do
     } >> "$CAP/progress.txt" 2>&1
     sample_network >> "$CAP/network-stats.txt" 2>&1
     # Configuration props alone do NOT prove that the physical cable is connected.
-    if [ -r /sys/class/android_usb/android0/state ]; then
-        USB=$(cat /sys/class/android_usb/android0/state)
-        if [ "$USB" != "$LAST_USB" ]; then stamp "USB_SYSFS_$USB"; LAST_USB=$USB; fi
-    fi
+    for STATE in /sys/class/android_usb/android0/state /sys/class/udc/*/state; do
+        [ -r "$STATE" ] || continue
+        USB=$(cat "$STATE" 2>/dev/null) || continue
+        if [ "$USB" != "$LAST_USB" ]; then
+            stamp "USB_SYSFS_$USB"; LAST_USB=$USB
+            if [ "$PROFILE" = fpv ]; then log -p i -t QGC_FPV_CAPTURE "USB_SYSFS_$USB" 2>/dev/null || true; fi
+        fi
+        break
+    done
     if [ "$((I % 3))" -eq 0 ]; then
         {
             printf '\nuptime=%s elapsed=%s\n' "$NOW" "$ELAPSED"
             ip addr; ip route; ip route get 192.168.144.100; ip route get 192.168.144.110
             if [ "$VERBOSE_VIDEO" = 1 ]; then dumpsys -t 2 usb; fi
         } >> "$CAP/network-progress.txt" 2>&1
+    fi
+    if [ "$PROFILE" = fpv ] || [ "$((I % 3))" -eq 0 ]; then
         {
             printf '\nSOCKET_SAMPLE uptime=%s elapsed=%s wall=%s\n' "$NOW" "$ELAPSED" "$(date '+%Y-%m-%dT%H:%M:%S%z')"
             read_proc /proc/net/udp
             read_proc /proc/net/udp6
+            if [ "$PROFILE" = fpv ]; then
+                for TABLE in /proc/net/tcp /proc/net/tcp6; do
+                    printf 'PROC_BEGIN path=%s remote_ports=62154,52154,8554\n' "$TABLE"
+                    awk 'BEGIN {ports=sprintf(":(%04X|%04X|%04X)$",62154,52154,8554)}
+                         NR==1 || toupper($3) ~ ports' "$TABLE" || printf 'PROC_UNAVAILABLE path=%s\n' "$TABLE"
+                done
+            fi
         } >> "$CAP/socket-queues.txt" 2>&1
         FREE_KB=$(df -Pk /sdcard | awk 'END {print $4}')
         case "$FREE_KB" in ''|*[!0-9]*) ;; *)
             if [ "$FREE_KB" -lt 262144 ]; then REASON=low_storage; break; fi ;;
         esac
     fi
-    if [ "$VERBOSE_VIDEO" = 1 ] && [ "$((I % 6))" -eq 0 ]; then
+    if { [ "$PROFILE" = fpv ] && [ "$((I % 10))" -eq 0 ]; } ||
+       { [ "$PROFILE" != fpv ] && [ "$VERBOSE_VIDEO" = 1 ] && [ "$((I % 6))" -eq 0 ]; }; then
         # Unsupported/permission errors are retained; root is not required.
         dumpsys -t 3 media.codec > "$CAP/media-codec-$I.txt" 2>&1 || true
         dumpsys -t 3 media.resource_manager > "$CAP/media-resource-$I.txt" 2>&1 || true
@@ -649,9 +1038,9 @@ while kill -0 "$LOGGER" 2>/dev/null; do
             -f "$CAP/startup-logcat.txt" '*:V' 2> "$CAP/startup-ring-error.txt" || true
     fi
     I=$((I + 1))
-    # Aim for a 5 s cadence without counting sampling work twice. A slow
+    # Aim for the selected cadence without counting sampling work twice. A slow
     # platform command can still delay a sample; always use recorded uptime.
-    WAIT=$((NOW + 5 - $(cut -d. -f1 /proc/uptime)))
+    WAIT=$((NOW + PERIOD - $(cut -d. -f1 /proc/uptime)))
     [ "$WAIT" -gt 0 ] || WAIT=1
     sleep "$WAIT"
 done
@@ -667,7 +1056,7 @@ logcat -b main -b system -b crash -b events -d -v threadtime \
     -f "$CAP/logcat-tail.txt" '*:V' 2> "$CAP/tail-error.txt" || true
 printf '%s\n' "$REASON" > "$CAP/recorder.done"
 RECORDER
-    $NOHUP /system/bin/sh "$CAP/recorder.sh" "$CAP" "$DURATION" "$VERBOSE_VIDEO" \
+    $NOHUP /system/bin/sh "$CAP/recorder.sh" "$CAP" "$DURATION" "$VERBOSE_VIDEO" "$PROFILE" \
         </dev/null > "$CAP/recorder.stdout.txt" 2> "$CAP/recorder.stderr.txt" &
     sleep 2
     same_process recorder && same_process logger || { echo 'Recorder failed; do not unplug. Use finish to collect errors.' >&2; exit 5; }
@@ -682,6 +1071,26 @@ RECORDER
     APP_PID=$(awk '{print $1}' "$CAP/app-pid-start.txt")
     I=0
     while :; do
+        if [ "$PROFILE" = fpv ]; then
+            sleep 2
+            while [ "$I" -lt 6 ]; do
+                logcat -b main -d -v threadtime --pid="$APP_PID" '*:V' \
+                    > "$CAP/app-diagnostic-readiness.txt" 2> "$CAP/app-diagnostic-readiness-error.txt" || true
+                if grep -q 'FPV_DIAGNOSTICS schema=2' "$CAP/app-diagnostic-readiness.txt"; then
+                    echo 'FPV_DIAGNOSTICS schema=2' > "$CAP/diagnostics-schema.txt"
+                    echo 'FPV 增强诊断已启用（schema=2）。'
+                    break
+                fi
+                sleep 1
+                I=$((I + 1))
+            done
+            if [ ! -f "$CAP/diagnostics-schema.txt" ]; then
+                echo '未看到 FPV 增强诊断标记。请核对已安装本版 APK；仍会保存原始日志。' >&2
+            fi
+            pidof "$PACKAGE" | grep -qw "$APP_PID" || { echo 'QGC exited during startup. Use finish.' >&2; exit 6; }
+            log -p i -t QGC_FPV_CAPTURE "READY_TO_UNPLUG pid=$APP_PID" 2>/dev/null || true
+            break
+        fi
         logcat -b main -d -v threadtime --pid="$APP_PID" '*:V' \
             > "$CAP/app-diagnostic-readiness.txt" 2> "$CAP/app-diagnostic-readiness-error.txt" || true
         if awk 'index($0, "ROUKE_DIAGNOSTICS schema=5 msgid=53022 len=132 crc=37") && /(^|[[:space:]])reservePolicy=ignored([[:space:]]|$)/ {found=1} END {exit !found}' "$CAP/app-diagnostic-readiness.txt"; then
@@ -702,6 +1111,7 @@ RECORDER
 else
     [ -n "$CAP" ] && [ -d "$CAP" ] || { echo 'No capture found on this controller.' >&2; exit 7; }
     if [ ! -f "$CAP/usb-return.txt" ]; then
+        if [ "$PROFILE" = fpv ]; then log -p i -t QGC_FPV_CAPTURE 'USB_RETURN_FINISH' 2>/dev/null || true; fi
         { date '+%Y-%m-%dT%H:%M:%S%z'; cat /proc/uptime; } > "$CAP/usb-return.txt"
         printf 'USB_RETURN_FINISH uptime=%s wall=%s\n' "$(cut -d. -f1 /proc/uptime)" "$(date '+%Y-%m-%dT%H:%M:%S%z')" >> "$CAP/timeline.txt"
     fi
@@ -748,6 +1158,11 @@ done
 pidof org.mavlink.qgroundcontrol >/dev/null
 VERIFY
     printf '\n采集已启动并通过独立 ADB 会话检查。现在拔掉 USB，再等链路恢复后测试。\n'
+    if [[ $PROFILE == fpv ]]; then
+        printf '保持 QGC 前台和设备供电。local 下观察 A8 Mini 约 30 秒，切到 4G 保持 90 秒（黑屏时也等待），切回 local 再观察 30 秒。\n'
+        printf '采集上限 %s 秒。最后接回 USB，运行 bash "%s" finish\n' "$DURATION" "$0"
+        exit 0
+    fi
     printf '无人机和机载电脑保持供电，QGC 保持前台；本命令只重启了 QGC。载荷按本轮测试保持断开或接入。\n'
     printf '校时测试：载荷断开/接入分别采集一组；观察自动校时，再手动同步一次，记录界面结果和机载电脑实际 date。\n'
     printf '机载电脑 SSH 采集应在本命令之前启动；SSH 日志包与本次 QGC 包一起提交。\n'
@@ -763,6 +1178,11 @@ printf '%s\n' "$SERIAL" > "$LOCAL/adb-serial.txt"
 { date '+%Y-%m-%dT%H:%M:%S%z'; date -u; adb version; } > "$LOCAL/host.txt"
 printf '%s\n' "$CAP" > "$LOCAL/remote-path.txt"
 "${ADB[@]}" pull "$CAP" "$LOCAL/device"
+if [[ -f $LOCAL/device/fpv-profile.txt ]]; then
+    if ! fpv_report "$LOCAL"; then
+        printf 'FPV 摘要生成失败，原始日志仍会打包。可安装 Python 3 后运行 fpv-report 重建。\n' >&2
+    fi
+else
 cat > "$LOCAL/observation.txt" <<'NOTES'
 请保留原始日志，填写此表后重新打包整个目录：
 APK/代码提交：
@@ -903,6 +1323,7 @@ for file in network-stats.txt socket-queues.txt; do
 done
 [[ ! -f $LOCAL/device/logcat.txt.31 ]] || coverage 'WARNING: 已达到轮转容量，采集开头可能被覆盖；检查 startup/launch ring 与 timeline。'
 [[ -f $LOCAL/device/recorder.done ]] || coverage 'WARNING: 缺少正常结束标记，本次是部分证据。'
+fi
 tar -czf "$LOCAL.tar.gz" -C "$(dirname "$LOCAL")" "$(basename "$LOCAL")"
 tar -tzf "$LOCAL.tar.gz" >/dev/null
 printf '\n日志压缩包：%s.tar.gz\n原始目录：%s\n遥控器原件保留：%s\n' "$LOCAL" "$LOCAL" "$CAP"
@@ -917,4 +1338,8 @@ then
     printf '本地压缩包已生成，但遥控器导出标记未写入。接好 USB 后再次 finish 即可；原件保留。\n' >&2
     exit 9
 fi
-printf '请填写 observation.txt；更新后重新打包目录，再提供整个压缩包。\n'
+if [[ -f $LOCAL/device/fpv-profile.txt ]]; then
+    printf '请提供本次 tar.gz，并说明 local、4G、切回 local 三个阶段的画面情况。\n'
+else
+    printf '请填写 observation.txt；更新后重新打包目录，再提供整个压缩包。\n'
+fi

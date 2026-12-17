@@ -41,6 +41,7 @@ public:
     bool recordingStopRequired() const;
     int viewType() const { return _viewType; }
     bool viewKnown() const { return _viewKnown; }
+    int focusMode() const;
     int photoCount() const { return _photoCount; }
     int discoveredPayloadAddress() const { return _discoveredPayloadAddress; }
     QString lastError() const { return _lastError.isEmpty() ? _gimbalError : _lastError; }
@@ -85,7 +86,9 @@ public:
     bool setRecording(bool recording);
     bool switchView();
     bool setView(int viewType);
+    bool toggleFocusMode();
     bool autoFocus();
+    bool saveFocusValue();
     bool setCameraParameter(const QString &key, const QVariant &value);
     bool setPhotoCaptureMode(bool tofEnabled);
     bool requestCameraParameter(const QString &key);
@@ -101,6 +104,7 @@ public:
 signals:
     void stateChanged();
     void tofDistanceChanged();
+    void photoCaptureCompleted();
     void commandFinished(const QString &command, bool success);
     void gimbalCenterFinished(bool success);
     void gimbalControlError();
@@ -108,6 +112,7 @@ signals:
 private:
     bool _sendCameraCommand(const QString &command, const QJsonObject &data, bool photoCaptureModeCommand = false);
     bool _advancePhotoCaptureMode(const QString &command, bool success);
+    void _handlePhotoCaptureResult(quint64 requestSerial);
     QString *_programCommandStatus(const QString &command);
     using TimeSyncSerials = std::array<quint64, 2>;
     void _readDatagrams();
@@ -203,6 +208,7 @@ private:
     int _viewType = 4;
     bool _viewKnown = false;
     int _viewRetryTarget = 0;
+    int _focusModeRetryTarget = -1;
     int _photoCount = 0;
     int _discoveredPayloadAddress = -1;
     QString _lastError;
@@ -214,6 +220,7 @@ private:
     QString _pendingCommand;
     enum class PhotoCaptureModeStep { Idle, Mode, Trigger };
     PhotoCaptureModeStep _photoCaptureModeStep = PhotoCaptureModeStep::Idle;
+    quint64 _lastTriggerRequestSerial = 0;
     bool _photoCaptureModeTof = false;
     QString _programExitStatus = QStringLiteral("idle");
     QString _programRestartStatus = QStringLiteral("idle");

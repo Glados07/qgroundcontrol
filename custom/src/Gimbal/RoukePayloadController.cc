@@ -29,6 +29,8 @@ static_assert(MAVLINK_MSG_ID_VK_PAYLOAD_DATA_RELAY_LEN == 132
 static_assert(sizeof(mavlink_vk_payload_data_relay_t::data) == 128,
               "Rouke relay data capacity mismatch");
 constexpr int kCommandTimeoutMs = 3500;
+constexpr int kFocusAutoSingle = 0;
+constexpr int kFocusManual = 4;
 constexpr int kResponseTimeoutMs = 10000;
 constexpr int kSdCardFreshnessMs = 25000;
 constexpr int kTofFreshnessMs = 10000;
@@ -127,7 +129,8 @@ QString traceCommand(const QString &command)
         || command == QStringLiteral("gimbal_speed_ctrl")
         || command == QStringLiteral("gimbal_center") || command == QStringLiteral("get_sdcard_capacity")
         || command == QStringLiteral("lr1_record") || command == QStringLiteral("lr1_switch_view")
-        || command == QStringLiteral("lr1_take_photo") || command == QStringLiteral("lr1_focus")) return command;
+        || command == QStringLiteral("lr1_take_photo") || command == QStringLiteral("lr1_focus")
+        || command == QStringLiteral("lr1_save_focus_value")) return command;
     return QStringLiteral("<other>");
 }
 
@@ -406,6 +409,7 @@ void RoukePayloadController::_reset(bool preserveTimeSyncResults)
     _viewKnown = false;
     _viewType = 4;
     _viewRetryTarget = 0;
+    _focusModeRetryTarget = -1;
     _discoveredPayloadAddress = -1;
     _txStatus = {};
     _rxStatus = {};
@@ -480,6 +484,10 @@ void RoukePayloadController::_logReceiveDiagnostics(const char *reason, const QS
 
 void RoukePayloadController::_rememberUncertainRequest(const QString &command, const QJsonObject &data)
 {
+    // A matching ACK for either action confirms command receipt only. Both
+    // actions have empty data, so there is no stale target value to apply.
+    if (data.isEmpty() && (command == QStringLiteral("lr1_focus")
+                           || command == QStringLiteral("lr1_save_focus_value"))) return;
     const auto *parameter = parameterForCommand(command);
     if (parameter && isParameterRead(*parameter, command, data)) {
         _possiblyDelayedReadCommands.insert(command);
@@ -490,6 +498,8 @@ void RoukePayloadController::_rememberUncertainRequest(const QString &command, c
             if (!_uncertainCommands.contains(command)) _viewRetryTarget = target;
             else if (_viewRetryTarget != target) _viewRetryTarget = 0;
             _viewKnown = false;
+        } else if (command == QStringLiteral("lr1_focus_mode")) {
+            _focusModeRetryTarget = data.value(QStringLiteral("mode")).toInt(-1);
         }
         _uncertainCommands.insert(command);
     }
@@ -562,6 +572,7 @@ bool RoukePayloadController::_sendCameraCommand(const QString &command, const QJ
     ++_requestSerial;
     _pendingCommand = command;
     _pendingData = data;
+    if (command == QStringLiteral("lr1_trigger_photo")) _lastTriggerRequestSerial = _requestSerial;
     if (programStatus) {
         *programStatus = QStringLiteral("pending");
         // The maintenance action retires unsent camera work. Neither its ACK
@@ -979,7 +990,34 @@ bool RoukePayloadController::setView(int viewType)
     return sendCommand(QStringLiteral("lr1_switch_view"), {{QStringLiteral("view_type"), viewType}});
 }
 
-bool RoukePayloadController::autoFocus() { return sendCommand(QStringLiteral("lr1_focus")); }
+int RoukePayloadController::focusMode() const
+{
+    // MF is the power-on default. Only a successful SET populates cameraParameters.
+    if (_uncertainCommands.contains(QStringLiteral("lr1_focus_mode"))) return -1;
+    return _cameraParameters.value(QStringLiteral("focusMode"), kFocusManual).toInt();
+}
+
+bool RoukePayloadController::toggleFocusMode()
+{
+    const bool retry = _focusModeRetryTarget == kFocusAutoSingle || _focusModeRetryTarget == kFocusManual;
+    const int target = retry ? _focusModeRetryTarget
+                             : (focusMode() == kFocusAutoSingle ? kFocusManual : kFocusAutoSingle);
+    return setCameraParameter(QStringLiteral("focusMode"), target);
+}
+
+bool RoukePayloadController::autoFocus()
+{
+    // M400 3.1.10 only supports AF_S, AF_A and AF_C.
+    const int mode = focusMode();
+    if (mode < 0 || mode > 2) return false;
+    return sendCommand(QStringLiteral("lr1_focus"));
+}
+
+bool RoukePayloadController::saveFocusValue()
+{
+    // M400 3.1.19 saves the lens position on the payload with an empty data object.
+    return sendCommand(QStringLiteral("lr1_save_focus_value"));
+}
 
 bool RoukePayloadController::requestSdCardStatus()
 {
@@ -1122,6 +1160,33 @@ bool RoukePayloadController::_advancePhotoCaptureMode(const QString &command, bo
         _photoCaptureModeStep = PhotoCaptureModeStep::Idle;
     }
     return success;
+}
+
+void RoukePayloadController::_handlePhotoCaptureResult(quint64 requestSerial)
+{
+    // A split result that began before the latest 3.1.5 write belongs to the previous cycle.
+    if (requestSerial < _lastTriggerRequestSerial) return;
+
+    const QString command = QStringLiteral("lr1_trigger_photo");
+    const QString key = QStringLiteral("triggerPhoto");
+    const bool triggerPending = _pendingCommand == command;
+    const bool changed = _cameraParameters.value(key, -1).toInt() != 0;
+    // M400 3.1.30 confirms the final switch state, even if the enable ACK is still in flight.
+    _cameraParameters.insert(key, 0);
+    if (_uncertainCommands.remove(command) && _lastTriggerRequestSerial == _requestSerial) {
+        _lastError.clear();
+    }
+    if (triggerPending) {
+        _commandTimer.stop();
+        _pendingCommand.clear();
+        _pendingData = {};
+        _photoCaptureModeStep = PhotoCaptureModeStep::Idle;
+        _sendQueuedStop();
+        _scheduleParameterRead();
+    }
+    qCDebug(RoukePayloadTraceLog) << "ROUKE_RX cmd push_takephoto_result triggerPhoto 0";
+    emit stateChanged();
+    if (changed || triggerPending) emit photoCaptureCompleted();
 }
 
 bool RoukePayloadController::requestCameraParameter(const QString &key)
@@ -1579,31 +1644,31 @@ void RoukePayloadController::_handleFrame(const QJsonObject &object, uint16_t pa
 {
     ++_receiveDiagnostics.innerFrames;
     const QString source = object.value(QStringLiteral("source")).toString();
-    const bool timeSync = object.value(QStringLiteral("cmd")).toString() == QStringLiteral("time_sync");
-    const bool boxTimeAck = source == QStringLiteral("osdk") && timeSync
-        && object.value(QStringLiteral("type")).toString() == QStringLiteral("ack");
-    const bool versionAck = object.value(QStringLiteral("cmd")).toString() == QStringLiteral("get_version")
-        && object.value(QStringLiteral("type")).toString() == QStringLiteral("ack");
+    const QString command = object.value(QStringLiteral("cmd")).toString();
+    const QString type = object.value(QStringLiteral("type")).toString();
+    const bool isAck = type == QStringLiteral("ack");
+    const bool accepted = object.value(QStringLiteral("code")).toInt(-1) == 0;
+    const bool isPush = type == QStringLiteral("req") && accepted;
+    const bool timeSync = command == QStringLiteral("time_sync");
+    const bool boxTimeAck = source == QStringLiteral("osdk") && timeSync && isAck;
+    const bool versionAck = command == QStringLiteral("get_version") && isAck;
     const bool boxVersionAck = source == QStringLiteral("osdk") && versionAck;
-    const bool heartbeat = object.value(QStringLiteral("cmd")).toString() == QStringLiteral("heartbeat")
-        && object.value(QStringLiteral("type")).toString() == QStringLiteral("req")
-        && object.value(QStringLiteral("code")).toInt(-1) == 0;
+    const bool heartbeat = command == QStringLiteral("heartbeat") && isPush;
     const bool boxHeartbeat = source == QStringLiteral("osdk") && heartbeat;
-    const bool tofPush = object.value(QStringLiteral("cmd")).toString() == QStringLiteral("push_ranging_result");
+    const bool tofPush = command == QStringLiteral("push_ranging_result");
+    const bool photoResult = command == QStringLiteral("push_takephoto_result");
     if ((sourcePort == kOnboardTimeSyncPort && !boxTimeAck && !boxVersionAck && !boxHeartbeat)
         || (source != QStringLiteral("psdk") && !boxTimeAck && !boxHeartbeat && !boxVersionAck)
         || object.value(QStringLiteral("target")).toString() != QStringLiteral("msdk")) {
         ++_receiveDiagnostics.rejectedRoute;
         return;
     }
+    if ((tofPush || photoResult) && !isPush) return;
     const QJsonValue distance = object.value(QStringLiteral("data")).toObject().value(QStringLiteral("distance"));
     if (tofPush) {
         // M400 3.1.31 forwarded to msdk reports integer metres, including zero.
-        const QJsonValue code = object.value(QStringLiteral("code"));
         const double meters = distance.toDouble(-1);
-        if (object.value(QStringLiteral("type")).toString() != QStringLiteral("req")
-            || !code.isDouble() || code.toDouble() != 0
-            || !distance.isDouble() || !std::isfinite(meters) || std::floor(meters) != meters
+        if (!distance.isDouble() || !std::isfinite(meters) || std::floor(meters) != meters
             || meters < 0 || meters > std::numeric_limits<int>::max()) return;
     }
     if (source == QStringLiteral("psdk")) _discoveredPayloadAddress = payloadAddress;
@@ -1631,6 +1696,10 @@ void RoukePayloadController::_handleFrame(const QJsonObject &object, uint16_t pa
     }
     if (source == QStringLiteral("psdk") && heartbeat) _noteTimeSyncPeer(1);
     _scheduleStartupTimeSync();
+    if (photoResult) {
+        _handlePhotoCaptureResult(requestSerial);
+        return;
+    }
     if (tofPush) {
         _tofFreshnessTimer.start();
         _setTofDistance(true, distance.toInt());
@@ -1650,16 +1719,13 @@ void RoukePayloadController::_handleFrame(const QJsonObject &object, uint16_t pa
     }
     if (timeSync) {
         qCDebug(RoukePayloadTraceLog) << "ROUKE_RX cmd time_sync source" << source
-            << "ack" << (object.value(QStringLiteral("type")).toString() == QStringLiteral("ack"))
+            << "ack" << isAck
             << "code" << object.value(QStringLiteral("code")).toInt(-1)
             << "payloadAddress" << payloadAddress << "fragments" << traceFragments;
         _handleTimeSyncAck(object, timeSyncSerials, sourcePort);
         emit stateChanged();
         return;
     }
-    const QString command = object.value(QStringLiteral("cmd")).toString();
-    const bool isAck = object.value(QStringLiteral("type")).toString() == QStringLiteral("ack");
-    const bool accepted = object.value(QStringLiteral("code")).toInt(-1) == 0;
     bool trace = RoukePayloadTraceLog().isDebugEnabled();
     if (trace && command == QStringLiteral("gimbal_speed_ctrl")) {
         trace = !_rxSpeedTraceElapsed.isValid() || _rxSpeedTraceElapsed.hasExpired(1000)
@@ -1743,8 +1809,12 @@ void RoukePayloadController::_handleFrame(const QJsonObject &object, uint16_t pa
     const bool parameterRead = parameter && isParameterRead(*parameter, command, _pendingData);
     const QJsonObject responseData = object.value(QStringLiteral("data")).toObject();
     const bool viewCommand = command == QStringLiteral("lr1_switch_view");
-    if (viewCommand && accepted && responseData.contains(QStringLiteral("view_type"))
-        && responseData.value(QStringLiteral("view_type")) != _pendingData.value(QStringLiteral("view_type"))) {
+    const bool focusModeCommand = command == QStringLiteral("lr1_focus_mode");
+    const auto mismatchesTarget = [&](const QString &field) {
+        return responseData.contains(field) && responseData.value(field) != _pendingData.value(field);
+    };
+    if (accepted && ((viewCommand && mismatchesTarget(QStringLiteral("view_type")))
+                     || (focusModeCommand && mismatchesTarget(QStringLiteral("mode"))))) {
         ++_receiveDiagnostics.unmatchedCommandAcks;
         emit stateChanged();
         return;
@@ -1801,15 +1871,25 @@ void RoukePayloadController::_handleFrame(const QJsonObject &object, uint16_t pa
         && !_recordingStartOutcomeUncertain;
     const bool sameViewRetry = viewCommand && _viewRetryTarget != 0
         && data.value(QStringLiteral("view_type")).toInt() == _viewRetryTarget;
+    // Explicit mode echoes were checked against the request above. An empty
+    // ACK after a timeout can only settle a retry of the same mode.
+    const bool matchingFocusMode = focusModeCommand
+        && (responseData.contains(QStringLiteral("mode"))
+            || (_focusModeRetryTarget >= 0 && data.value(QStringLiteral("mode")).toInt(-1) == _focusModeRetryTarget));
     // A valid read result reports a value even after an earlier request timed
     // out. Without transaction IDs it cannot prove which request produced the
     // report or the outcome of any write. Retain the command's uncertainty for
     // future SET/action ACKs instead of permanently disabling all reads too.
     bool success = accepted && (!_uncertainCommands.contains(command)
-                                || sameDirectionStopRetry || sameViewRetry || validReadReport);
+                                || sameDirectionStopRetry || sameViewRetry || matchingFocusMode || validReadReport);
     if (accepted && !success) {
         if (!parameterRead) _invalidateParameter(command);
-        _lastError = tr("Rouke acknowledged %1 after an earlier timeout or partial send. Without a transaction ID, device state remains unknown until a new endpoint session.").arg(command);
+        if (focusModeCommand) {
+            _focusModeRetryTarget = data.value(QStringLiteral("mode")).toInt(-1);
+            _lastError = tr("Focus mode unconfirmed. Retry the same mode.");
+        } else {
+            _lastError = tr("Rouke acknowledged %1 after an earlier timeout or partial send. Without a transaction ID, device state remains unknown until a new endpoint session.").arg(command);
+        }
     } else if (!accepted) {
         if (recordingCommand && recordingStart && _pendingStartCreatedIntent
             && !_uncertainCommands.contains(command)
@@ -1820,6 +1900,10 @@ void RoukePayloadController::_handleFrame(const QJsonObject &object, uint16_t pa
         _lastError = detail.isEmpty() ? tr("Rouke rejected command %1.").arg(command) : detail;
     } else {
         _lastError.clear();
+        if (focusModeCommand) {
+            _uncertainCommands.remove(command);
+            _focusModeRetryTarget = -1;
+        }
         if (command == QStringLiteral("lr1_record")) {
             _recording = recordingStart;
             _recordingKnown = true;

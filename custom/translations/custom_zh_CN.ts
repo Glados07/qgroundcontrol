@@ -1584,6 +1584,10 @@
 <context>
     <name>UniRcLinkIndicator</name>
     <message>
+        <source>Air link quality</source>
+        <translation>图传质量</translation>
+    </message>
+    <message>
         <source>Air link</source>
         <translation>图传</translation>
     </message>
@@ -1652,6 +1656,18 @@
 </context>
 <context>
     <name>RoukeCameraControl</name>
+    <message>
+        <source>Switch focus mode (AF-S / MF)</source>
+        <translation>切换对焦模式（AF-S / MF）</translation>
+    </message>
+    <message>
+        <source>Save focus value</source>
+        <translation>存储焦距值</translation>
+    </message>
+    <message>
+        <source>Save</source>
+        <translation>存储</translation>
+    </message>
     <message>
         <source>Switch to TOF capture</source>
         <translation>切换为 TOF 触发拍照</translation>
@@ -1743,6 +1759,10 @@
 </context>
 <context>
     <name>RoukePayloadController</name>
+    <message>
+        <source>Focus mode unconfirmed. Retry the same mode.</source>
+        <translation>对焦模式未确认，请重试同一模式。</translation>
+    </message>
     <message>
         <source>Wait for the Rouke payload to respond before switching photo capture mode.</source>
         <translation>等待柔克负载响应后再切换拍照模式。</translation>
@@ -2121,10 +2141,6 @@
         <translation>触发距离阈值</translation>
     </message>
     <message>
-        <source>30–15000 cm</source>
-        <translation>30–15000 cm</translation>
-    </message>
-    <message>
         <source>Waiting for payload…</source>
         <translation>等待载荷确认…</translation>
     </message>
@@ -2173,8 +2189,8 @@
         <translation>0=关闭，1=开启。默认关闭，点击应用后确认。</translation>
     </message>
     <message>
-        <source>Integer: 30–15000 cm</source>
-        <translation>整数范围：30–15000 cm</translation>
+        <source>Index &gt; 20 m</source>
+        <translation>索引 &gt; 20 m</translation>
     </message>
     <message>
         <source>Onboard computer</source>
@@ -2347,6 +2363,46 @@
 <context>
     <name>FlyViewLinkSettings</name>
     <message>
+        <source>Edit endpoint</source>
+        <translation>编辑地址</translation>
+    </message>
+    <message>
+        <source>Disconnect</source>
+        <translation>断开</translation>
+    </message>
+    <message>
+        <source>Cancel connection</source>
+        <translation>取消连接</translation>
+    </message>
+    <message>
+        <source>IP address</source>
+        <translation>IP 地址</translation>
+    </message>
+    <message>
+        <source>Port</source>
+        <translation>端口</translation>
+    </message>
+    <message>
+        <source>Save</source>
+        <translation>保存</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>取消</translation>
+    </message>
+    <message>
+        <source>Invalid IP address or port</source>
+        <translation>IP 地址或端口无效</translation>
+    </message>
+    <message>
+        <source>4G RC rate</source>
+        <translation>4G 遥控帧率</translation>
+    </message>
+    <message>
+        <source>Video quality threshold</source>
+        <translation>图传质量阈值</translation>
+    </message>
+    <message>
         <source>Communication link</source>
         <translation>通信链路</translation>
     </message>
@@ -2392,7 +2448,54 @@
     </message>
 </context>
 <context>
+    <name>WeakSignalPrompt</name>
+    <message>
+        <source>The current link signal is weak. Switch to 4G?</source>
+        <translation>当前通信链路信号较弱，&#10;是否切换至 4G 通信链路？</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>取消</translation>
+    </message>
+    <message>
+        <source>Confirm</source>
+        <translation>确认</translation>
+    </message>
+</context>
+<context>
     <name>FlyViewLinkController</name>
+    <message>
+        <source>Switch failed</source>
+        <translation>切换失败</translation>
+    </message>
+    <message>
+        <source>Connecting to the 4G server</source>
+        <translation>正在连接 4G 服务器</translation>
+    </message>
+    <message>
+        <source>4G connected, waiting for flight controller heartbeat</source>
+        <translation>4G 数传端口已连接，等待飞控心跳</translation>
+    </message>
+    <message>
+        <source>Connecting to Local</source>
+        <translation>正在连接 Local</translation>
+    </message>
+    <message>
+        <source>Waiting for Local flight controller heartbeat</source>
+        <translation>等待 Local 飞控心跳</translation>
+    </message>
+    <message>
+        <source>New link disconnected before the flight controller heartbeat</source>
+        <translation>新链路已断开，未收到飞控心跳</translation>
+    </message>
+    <message>
+        <source>No flight controller heartbeat on the new link within 15 seconds</source>
+        <translation>新链路在 15 秒内未收到飞控心跳</translation>
+    </message>
+    <message>
+        <source>Flight controller identity mismatch on the new link</source>
+        <translation>新链路飞控身份与当前飞控不一致</translation>
+    </message>
     <message>
         <source>Port 14550 is used by another automatic UDP connection</source>
         <translation>其他自动 UDP 链路正在使用端口 14550</translation>

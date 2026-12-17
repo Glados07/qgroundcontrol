@@ -1,8 +1,6 @@
 /****************************************************************************
  *
- * Custom default communication-link installer.
- * Reconciles QGC's standard QSettings representation before LinkManager
- * loads it; LinkManager continues to own connection and persistence.
+ * One-time migration of the previously installed Local UDP profile.
  *
  ****************************************************************************/
 
@@ -12,83 +10,78 @@
 
 #include <QtCore/QLoggingCategory>
 #include <QtCore/QSettings>
-#include <QtCore/QString>
-#include <QtCore/QVariant>
-#include <QtCore/QtGlobal>
 
 Q_LOGGING_CATEGORY(DefaultCommunicationLinkLog, "gcs.custom.communicationlink")
 
 namespace {
 
-const QString kDefaultLinkName = QStringLiteral("local");
-const QString kDefaultHost = QStringLiteral("192.168.144.125");
-constexpr quint16 kDefaultRemotePort = 14550;
+const QString kMigrationKey = QStringLiteral("CustomFlyViewLink/legacyLocalMigrated");
 
-// Use a stable source port by default for Ethernet MAVLink paths whose peer
-// keeps a learned GCS UDP endpoint. This is only the initial value: once the
-// link exists, later user edits are preserved.
-constexpr quint16 kDefaultLocalPort = 14550;
-
-void writeDefaultLink(QSettings& settings, const QString& linkRoot)
+bool isLegacyLocal(QSettings& settings)
 {
-    // count=0 means Link0 is not active, but a stale group can remain after
-    // interrupted persistence. Clear that target slot before installing the
-    // complete default so unknown old keys cannot leak into it.
-    settings.remove(linkRoot);
-    settings.setValue(linkRoot + QStringLiteral("/name"), kDefaultLinkName);
-    settings.setValue(
-        linkRoot + QStringLiteral("/type"),
-        static_cast<int>(LinkConfiguration::TypeUdp));
-    settings.setValue(linkRoot + QStringLiteral("/auto"), false);
-    settings.setValue(linkRoot + QStringLiteral("/high_latency"), false);
-    settings.setValue(linkRoot + QStringLiteral("/port"), kDefaultLocalPort);
-    settings.setValue(linkRoot + QStringLiteral("/hostCount"), 1);
-    settings.setValue(linkRoot + QStringLiteral("/host0"), kDefaultHost);
-    settings.setValue(linkRoot + QStringLiteral("/port0"), kDefaultRemotePort);
+    // The old installer wrote exactly these eight keys in Link0 on an empty list.
+    // INI values may be strings even when originally written as numbers or bools.
+    settings.beginGroup(QStringLiteral("Link0"));
+    const bool match = settings.allKeys().size() == 8
+        && settings.value("name").toString() == QStringLiteral("local")
+        && settings.value("type").toString() == QString::number(LinkConfiguration::TypeUdp)
+        && settings.value("auto").toString() == QStringLiteral("false")
+        && settings.value("high_latency").toString() == QStringLiteral("false")
+        && settings.value("port").toString() == QStringLiteral("14550")
+        && settings.value("hostCount").toString() == QStringLiteral("1")
+        && settings.value("host0").toString() == QStringLiteral("192.168.144.125")
+        && settings.value("port0").toString() == QStringLiteral("14550");
+    settings.endGroup();
+    return match;
+}
+
+void removeFirstLink(QSettings& settings, int count)
+{
+    // Preserve every transport-specific key, including nested groups.
+    settings.remove(QStringLiteral("Link0"));
+    for (int i = 1; i < count; ++i) {
+        const QString source = QStringLiteral("Link%1").arg(i);
+        const QString dest = QStringLiteral("Link%1/").arg(i - 1);
+        settings.beginGroup(source);
+        const auto keys = settings.allKeys();
+        settings.endGroup();
+        for (const auto& key : keys) {
+            settings.setValue(dest + key, settings.value(source + '/' + key));
+        }
+        settings.remove(source);
+    }
+    settings.setValue(QStringLiteral("count"), count - 1);
 }
 
 } // namespace
 
-void DefaultCommunicationLinkInstaller::ensureInstalled()
+void DefaultCommunicationLinkInstaller::removeLegacyDefault()
 {
     QSettings settings;
-    const QString settingsRoot = LinkConfiguration::settingsRoot();
-    const QString countKey = settingsRoot + QStringLiteral("/count");
-    bool countIsValid = false;
-    const int linkCount = settings.value(countKey, 0).toInt(&countIsValid);
-
-    if (!countIsValid) {
-        qCWarning(DefaultCommunicationLinkLog)
-            << "Invalid stored communication-link count; leaving all "
-               "configurations unchanged";
+    if (settings.value(kMigrationKey, false).toBool()) {
         return;
     }
 
-    if (linkCount != 0) {
-        qCDebug(DefaultCommunicationLinkLog)
-            << "Stored communication-link count is non-zero; leaving all "
-               "configurations unchanged. count="
-            << linkCount;
-        return;
+    settings.beginGroup(LinkConfiguration::settingsRoot());
+    const int count = settings.value(QStringLiteral("count"), 0).toInt();
+    if (count > 0 && isLegacyLocal(settings)) {
+        const auto groups = settings.childGroups();
+        bool complete = count <= groups.size();
+        for (int i = 1; complete && i < count; ++i) {
+            complete = groups.contains(QStringLiteral("Link%1").arg(i));
+        }
+        if (complete && settings.status() == QSettings::NoError) {
+            removeFirstLink(settings, count);
+        }
     }
+    settings.endGroup();
 
-    const QString linkRoot = settingsRoot + QStringLiteral("/Link0");
-    writeDefaultLink(settings, linkRoot);
-    settings.setValue(countKey, 1);
-    settings.sync();
-
+    // Mark even a fresh install: a Local profile added by the user later is theirs.
+    if (settings.status() == QSettings::NoError) {
+        settings.setValue(kMigrationKey, true);
+        settings.sync();
+    }
     if (settings.status() != QSettings::NoError) {
-        qCWarning(DefaultCommunicationLinkLog)
-            << "Failed to persist the default communication link";
-        return;
+        qCWarning(DefaultCommunicationLinkLog) << "Could not migrate the saved Local connection";
     }
-
-    qCInfo(DefaultCommunicationLinkLog)
-        << "Installed default UDP communication link"
-        << kDefaultLinkName
-        << "local port" << kDefaultLocalPort
-        << "remote"
-        << QStringLiteral("%1:%2")
-               .arg(kDefaultHost)
-               .arg(kDefaultRemotePort);
 }

@@ -34,6 +34,7 @@
 #include "VideoManager/VideoReceiver/VideoReceiver.h"
 #include "VideoManager/VideoReceiver/GStreamer/A8RtspStreamRecovery.h"
 #include "VideoManager/VideoReceiver/GStreamer/AndroidVideoDecoderRecovery.h"
+#include "VideoManager/VideoReceiver/GStreamer/FpvStreamDiagnostics.h"
 #include "VideoManager/VideoReceiver/GStreamer/AndroidVideoDecoderPolicy.h"
 #include "VideoManager/VideoReceiver/GStreamer/PulledVideoResolutionProbe.h"
 #include "VideoManager/DualVideoManager.h"
@@ -137,9 +138,12 @@ CustomPlugin *CustomPlugin::customInstance()
 
 void CustomPlugin::init()
 {
+#ifdef QGC_GST_STREAMING
+    FpvStreamDiagnostics::logActivation();
+#endif
     _observeNativeRoukeMessages();
-    // Install the missing project default before LinkManager reads settings.
-    DefaultCommunicationLinkInstaller::ensureInstalled();
+    // Migrate the old persisted Local entry before LinkManager loads the list.
+    DefaultCommunicationLinkInstaller::removeLegacyDefault();
 
     const QLocale locale;
     if (locale.name() != QStringLiteral("en_US")) {
@@ -618,6 +622,9 @@ void CustomPlugin::_ensureFlyViewLinkController()
     auto* linkStatus = _uniRcChannelController ? _uniRcChannelController->linkStatus() : nullptr;
     _flyViewLinkController = new FlyViewLinkController(linkStatus, this);
     _uniRcOverrideController = new UniRcOverrideController(this);
+    _uniRcOverrideController->setFrameRateHz(_flyViewLinkController->overrideRateHz());
+    connect(_flyViewLinkController, &FlyViewLinkController::overrideRateHzChanged,
+            _uniRcOverrideController, &UniRcOverrideController::setFrameRateHz);
     connect(_flyViewLinkController, &FlyViewLinkController::overrideRouteAboutToChange,
             _uniRcOverrideController, &UniRcOverrideController::clearRoute);
     connect(_flyViewLinkController, &FlyViewLinkController::stateChanged, this, [this]() {

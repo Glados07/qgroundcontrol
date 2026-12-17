@@ -101,6 +101,12 @@ Item {
     }
     Component.onCompleted: syncCameraToMainView()
 
+    CustomFlightDisplay.WeakSignalPrompt {
+        manager: root._linkController
+        parent: cameraControlDock
+        flightViewVisible: root.visible
+    }
+
     CustomFlightDisplay.FlyViewLinkSettings {
         id: linkSettingsPopup
         manager: root._linkController
@@ -286,13 +292,45 @@ Item {
                     CustomFlightDisplay.CameraControlButton {
                         id: linkPanelToggle
                         objectName: "linkPanelToggle"
-                        height: implicitHeight + 2 * entryColumn.inset
+                        height: implicitHeight + 3 * entryColumn.inset
                         topInset: entryColumn.inset
                         bottomInset: entryColumn.inset
-                        iconName: "gear"
+                        iconName: "communication"
+                        iconColor: root._linkController && root._linkController.connected ? "#187653" : "#63717d"
+                        caption: !root._linkController ? "—"
+                                 : root._linkController.selectedProfile === "cellular" ? "4G" : "Local"
                         text: root._linkSettingsExpanded ? qsTr("Collapse link settings") : qsTr("Expand link settings")
                         checked: root._linkSettingsExpanded
                         enabled: Boolean(root._linkController)
+                        Accessible.name: text + " " + caption
+                        contentItem: Item {
+                            scale: linkPanelToggle.down ? 0.94 : 1
+                            Behavior on scale { NumberAnimation { duration: 90 } }
+                            Column {
+                                anchors.centerIn: parent
+                                width: parent.width
+                                CustomFlightDisplay.CameraControlIcon {
+                                    objectName: "activeLinkIcon"
+                                    anchors.horizontalCenter: parent.horizontalCenter
+                                    width: Math.round(ScreenTools.defaultFontPixelHeight * 1.15)
+                                    height: width
+                                    kind: linkPanelToggle.iconName
+                                    color: linkPanelToggle.iconColor
+                                }
+                                Text {
+                                    objectName: "activeLinkLabel"
+                                    width: parent.width
+                                    horizontalAlignment: Text.AlignHCenter
+                                    text: linkPanelToggle.caption
+                                    font.family: ScreenTools.normalFontFamily
+                                    font.weight: Font.Bold
+                                    font.pixelSize: Math.round(ScreenTools.defaultFontPixelHeight * 0.72)
+                                    fontSizeMode: Text.HorizontalFit
+                                    minimumPixelSize: Math.max(8, Math.round(font.pixelSize * 0.8))
+                                    color: linkPanelToggle.iconColor
+                                }
+                            }
+                        }
                         onClicked: root.toggleLinkSettings()
                     }
                 }

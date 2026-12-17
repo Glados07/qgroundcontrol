@@ -169,6 +169,10 @@ RoukeControlManager::RoukeControlManager(GimbalControlSettings *settings, QObjec
         _notifyRecordingSessionStateChanged();
     });
     connect(&_controller, &RoukePayloadController::tofDistanceChanged, this, &RoukeControlManager::tofDistanceChanged);
+    connect(&_controller, &RoukePayloadController::photoCaptureCompleted, this, &RoukeControlManager::photoCaptureCompleted);
+    connect(&_controller, &RoukePayloadController::commandFinished, this, [this](const QString &command, bool success) {
+        if (success && command == QStringLiteral("lr1_save_focus_value")) emit focusValueSaved();
+    });
     for (Fact *fact : {_settings->roukeEnabled(), _settings->roukeUdpHost(),
                        _settings->roukeUdpPort(), _settings->roukeLocalPort(),
                        _settings->roukePayloadAddress()}) {

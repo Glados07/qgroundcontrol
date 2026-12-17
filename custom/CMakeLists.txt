@@ -3,6 +3,7 @@ message(STATUS "QGC: Adding Custom Plugin")
 set_property(DIRECTORY ${CMAKE_SOURCE_DIR}
     APPEND PROPERTY COMPILE_DEFINITIONS
     QGC_CUSTOM_BUILD
+    QGC_CUSTOM_RTSP_SOURCE_HEADER="VideoManager/VideoReceiver/GStreamer/CustomRtspSource.h"
     CUSTOMHEADER="CustomPlugin.h"
     CUSTOMCLASS=CustomPlugin
 )
@@ -365,6 +366,10 @@ set_source_files_properties(
     src/FlightDisplay/FlyViewLinkSettings.qml
     PROPERTIES QT_RESOURCE_ALIAS FlyViewLinkSettings.qml
 )
+set_source_files_properties(
+    src/FlightDisplay/WeakSignalPrompt.qml
+    PROPERTIES QT_RESOURCE_ALIAS WeakSignalPrompt.qml
+)
 qt_add_qml_module(CustomFlightDisplayModule
     URI Custom.FlightDisplay
     VERSION 1.0
@@ -379,6 +384,7 @@ qt_add_qml_module(CustomFlightDisplayModule
         src/FlightDisplay/CameraControlIcon.qml
         src/FlightDisplay/CameraControlToolTip.qml
         src/FlightDisplay/FlyViewLinkSettings.qml
+        src/FlightDisplay/WeakSignalPrompt.qml
     NO_PLUGIN
 )
 
@@ -448,10 +454,11 @@ set_source_files_properties(
     PROPERTIES HEADER_FILE_ONLY TRUE
 )
 
-# Flight-view profile sockets pin their configured peer and complete failed
-# connection teardown. Keep the native UDP declarations/moc for all links.
+# Flight-view links use a fixed UDP peer and a cancellable cellular TCP handshake.
+# Both transports use the native declarations and moc.
 set_source_files_properties(
     "${CMAKE_SOURCE_DIR}/src/Comms/UDPLink.cc"
+    "${CMAKE_SOURCE_DIR}/src/Comms/TCPLink.cc"
     DIRECTORY "${CMAKE_SOURCE_DIR}"
     PROPERTIES HEADER_FILE_ONLY TRUE
 )
@@ -619,6 +626,17 @@ if(QGC_BUILD_TESTING AND NOT ANDROID AND NOT IOS)
         USES_TERMINAL
     )
 
+    qt_add_executable(DefaultCommunicationLinkInstallerTest
+        test/Comms/DefaultCommunicationLinkInstallerTest.cc
+        src/Comms/DefaultCommunicationLinkInstaller.cc
+    )
+    target_include_directories(DefaultCommunicationLinkInstallerTest PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/Comms
+        ${CMAKE_SOURCE_DIR}/src/Comms
+    )
+    target_link_libraries(DefaultCommunicationLinkInstallerTest PRIVATE Qt6::Core Qt6::Test)
+    add_test(NAME DefaultCommunicationLinkInstallerTest COMMAND $<TARGET_FILE:DefaultCommunicationLinkInstallerTest>)
+
     qt_add_executable(FlyViewLinkControllerTest
         test/Comms/FlyViewLinkControllerTest.cc
         test/Comms/LinkProfileStubs/TestDoubles.h
@@ -654,10 +672,30 @@ if(QGC_BUILD_TESTING AND NOT ANDROID AND NOT IOS)
     )
     target_link_libraries(UDPFixedPeerTest PRIVATE Qt6::Core Qt6::Network Qt6::Test)
     add_test(NAME UDPFixedPeerTest COMMAND $<TARGET_FILE:UDPFixedPeerTest>)
+
+    qt_add_executable(TCPHandshakeTest
+        test/Comms/TCPHandshakeTest.cc
+        test/Comms/UDPStubs/TransportBases.cc
+        src/Comms/TCPLink.cc
+        ${CMAKE_SOURCE_DIR}/src/Comms/TCPLink.h
+        ${CMAKE_SOURCE_DIR}/src/Comms/LinkConfiguration.h
+        ${CMAKE_SOURCE_DIR}/src/Comms/LinkInterface.h
+    )
+    target_include_directories(TCPHandshakeTest BEFORE PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/test/Comms/UDPStubs
+        ${CMAKE_SOURCE_DIR}/src/Comms
+    )
+    target_precompile_headers(TCPHandshakeTest PRIVATE
+        <memory> <limits> <QtCore/QSet> <QtCore/QElapsedTimer>
+    )
+    target_link_libraries(TCPHandshakeTest PRIVATE Qt6::Core Qt6::Network Qt6::Test)
+    add_test(NAME TCPHandshakeTest COMMAND $<TARGET_FILE:TCPHandshakeTest>)
     add_custom_target(check_flyview_link
+        COMMAND $<TARGET_FILE:DefaultCommunicationLinkInstallerTest>
         COMMAND $<TARGET_FILE:FlyViewLinkControllerTest>
         COMMAND $<TARGET_FILE:UDPFixedPeerTest>
-        DEPENDS FlyViewLinkControllerTest UDPFixedPeerTest
+        COMMAND $<TARGET_FILE:TCPHandshakeTest>
+        DEPENDS DefaultCommunicationLinkInstallerTest FlyViewLinkControllerTest UDPFixedPeerTest TCPHandshakeTest
         USES_TERMINAL
     )
 
@@ -701,10 +739,12 @@ if(QGC_BUILD_TESTING AND NOT ANDROID AND NOT IOS)
     )
     qt_add_executable(A8RtspRecoveryPolicyTest
         test/VideoManager/VideoReceiver/GStreamer/A8RtspRecoveryPolicyTest.cc
+        src/VideoManager/FpvRtspProfile.h
         src/VideoManager/VideoReceiver/GStreamer/A8RtspRecoveryPolicy.cc
         src/VideoManager/VideoReceiver/GStreamer/A8RtspRecoveryPolicy.h
     )
     target_include_directories(A8RtspRecoveryPolicyTest PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/VideoManager
         ${CMAKE_CURRENT_SOURCE_DIR}/src/VideoManager/VideoReceiver/GStreamer
     )
     target_link_libraries(A8RtspRecoveryPolicyTest PRIVATE Qt6::Core Qt6::Test)
@@ -715,6 +755,15 @@ if(QGC_BUILD_TESTING AND NOT ANDROID AND NOT IOS)
         WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
         USES_TERMINAL
     )
+    qt_add_executable(FpvAccessUnitStatsTest
+        test/VideoManager/VideoReceiver/GStreamer/FpvAccessUnitStatsTest.cc
+        src/VideoManager/VideoReceiver/GStreamer/FpvAccessUnitStats.h
+    )
+    target_include_directories(FpvAccessUnitStatsTest PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/VideoManager/VideoReceiver/GStreamer
+    )
+    target_link_libraries(FpvAccessUnitStatsTest PRIVATE Qt6::Core Qt6::Test)
+    add_test(NAME FpvAccessUnitStatsTest COMMAND $<TARGET_FILE:FpvAccessUnitStatsTest>)
     qt_add_executable(SiyiProtocolTest
         test/Gimbal/SiyiProtocolTest.cc
         src/Gimbal/A8MiniSdkPollPolicy.h

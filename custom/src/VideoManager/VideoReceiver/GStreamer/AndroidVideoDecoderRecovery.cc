@@ -34,6 +34,11 @@ bool isRtspUri(const QString &uri)
         || scheme.compare(QStringLiteral("rtsps"), Qt::CaseInsensitive) == 0;
 }
 
+QString diagnosticUri(const QString &uri)
+{
+    return QUrl(uri).toString(QUrl::RemoveUserInfo | QUrl::RemoveQuery | QUrl::RemoveFragment);
+}
+
 bool isAdapterFactoryForRoute(VideoReceiver *receiver,
                               const QString &uri,
                               const QString &factory)
@@ -177,6 +182,15 @@ AndroidVideoDecoderRecovery::AndroidVideoDecoderRecovery(
                 if (!_receiver || !_startAccepted || _stopping) {
                     return;
                 }
+                if (isRtspUri(_activeUri)) {
+                    qCDebug(AndroidVideoDecoderRecoveryLog)
+                        << "RTSP_PIPELINE_TIMEOUT" << "uri" << diagnosticUri(_activeUri)
+                        << "generation" << _activeGeneration << "streaming" << _streaming
+                        << "sourceFrameReceived" << _sourceFrameReceived
+                        << "factory" << _selectedDecoderFactory
+                        << "decoderFrameReceived" << _decoderFrameReceived
+                        << "sinkFrameReceived" << _sinkFrameReceived;
+                }
                 // The core has already queued its stop. Freeze only the next
                 // packetization here; do not race it with another stop or
                 // infer a decoder failure from an unknown/no-data stream.
@@ -211,6 +225,11 @@ void AndroidVideoDecoderRecovery::_handleGenerationStarted(
     _firstFrameTimer.stop();
     _activeUri = uri;
     _activeGeneration = generation;
+    if (isRtspUri(uri)) {
+        qCDebug(AndroidVideoDecoderRecoveryLog)
+            << "RTSP_PIPELINE_START" << "uri" << diagnosticUri(uri)
+            << "generation" << generation;
+    }
     _videoCodec = static_cast<int>(VideoReceiver::VIDEO_CODEC_UNKNOWN);
     _startAccepted = false;
     _decodingRequested = false;
@@ -229,6 +248,11 @@ void AndroidVideoDecoderRecovery::_handleStartComplete(int status)
     _startAccepted = status == VideoReceiver::STATUS_OK
         || status == VideoReceiver::STATUS_INVALID_STATE;
     if (!_startAccepted) {
+        if (isRtspUri(_activeUri)) {
+            qCDebug(AndroidVideoDecoderRecoveryLog)
+                << "RTSP_PIPELINE_START_FAILED" << "uri" << diagnosticUri(_activeUri)
+                << "generation" << _activeGeneration << "status" << status;
+        }
         _firstFrameTimer.stop();
         _activeUri.clear();
         _activeGeneration = 0;

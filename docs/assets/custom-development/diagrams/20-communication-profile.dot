@@ -1,39 +1,116 @@
 // Editable source for 20-communication-profile.svg
 // Render with Graphviz: dot -Tsvg 20-communication-profile.dot -o 20-communication-profile.svg
 digraph Diagram {
-graph [rankdir=TB, bgcolor="white", splines=ortho, nodesep=0.38, ranksep=0.58, pad=0.18, compound=true, outputorder=edgesfirst, fontname="Microsoft YaHei", fontsize=18, forcelabels=true];
-node [shape=plain, fontname="Microsoft YaHei", fontcolor="#111111", color="#111111"];
-edge [color="#171717", penwidth=1, arrowsize=0.55, fontname="Microsoft YaHei", fontsize=12, fontcolor="#111111"];
-subgraph cluster_system {
-graph [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2" WIDTH="246"><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="18"><B>通信方案自动切换与连接建立</B></FONT></TD></TR></TABLE>>, labelloc=t, labeljust=l, style="dashed", color="#111111", penwidth=1.8, margin=20];
-subgraph cluster_release {
-graph [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2" WIDTH="188"><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="16"><B>方案选择与当前链路释放</B></FONT></TD></TR></TABLE>>, labelloc=t, labeljust=l, style="dashed", color="#555555", penwidth=1, fontsize=16, margin=16];
-A [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="121" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="119" CELLPADDING="7"><FONT POINT-SIZE="16"><B>选择通信方案</B></FONT></TD></TR><HR/><TR><TD WIDTH="119" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">选择 local 或 4G</FONT></TD></TR></TABLE>>];
-B [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="179" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="177" CELLPADDING="7"><FONT POINT-SIZE="16"><B>释放遥控覆盖</B></FONT></TD></TR><HR/><TR><TD WIDTH="177" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">释放旧路由的 RC override</FONT></TD></TR></TABLE>>];
-C [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="154" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="152" CELLPADDING="7"><FONT POINT-SIZE="16"><B>关闭当前连接</B></FONT></TD></TR><HR/><TR><TD WIDTH="152" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">关闭匹配方案的旧链路</FONT></TD></TR></TABLE>>];
-D [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="191" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="189" CELLPADDING="7"><FONT POINT-SIZE="16"><B>确认连接已移除</B></FONT></TD></TR><HR/><TR><TD WIDTH="189" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">等待 LinkManager 完成断开</FONT></TD></TR></TABLE>>];
-{rank=same; A; B; C; D;}
-}
-subgraph cluster_connect {
-graph [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2" WIDTH="172"><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="16"><B>视频配置与新链路创建</B></FONT></TD></TR></TABLE>>, labelloc=t, labeljust=l, style="dashed", color="#555555", penwidth=1, fontsize=16, margin=16];
-E [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="154" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="152" CELLPADDING="7"><FONT POINT-SIZE="16"><B>同步第一路视频</B></FONT></TD></TR><HR/><TR><TD WIDTH="152" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">写入第一路 RTSP Fact</FONT></TD></TR></TABLE>>];
-F [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="164" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="162" CELLPADDING="7"><FONT POINT-SIZE="16"><B>创建目标连接</B></FONT></TD></TR><HR/><TR><TD WIDTH="162" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">创建所选 UDP 动态连接</FONT></TD></TR></TABLE>>];
-{rank=same; E; F;}
-}
-subgraph cluster_identity {
-graph [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2" WIDTH="188"><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="16"><B>飞控身份确认与路由生效</B></FONT></TD></TR></TABLE>>, labelloc=t, labeljust=l, style="dashed", color="#555555", penwidth=1, fontsize=16, margin=16];
-G [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="206" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="204" CELLPADDING="7"><FONT POINT-SIZE="16"><B>接收飞控心跳</B></FONT></TD></TR><HR/><TR><TD WIDTH="204" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">等待飞控 HEARTBEAT（ID 0）</FONT></TD></TR></TABLE>>];
-H [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="165" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="163" CELLPADDING="7"><FONT POINT-SIZE="16"><B>记录飞控身份</B></FONT></TD></TR><HR/><TR><TD WIDTH="163" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">记录 SYSID 和 COMPID</FONT></TD></TR></TABLE>>];
-I [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" WIDTH="192" COLOR="#111111" BGCOLOR="white"><TR><TD WIDTH="190" CELLPADDING="7"><FONT POINT-SIZE="16"><B>启用通信与遥控路由</B></FONT></TD></TR><HR/><TR><TD WIDTH="190" ALIGN="CENTER" CELLPADDING="7"><FONT POINT-SIZE="13">更新通信状态及 4G 遥控路由</FONT></TD></TR></TABLE>>];
-{rank=same; G; H; I;}
-}
-}
-A -> B;
-B -> C;
-C -> D;
-D -> E;
-E -> F;
-F -> G;
-G -> H;
-H -> I;
+  graph [rankdir=TB, bgcolor="white", splines=ortho, nodesep=0.36, ranksep=0.40, pad=0.16,
+         outputorder=edgesfirst, fontname="Microsoft YaHei", fontsize=18];
+  node [shape=plain, fontname="Microsoft YaHei", fontcolor="#111111", color="#111111"];
+  edge [color="#171717", penwidth=1, arrowsize=0.65];
+
+  subgraph cluster_system {
+    graph [label=<<B>Local 与 4G 双向切换及数传断开</B>>, labelloc=t, labeljust=l,
+           style="dashed", color="#111111", penwidth=1.8, margin=18];
+
+    Prompt [label=<
+      <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="7" WIDTH="356" COLOR="#111111" BGCOLOR="white">
+        <TR><TD WIDTH="354"><FONT POINT-SIZE="17"><B>Local 弱信号提示</B></FONT></TD></TR>
+        <HR/>
+        <TR><TD WIDTH="354"><FONT POINT-SIZE="15">UniRC 0x44 图传质量 ≤ 阈值（默认 4）<BR/>右上角询问是否切换至 4G</FONT></TD></TR>
+      </TABLE>
+    >];
+
+    Actions [label=<
+      <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="7" WIDTH="356" COLOR="#111111" BGCOLOR="white">
+        <TR><TD WIDTH="354"><FONT POINT-SIZE="17"><B>右侧通信设置</B></FONT></TD></TR>
+        <HR/>
+        <TR><TD WIDTH="354"><FONT POINT-SIZE="15">Local 使用 UDP，4G 使用 TCP<BR/>每条链路均有独立的断开按钮</FONT></TD></TR>
+      </TABLE>
+    >];
+
+    Dismiss [label=<
+      <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="7" WIDTH="165" COLOR="#111111" BGCOLOR="white">
+        <TR><TD WIDTH="163"><FONT POINT-SIZE="17"><B>点击“取消”</B></FONT></TD></TR>
+        <HR/>
+        <TR><TD WIDTH="163"><FONT POINT-SIZE="15">继续使用 Local<BR/>保持两路视频</FONT></TD></TR>
+      </TABLE>
+    >];
+
+    Accept [label=<
+      <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="7" WIDTH="165" COLOR="#111111" BGCOLOR="white">
+        <TR><TD WIDTH="163"><FONT POINT-SIZE="17"><B>点击“确认”</B></FONT></TD></TR>
+        <HR/>
+        <TR><TD WIDTH="163"><FONT POINT-SIZE="15">开始连接 4G<BR/>保留 Local 数传</FONT></TD></TR>
+      </TABLE>
+    >];
+
+    Manual [label=<
+      <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="7" WIDTH="165" COLOR="#111111" BGCOLOR="white">
+        <TR><TD WIDTH="163"><FONT POINT-SIZE="17"><B>点击目标链路</B></FONT></TD></TR>
+        <HR/>
+        <TR><TD WIDTH="163"><FONT POINT-SIZE="15">从 4G 切至 Local<BR/>或从 Local 切至 4G</FONT></TD></TR>
+      </TABLE>
+    >];
+
+    Disconnect [label=<
+      <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="7" WIDTH="165" COLOR="#111111" BGCOLOR="white">
+        <TR><TD WIDTH="163"><FONT POINT-SIZE="17"><B>断开当前链路</B></FONT></TD></TR>
+        <HR/>
+        <TR><TD WIDTH="163"><FONT POINT-SIZE="15">仅断开当前数传<BR/>保持两路视频</FONT></TD></TR>
+      </TABLE>
+    >];
+
+    Candidate [label=<
+      <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="7" WIDTH="540" COLOR="#111111" BGCOLOR="white">
+        <TR><TD WIDTH="538"><FONT POINT-SIZE="17"><B>建立新数传连接，保持原数传和两路视频</B></FONT></TD></TR>
+        <HR/>
+        <TR><TD WIDTH="538"><FONT POINT-SIZE="15">等待新链路收到目标飞控的 HEARTBEAT（ID 0）<BR/>总等待上限 15 s，含 4G TCP 握手时间（最长 5 s）</FONT></TD></TR>
+      </TABLE>
+    >];
+
+    Failure [label=<
+      <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="7" WIDTH="356" COLOR="#111111" BGCOLOR="white">
+        <TR><TD WIDTH="354"><FONT POINT-SIZE="17"><B>取消切换或验证失败</B></FONT></TD></TR>
+        <HR/>
+        <TR><TD WIDTH="354"><FONT POINT-SIZE="15">点击新链路的断开按钮、连接出错、<BR/>心跳超时或飞控 SYSID 不匹配</FONT></TD></TR>
+      </TABLE>
+    >];
+
+    Confirm [label=<
+      <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="7" WIDTH="356" COLOR="#111111" BGCOLOR="white">
+        <TR><TD WIDTH="354"><FONT POINT-SIZE="17"><B>收到有效心跳且飞控身份匹配</B></FONT></TD></TR>
+        <HR/>
+        <TR><TD WIDTH="354"><FONT POINT-SIZE="15">启用已验证的新数传链路<BR/>断开原数传链路</FONT></TD></TR>
+      </TABLE>
+    >];
+
+    Keep [label=<
+      <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="7" WIDTH="356" COLOR="#111111" BGCOLOR="white">
+        <TR><TD WIDTH="354"><FONT POINT-SIZE="17"><B>保留原链路</B></FONT></TD></TR>
+        <HR/>
+        <TR><TD WIDTH="354"><FONT POINT-SIZE="15">关闭本次建立的候选连接<BR/>原数传继续收发<BR/>两路视频地址保持不变</FONT></TD></TR>
+      </TABLE>
+    >];
+
+    Forward [label=<
+      <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="7" WIDTH="356" COLOR="#111111" BGCOLOR="white">
+        <TR><TD WIDTH="354"><FONT POINT-SIZE="17"><B>切换 A8 Mini 第一路 RTSP 地址</B></FONT></TD></TR>
+        <HR/>
+        <TR><TD WIDTH="354"><FONT POINT-SIZE="15">Local  ·  rtsp://192.168.144.25:8554/main.264<BR/>4G  ·  rtsp://119.45.168.211:52154/main.264<BR/>第二路视频地址保持不变</FONT></TD></TR>
+      </TABLE>
+    >];
+    { rank=same; Prompt; Actions; }
+    { rank=same; Dismiss; Accept; Manual; Disconnect; }
+    { rank=same; Failure; Confirm; }
+    { rank=same; Keep; Forward; }
+  }
+
+  Prompt -> Dismiss;
+  Prompt -> Accept;
+  Actions -> Manual;
+  Actions -> Disconnect;
+  Accept -> Candidate;
+  Manual -> Candidate;
+  Candidate -> Failure;
+  Candidate -> Confirm;
+  Failure -> Keep;
+  Confirm -> Forward;
 }

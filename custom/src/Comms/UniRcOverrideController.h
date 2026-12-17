@@ -17,6 +17,7 @@ public:
     explicit UniRcOverrideController(QObject *parent = nullptr);
     ~UniRcOverrideController() override;
     bool forwarding() const { return _forwarding; }
+    void setFrameRateHz(int hz);
     void setRoute(SharedLinkInterfacePtr link, int targetSystem, int targetComponent, bool enabled);
 
 public slots:

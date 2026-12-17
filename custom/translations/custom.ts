@@ -1574,6 +1574,18 @@
 <context>
     <name>RoukeCameraControl</name>
     <message>
+        <source>Switch focus mode (AF-S / MF)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Save focus value</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Save</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Switch to TOF capture</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1664,6 +1676,10 @@
 </context>
 <context>
     <name>RoukePayloadController</name>
+    <message>
+        <source>Focus mode unconfirmed. Retry the same mode.</source>
+        <translation type="unfinished"></translation>
+    </message>
     <message>
         <source>Wait for the Rouke payload to respond before switching photo capture mode.</source>
         <translation type="unfinished"></translation>
@@ -2034,10 +2050,6 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>30–15000 cm</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Waiting for payload…</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2090,7 +2102,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Integer: 30–15000 cm</source>
+        <source>Index &gt; 20 m</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

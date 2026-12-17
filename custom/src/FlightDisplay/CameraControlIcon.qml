@@ -58,6 +58,14 @@ Canvas {
             c.moveTo(3.5,16); c.lineTo(3.5,18.5); c.quadraticCurveTo(3.5,20.5,5.5,20.5); c.lineTo(8,20.5)
             c.moveTo(16,20.5); c.lineTo(18.5,20.5); c.quadraticCurveTo(20.5,20.5,20.5,18.5); c.lineTo(20.5,16); c.stroke()
             circle(12,12,3.35,false); break
+        case "saveFocus":
+            c.beginPath(); c.moveTo(5,3.5); c.lineTo(16.4,3.5)
+            c.lineTo(20.5,7.6); c.lineTo(20.5,19)
+            c.quadraticCurveTo(20.5,20.5,19,20.5); c.lineTo(5,20.5)
+            c.quadraticCurveTo(3.5,20.5,3.5,19); c.lineTo(3.5,5)
+            c.quadraticCurveTo(3.5,3.5,5,3.5); c.closePath(); c.stroke()
+            path([[7.5,3.5],[7.5,8.2],[15.5,8.2],[15.5,3.5]],false,false)
+            circle(12,14.5,2.9,false); break
         case "center":
             circle(12,12,6.2,false); circle(12,12,1.5,true)
             path([[12,2.8],[12,5.8]],false,false); path([[12,18.2],[12,21.2]],false,false)

@@ -18,7 +18,10 @@ Rectangle {
     property int minimum: 0
     property int maximum: 2147483647
     property var options: []
-    property var defaultOptionValue: undefined
+    // Bounds, presets, drafts and ACK values use the protocol's integer units.
+    property var defaultValue: undefined
+    property int decimalPlaces: 0
+    readonly property int valueScale: Math.pow(10, decimalPlaces)
     property bool readable: false
     property bool showReadSupportHint: true
     // Some commands report a physical value but accept a separate setting code.
@@ -69,9 +72,12 @@ Rectangle {
     readonly property bool canControl: Boolean(manager && manager.enabled && manager.sdkResponding
                                                && manager.controlAvailable && !busy)
     readonly property bool hasOptions: options.length > 0
-    readonly property var draftValue: hasOptions
-                                     ? optionDraftValue
-                                     : (numeric.text.length && numeric.acceptableInput ? Number(numeric.text) : undefined)
+    readonly property var draftValue: {
+        if (hasOptions) return optionDraftValue
+        if (!numeric.text.length || !numeric.acceptableInput) return undefined
+        const value = Number(numeric.text)
+        return decimalPlaces ? Math.round(value * valueScale) : value
+    }
     readonly property bool valid: draftValue !== undefined && isFinite(draftValue)
                                  && Math.floor(draftValue) === draftValue
                                  && draftValue >= minimum && draftValue <= maximum
@@ -104,8 +110,8 @@ Rectangle {
     color: "transparent"
 
     CameraControlFont { id: controlFont }
-    TextMetrics { id: numericMetrics; font: numeric.font; text: String(root.maximum) }
-    TextMetrics { id: minimumMetrics; font: numeric.font; text: String(root.minimum) }
+    TextMetrics { id: numericMetrics; font: numeric.font; text: (root.maximum / root.valueScale).toFixed(root.decimalPlaces) }
+    TextMetrics { id: minimumMetrics; font: numeric.font; text: (root.minimum / root.valueScale).toFixed(root.decimalPlaces) }
     FontMetrics { id: optionMetrics; font: choices.font }
     component EditorSurface: Rectangle {
         property bool controlEnabled: true
@@ -133,7 +139,7 @@ Rectangle {
         for (let i = 0; i < options.length; ++i) {
             if (options[i].value === Number(value)) return String(value) + " · " + options[i].text
         }
-        return String(value) + (unit.length ? " " + unit : "")
+        return String(value / valueScale) + (unit.length ? " " + unit : "")
     }
     function syncDraft() {
         if (!syncReportedValueToDraft) return
@@ -143,9 +149,9 @@ Rectangle {
             if (!known || draftValue !== confirmedValue || verifying || verificationFailed) return
             dirty = false
         }
-        const value = known ? confirmedValue : undefined
-        numeric.text = value === undefined ? "" : String(value)
-        optionDraftValue = known ? value : defaultOptionValue
+        const value = known ? confirmedValue : defaultValue
+        numeric.text = value === undefined ? "" : String(value / valueScale)
+        optionDraftValue = value
         syncOptionSelection()
     }
     function syncOptionSelection() {
@@ -157,6 +163,12 @@ Rectangle {
     function editDraft() {
         dirty = true
         appliedValue = undefined
+    }
+    function resetToConfirmedValue() {
+        dirty = false
+        awaitingApply = false
+        appliedValue = undefined
+        syncDraft()
     }
     function applyDraft() {
         submittedValue = draftValue
@@ -270,8 +282,17 @@ Rectangle {
                         font.pointSize: ScreenTools.smallFontPointSize
                         font.weight: Font.Medium
                     }
-                    inputMethodHints: Qt.ImhDigitsOnly
-                    validator: IntValidator { bottom: root.minimum; top: root.maximum }
+                    inputMethodHints: root.decimalPlaces ? Qt.ImhFormattedNumbersOnly : Qt.ImhDigitsOnly
+                    validator: root.decimalPlaces ? decimalValidator : integerValidator
+                    IntValidator { id: integerValidator; bottom: root.minimum; top: root.maximum }
+                    DoubleValidator {
+                        id: decimalValidator
+                        locale: "C"
+                        notation: DoubleValidator.StandardNotation
+                        bottom: root.minimum / root.valueScale
+                        top: root.maximum / root.valueScale
+                        decimals: root.decimalPlaces
+                    }
                     onTextEdited: root.editDraft()
                     background: EditorSurface {
                         controlEnabled: numeric.enabled

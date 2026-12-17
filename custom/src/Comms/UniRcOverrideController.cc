@@ -13,7 +13,7 @@ Q_LOGGING_CATEGORY(UniRcOverrideLog, "gcs.custom.communicationlink.rcoverride")
 UniRcOverrideController::UniRcOverrideController(QObject *parent) : QObject(parent)
 {
     _clock.start();
-    _timer.setInterval(UniRcOverridePolicy::PeriodMs);
+    _timer.setSingleShot(true);
     _timer.setTimerType(Qt::PreciseTimer);
     connect(&_timer, &QTimer::timeout, this, &UniRcOverrideController::_tick);
     if (auto *app = qobject_cast<QGuiApplication *>(QCoreApplication::instance())) {
@@ -23,6 +23,13 @@ UniRcOverrideController::UniRcOverrideController(QObject *parent) : QObject(pare
 }
 
 UniRcOverrideController::~UniRcOverrideController() { shutdown(); }
+
+void UniRcOverrideController::setFrameRateHz(int hz)
+{
+    if (!_policy.setFrameRateHz(hz)) return;
+    qCInfo(UniRcOverrideLog) << "RC_OVERRIDE frame rate Hz" << hz;
+    if (_routeEnabled) _tick();
+}
 
 void UniRcOverrideController::setRoute(SharedLinkInterfacePtr link, int targetSystem, int targetComponent, bool enabled)
 {
@@ -38,8 +45,8 @@ void UniRcOverrideController::setRoute(SharedLinkInterfacePtr link, int targetSy
     _routeEnabled = true;
     _policy.setEnabled(_applicationActive);
     _disconnectedConnection = connect(_link.get(), &LinkInterface::disconnected, this, &UniRcOverrideController::clearRoute);
-    _timer.start();
-    qCInfo(UniRcOverrideLog) << "RC_OVERRIDE route enabled target" << _targetSystem << _targetComponent;
+    qCInfo(UniRcOverrideLog) << "RC_OVERRIDE route enabled target" << _targetSystem << _targetComponent
+                           << "periodMs" << _policy.periodMs();
 }
 
 void UniRcOverrideController::clearRoute()
@@ -97,13 +104,18 @@ void UniRcOverrideController::_tick()
 {
     if (!_link || !_link->isConnected()) _policy.setEnabled(false);
     const auto action = _policy.poll(_clock.elapsed());
-    if (action == UniRcOverridePolicy::Action::None) return;
-    const bool release = action == UniRcOverridePolicy::Action::Release;
-    const bool sent = _send(release);
-    _setForwarding(!release && sent);
-    if (!sent) {
-        _policy.invalidate();
+    if (action != UniRcOverridePolicy::Action::None) {
+        const bool release = action == UniRcOverridePolicy::Action::Release;
+        const bool sent = _send(release);
+        _setForwarding(!release && sent);
+        if (!sent) _policy.invalidate();
     }
+
+    // At 5 Hz freshness can expire before the next frame. At 50 Hz we can
+    // send the latest valid sample again between 20 Hz SDK reports.
+    const int delayMs = _policy.nextWakeupMs(_clock.elapsed());
+    if (delayMs > 0) _timer.start(delayMs);
+    else _timer.stop();
 }
 
 bool UniRcOverrideController::_send(bool release)

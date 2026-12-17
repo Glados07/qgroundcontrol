@@ -19,6 +19,7 @@
         <!-- 只注册有二次开发差异的 QML；其余类型继续使用 QGC 原生模块。 -->
         <file alias="QGroundControl/Controls/FlyViewToolBar.qml">src/QmlControls/FlyViewToolBar.qml</file>
         <file alias="QGroundControl/Controls/FlyViewToolBarIndicators.qml">src/QmlControls/FlyViewToolBarIndicators.qml</file>
+        <file alias="QGroundControl/Controls/MainStatusIndicator.qml">src/QmlControls/MainStatusIndicator.qml</file>
         <file alias="QGroundControl/Toolbar/FuelStatusIndicator.qml">src/UI/toolbar/FuelStatusIndicator.qml</file>
         <file alias="QGroundControl/Toolbar/PowerSystemIndicator.qml">src/UI/toolbar/PowerSystemIndicator.qml</file>
         <file alias="QGroundControl/Toolbar/UniRcLinkIndicator.qml">src/UI/toolbar/UniRcLinkIndicator.qml</file>
@@ -44,6 +45,7 @@
         <file alias="QGroundControl/FlightDisplay/FlyViewToolStripActionList.qml">src/FlightDisplay/FlyViewToolStripActionList.qml</file>
         <file alias="QGroundControl/FlightDisplay/FlyViewTopRightColumnLayout.qml">src/FlightDisplay/FlyViewTopRightColumnLayout.qml</file>
         <file alias="QGroundControl/FlightDisplay/FlyViewLinkSettings.qml">src/FlightDisplay/FlyViewLinkSettings.qml</file>
+        <file alias="QGroundControl/FlightDisplay/WeakSignalPrompt.qml">src/FlightDisplay/WeakSignalPrompt.qml</file>
         <file alias="QGroundControl/FlightDisplay/GimbalCameraControl.qml">src/FlightDisplay/GimbalCameraControl.qml</file>
         <file alias="QGroundControl/FlightDisplay/CameraControlIcon.qml">src/FlightDisplay/CameraControlIcon.qml</file>
         <file alias="QGroundControl/FlightDisplay/CameraControlButton.qml">src/FlightDisplay/CameraControlButton.qml</file>

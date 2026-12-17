@@ -31,6 +31,7 @@ class RoukeControlManager : public QObject
     Q_PROPERTY(bool photoCommandPending READ photoCommandPending NOTIFY stateChanged)
     Q_PROPERTY(int viewType READ viewType NOTIFY stateChanged)
     Q_PROPERTY(bool viewKnown READ viewKnown NOTIFY stateChanged)
+    Q_PROPERTY(int focusMode READ focusMode NOTIFY stateChanged)
     Q_PROPERTY(int photoCount READ photoCount NOTIFY stateChanged)
     Q_PROPERTY(int discoveredPayloadAddress READ discoveredPayloadAddress NOTIFY stateChanged)
     Q_PROPERTY(QString lastError READ lastError NOTIFY stateChanged)
@@ -70,6 +71,7 @@ public:
     bool photoCommandPending() const { return _controller.pendingCommand() == QStringLiteral("lr1_take_photo"); }
     int viewType() const { return _controller.viewType(); }
     bool viewKnown() const { return _controller.viewKnown(); }
+    int focusMode() const { return _controller.focusMode(); }
     int photoCount() const { return _controller.photoCount(); }
     int discoveredPayloadAddress() const { return _controller.discoveredPayloadAddress(); }
     QString lastError() const { return _controller.lastError(); }
@@ -100,7 +102,9 @@ public:
     Q_INVOKABLE bool toggleVideoRecording() { return toggleRecording(); }
     Q_INVOKABLE bool switchView() { return _controller.switchView(); }
     Q_INVOKABLE bool setView(int viewType) { return _controller.setView(viewType); }
+    Q_INVOKABLE bool toggleFocusMode() { return _controller.toggleFocusMode(); }
     Q_INVOKABLE bool autoFocus() { return _controller.autoFocus(); }
+    Q_INVOKABLE bool saveFocusValue() { return _controller.saveFocusValue(); }
     Q_INVOKABLE bool setCameraParameter(const QString &key, const QVariant &value)
         { return _controller.setCameraParameter(key, value); }
     Q_INVOKABLE bool setPhotoCaptureMode(bool tofEnabled)
@@ -128,7 +132,9 @@ public:
 signals:
     void enabledChanged();
     void stateChanged();
+    void focusValueSaved();
     void tofDistanceChanged();
+    void photoCaptureCompleted();
     void localMediaStorageEnabledChanged();
     void localRecordingStateChanged();
     void recordingSessionStateChanged();

@@ -15,6 +15,7 @@ QtControls.Popup {
     property Item boundsItem
     property Item toggleItem
     property int selectedPage: 0
+    property string editingProfile: ""
     readonly property Item viewportItem: QtControls.Overlay.overlay
     property point anchorPosition: Qt.point(0, 0)
     property point parentOrigin: Qt.point(0, 0)
@@ -26,7 +27,7 @@ QtControls.Popup {
         ScreenTools.isMobile ? ScreenTools.minTouchPixels * 0.75 : 0)
     readonly property bool iconOnlyNavigation: (viewportItem && viewportItem.width < ScreenTools.defaultFontPixelWidth * 42)
                                                || availableBounds.height < unit * 9
-    readonly property bool compactHeight: availableBounds.height < unit * 12
+    readonly property bool compactHeight: availableBounds.height < unit * 16.5
     readonly property real railSpace: Math.max(0, anchorPosition.x - inset * 2)
     readonly property real navigationWidth: iconOnlyNavigation
         ? Math.max(unit * 1.8, ScreenTools.isMobile ? ScreenTools.minTouchPixels : 0)
@@ -38,6 +39,10 @@ QtControls.Popup {
     readonly property color divider: "#dce4e9"
     readonly property color outline: "#cbd6de"
     readonly property bool switching: Boolean(manager && manager.switching)
+    readonly property string pendingProfile: manager ? manager.pendingProfile : ""
+    readonly property color linkStatusColor: manager && manager.switchFailed ? "#984516"
+                                             : switching ? accent
+                                             : manager && manager.connected ? "#187653" : secondaryInk
     readonly property real popupTop: Math.max(availableBounds.y + inset,
         Math.min(anchorPosition.y, availableBounds.y + availableBounds.height
                  - Math.min(unit * 10, availableBounds.height) - inset))
@@ -46,7 +51,7 @@ QtControls.Popup {
                  anchorPosition.x - width - inset))
     objectName: "linkSettingsPopup"
     parent: toggleItem || viewportItem
-    // Keep the gear accessible whenever the form fits to its left.
+    // Keep the link toggle accessible whenever the form fits to its left.
     width: Math.min(ScreenTools.defaultFontPixelWidth * 46,
                     viewportItem ? Math.max(0, viewportItem.width - inset * 2) : 368,
                     railSpace >= ScreenTools.defaultFontPixelWidth * 24 ? railSpace : Infinity)
@@ -89,10 +94,15 @@ QtControls.Popup {
         open()
     }
     onSelectedPageChanged: {
+        editingProfile = ""
         finishVideoEdits()
         settingsScroll.contentY = 0
     }
-    onAboutToHide: finishVideoEdits()
+    onAboutToHide: {
+        editingProfile = ""
+        finishVideoEdits()
+    }
+    onSwitchingChanged: if (switching) editingProfile = ""
     onOpened: reposition()
     onAnchorItemChanged: if (visible) reposition()
     onBoundsItemChanged: if (visible) reposition()
@@ -124,7 +134,7 @@ QtControls.Popup {
         border.color: root.outline
     }
     enter: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 100 } }
-    // The gear uses visible to toggle this popup. An exit animation leaves it
+    // The link button uses visible to toggle this popup. An exit animation leaves it
     // visible during the fade and consumes a quick second press as another close.
     exit: null
 
@@ -175,12 +185,13 @@ QtControls.Popup {
         required property string profile
         required property string label
         required property string address
-        readonly property bool selected: Boolean(root.manager && root.manager.selectedProfile === profile)
-        width: parent.width
+        readonly property bool selected: Boolean(root.manager && root.manager.openProfile === profile)
+        Layout.fillWidth: true
+        Layout.minimumWidth: 0
         implicitHeight: Math.max(root.controlHeight, optionContent.implicitHeight + topPadding + bottomPadding)
-        horizontalPadding: root.unit * 0.55
+        horizontalPadding: root.unit * 0.4
         verticalPadding: root.unit * (root.compactHeight ? 0.15 : 0.3)
-        enabled: Boolean(root.manager && !root.switching)
+        enabled: Boolean(root.manager && !root.switching && !root.editingProfile)
         opacity: enabled ? 1 : 0.6
         hoverEnabled: true
         Accessible.name: label + " " + address
@@ -201,12 +212,17 @@ QtControls.Popup {
                 Layout.fillWidth: true
                 spacing: root.unit * 0.2
                 Text {
+                    id: profileLabel
                     Layout.fillWidth: true
+                    Layout.minimumWidth: 0
                     text: option.label
                     color: option.selected ? profileHighlight.selectedInk : root.ink
                     font.family: ScreenTools.normalFontFamily
                     font.pointSize: ScreenTools.defaultFontPointSize
                     font.weight: Font.DemiBold
+                    fontSizeMode: Text.HorizontalFit
+                    minimumPointSize: ScreenTools.smallFontPointSize
+                    elide: Text.ElideRight
                 }
                 CameraControlIcon {
                     visible: option.selected
@@ -217,6 +233,8 @@ QtControls.Popup {
                 }
                 Text {
                     text: option.selected ? qsTr("Selected") : qsTr("Connect")
+                    visible: option.width - option.horizontalPadding * 2 >= profileLabel.implicitWidth
+                             + implicitWidth + root.unit * (option.selected ? 1.3 : 0.3)
                     color: option.selected ? profileHighlight.selectedInk : root.secondaryInk
                     font.family: ScreenTools.normalFontFamily
                     font.pointSize: ScreenTools.smallFontPointSize
@@ -226,14 +244,304 @@ QtControls.Popup {
             Text {
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
-                text: option.address.replace(":", ":\u200b")
+                text: option.address
                 color: root.secondaryInk
                 font.family: ScreenTools.normalFontFamily
                 font.pointSize: ScreenTools.smallFontPointSize
-                wrapMode: Text.Wrap
+                wrapMode: Text.WrapAnywhere
+                fontSizeMode: Text.HorizontalFit
+                minimumPointSize: ScreenTools.smallFontPointSize * 0.87
             }
         }
     }
+    component EndpointField: QtControls.TextField {
+        id: endpointField
+        Layout.minimumWidth: 0
+        Layout.preferredHeight: root.controlHeight
+        font.family: ScreenTools.normalFontFamily
+        font.pointSize: ScreenTools.smallFontPointSize
+        color: root.ink
+        selectionColor: "#d6dde2"
+        selectedTextColor: root.ink
+        selectByMouse: true
+        horizontalAlignment: TextInput.AlignHCenter
+        verticalAlignment: TextInput.AlignVCenter
+        leftPadding: root.unit * 0.2
+        rightPadding: leftPadding
+        Accessible.name: placeholderText
+        background: Rectangle {
+            color: "#ffffff"
+            radius: root.unit * 0.32
+            border.color: endpointField.activeFocus ? root.accent : root.outline
+        }
+    }
+    component EndpointAction: CameraControlButton {
+        Layout.preferredWidth: Math.max(root.controlHeight, root.unit * 1.9)
+        Layout.preferredHeight: Layout.preferredWidth
+    }
+    component ProfileRow: Column {
+        id: row
+        required property string profile
+        required property string label
+        required property string host
+        required property int port
+        readonly property bool editing: root.editingProfile === profile
+        readonly property bool active: Boolean(root.manager && root.manager.openProfile === profile)
+        readonly property bool pending: root.pendingProfile === profile
+        property bool invalid: false
+        width: parent.width
+        spacing: root.unit * 0.15
+        onActiveChanged: if (active && editing) root.editingProfile = ""
+        onPendingChanged: if (pending && editing) root.editingProfile = ""
+        onHeightChanged: if (editing) Qt.callLater(revealEditor)
+        function revealEditor() {
+            if (!editing) return
+            const top = Math.min(y, settingsScroll.contentY)
+            const bottom = y + height - settingsScroll.height
+            settingsScroll.contentY = Math.max(0, top, bottom)
+        }
+        Connections {
+            target: settingsScroll
+            function onHeightChanged() { if (row.editing) Qt.callLater(row.revealEditor) }
+        }
+        onEditingChanged: {
+            if (!editing) {
+                ipField.focus = false
+                portField.focus = false
+                invalid = false
+            }
+        }
+        function edit() {
+            ipField.text = host
+            portField.text = String(port)
+            root.editingProfile = profile
+            ipField.forceActiveFocus()
+            ipField.selectAll()
+        }
+        function save() {
+            if (!editing || active || root.switching || !root.manager) return
+            const address = ipField.text.trim()
+            const portText = portField.text.trim()
+            const number = Number(portText)
+            if (!/^\d{1,3}(\.\d{1,3}){3}$/.test(address)
+                    || !/^\d{1,5}$/.test(portText) || number < 1 || number > 65535
+                    || !root.manager.setEndpoint(profile, address, number)) {
+                invalid = true
+                return
+            }
+            root.editingProfile = ""
+        }
+        RowLayout {
+            width: parent.width
+            spacing: root.unit * 0.12
+            ProfileButton {
+                objectName: row.profile + "LinkProfile"
+                visible: !row.editing
+                profile: row.profile
+                label: row.label
+                address: row.host + ":" + row.port
+            }
+            ChoiceLabel { visible: row.editing; text: row.label }
+            EndpointAction {
+                id: editButton
+                objectName: row.profile + "EditEndpoint"
+                visible: !row.editing
+                enabled: !!root.manager && !row.active && !root.switching && !root.editingProfile
+                text: qsTr("Edit endpoint")
+                onClicked: row.edit()
+                contentItem: Item {
+                    Image {
+                        anchors.centerIn: parent
+                        source: "qrc:/res/pencil.svg"
+                        sourceSize: Qt.size(Math.round(root.unit * 1.06), Math.round(root.unit * 1.06))
+                        opacity: editButton.enabled ? 0.78 : 0.24
+                    }
+                }
+            }
+            EndpointAction {
+                objectName: row.profile + "Disconnect"
+                visible: !row.editing
+                enabled: root.pendingProfile ? row.pending : row.active
+                iconName: "power"
+                iconColor: "#9d403c"
+                text: row.pending ? qsTr("Cancel connection") : qsTr("Disconnect")
+                onClicked: root.manager.disconnectProfile(row.profile)
+            }
+            EndpointAction {
+                objectName: row.profile + "CancelEndpoint"
+                visible: row.editing
+                iconName: "close"
+                text: qsTr("Cancel")
+                onClicked: root.editingProfile = ""
+            }
+            EndpointAction {
+                objectName: row.profile + "SaveEndpoint"
+                visible: row.editing
+                iconName: "apply"
+                iconColor: "#187653"
+                text: qsTr("Save")
+                onClicked: row.save()
+            }
+        }
+        RowLayout {
+            visible: row.editing
+            width: parent.width
+            spacing: root.unit * 0.2
+            EndpointField {
+                id: ipField
+                objectName: row.profile + "HostEditor"
+                Layout.fillWidth: true
+                placeholderText: qsTr("IP address")
+                inputMethodHints: Qt.ImhUrlCharactersOnly | Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase
+                onTextEdited: row.invalid = false
+                onAccepted: { portField.forceActiveFocus(); portField.selectAll() }
+            }
+            Text { text: ":"; color: root.ink; font.bold: true }
+            EndpointField {
+                id: portField
+                objectName: row.profile + "PortEditor"
+                Layout.preferredWidth: Math.min(row.width * 0.31, root.unit * 3.8)
+                placeholderText: qsTr("Port")
+                inputMethodHints: Qt.ImhDigitsOnly
+                onTextEdited: row.invalid = false
+                onAccepted: row.save()
+            }
+        }
+        Text {
+            visible: row.invalid
+            width: parent.width
+            text: qsTr("Invalid IP address or port")
+            font.family: ScreenTools.normalFontFamily
+            font.pointSize: ScreenTools.smallFontPointSize
+            color: "#984516"
+            wrapMode: Text.Wrap
+        }
+    }
+    component LinkChoice: QtControls.ComboBox {
+        id: choice
+        required property int setting
+        property string suffix: ""
+        Layout.preferredWidth: Math.min(root.unit * 4.65, communicationColumn.width * 0.48)
+        Layout.minimumWidth: Layout.preferredWidth
+        Layout.preferredHeight: root.controlHeight
+        enabled: Boolean(root.manager)
+        currentIndex: model.indexOf(setting)
+        displayText: currentText + suffix
+        font.family: ScreenTools.normalFontFamily
+        font.pointSize: ScreenTools.smallFontPointSize
+        font.weight: Font.DemiBold
+        padding: 0
+        rightPadding: root.unit * 1.1
+        contentItem: Text {
+            text: choice.displayText
+            color: root.ink
+            font: choice.font
+            horizontalAlignment: Text.AlignHCenter
+            verticalAlignment: Text.AlignVCenter
+            fontSizeMode: Text.HorizontalFit
+        }
+        indicator: CameraControlIcon {
+            anchors.right: parent.right
+            anchors.rightMargin: root.unit * 0.28
+            anchors.verticalCenter: parent.verticalCenter
+            width: root.unit * 0.8
+            height: width
+            kind: "chevronDown"
+            color: root.secondaryInk
+        }
+        background: Rectangle {
+            color: choice.down ? "#e7ecef" : "#ffffff"
+            border.color: choice.activeFocus ? root.secondaryInk : root.outline
+            radius: root.unit * 0.35
+        }
+        delegate: QtControls.ItemDelegate {
+            required property int index
+            required property var modelData
+            width: menu.availableWidth
+            height: menu.rowHeight
+            highlighted: choice.highlightedIndex === index
+            padding: 0
+            contentItem: Text {
+                text: modelData + choice.suffix
+                color: root.ink
+                font: choice.font
+                horizontalAlignment: Text.AlignHCenter
+                verticalAlignment: Text.AlignVCenter
+            }
+            background: Rectangle {
+                color: parent.highlighted ? "#e7ecef" : "transparent"
+                radius: root.unit * 0.25
+            }
+        }
+        popup: QtControls.Popup {
+            id: menu
+            objectName: choice.objectName + "Popup"
+            property int rowHeight: Math.round(root.controlHeight)
+            width: choice.width
+            height: rowHeight * 3 + padding * 2
+            padding: 2
+            closePolicy: QtControls.Popup.CloseOnEscape | QtControls.Popup.CloseOnPressOutside
+            function positionMenu() {
+                const top = root.availableBounds.y + root.inset - choice.mapToItem(root.viewportItem, 0, 0).y
+                const bottom = top + root.availableBounds.height - 2 * root.inset
+                const below = choice.height + 2
+                const space = Math.max(-top - 2, bottom - below)
+                rowHeight = Math.min(Math.round(root.controlHeight),
+                                     Math.max(Math.ceil(root.unit * 1.25), Math.floor((space - padding * 2) / 3)))
+                const preferred = below + height <= bottom ? below : -height - 2
+                y = Math.max(top, Math.min(preferred, bottom - height))
+            }
+            onAboutToShow: positionMenu()
+            onOpened: {
+                positionMenu()
+                options.positionViewAtIndex(choice.currentIndex, ListView.Center)
+            }
+            Connections {
+                target: root
+                function onAvailableBoundsChanged() { if (menu.visible) menu.positionMenu() }
+                function onAboutToHide() { menu.close() }
+                function onSelectedPageChanged() { menu.close() }
+            }
+            contentItem: ListView {
+                id: options
+                objectName: choice.objectName + "List"
+                clip: true
+                model: menu.visible ? choice.delegateModel : null
+                currentIndex: choice.highlightedIndex
+                boundsBehavior: Flickable.StopAtBounds
+                onCurrentIndexChanged: {
+                    if (menu.opened && currentIndex >= 0 && !moving)
+                        positionViewAtIndex(currentIndex, ListView.Contain)
+                }
+                QtControls.ScrollIndicator.vertical: QtControls.ScrollIndicator {
+                    active: menu.visible
+                    contentItem: Rectangle {
+                        implicitWidth: 3
+                        implicitHeight: 18
+                        radius: 1.5
+                        color: "#8b98a3"
+                    }
+                }
+            }
+            background: Rectangle {
+                color: "#ffffff"
+                border.color: root.outline
+                radius: root.unit * 0.35
+            }
+        }
+    }
+
+    component ChoiceLabel: Text {
+        Layout.fillWidth: true
+        Layout.minimumWidth: 0
+        Layout.leftMargin: root.unit * 0.2
+        font.family: ScreenTools.normalFontFamily
+        font.pointSize: ScreenTools.smallFontPointSize
+        font.weight: Font.DemiBold
+        color: root.ink
+        wrapMode: Text.Wrap
+    }
+
     component VideoUrlField: QtControls.TextField {
         id: field
         required property var fact
@@ -338,8 +646,7 @@ QtControls.Popup {
             Layout.fillWidth: true
             Layout.fillHeight: true
             Layout.minimumHeight: 0
-            Layout.preferredHeight: Math.max(navigationColumn.implicitHeight,
-                                             communicationColumn.implicitHeight, videoColumn.implicitHeight)
+            Layout.preferredHeight: Math.max(navigationColumn.implicitHeight, settingsScroll.contentHeight)
             spacing: root.inset
             Flickable {
                 Layout.preferredWidth: root.navigationWidth
@@ -406,17 +713,17 @@ QtControls.Popup {
                     width: settingsScroll.pageWidth
                     visible: root.selectedPage === 0
                     spacing: root.compactHeight ? root.unit * 0.15 : root.inset
-                    ProfileButton {
-                        objectName: "localLinkProfile"
+                    ProfileRow {
                         profile: "local"
-                        label: "local"
-                        address: "192.168.144.125:14550"
+                        label: "Local · UDP"
+                        host: root.manager ? root.manager.localHost : ""
+                        port: root.manager ? root.manager.localPort : 0
                     }
-                    ProfileButton {
-                        objectName: "cellularLinkProfile"
+                    ProfileRow {
                         profile: "cellular"
-                        label: "4G"
-                        address: "119.45.168.211:62154"
+                        label: "4G · TCP"
+                        host: root.manager ? root.manager.cellularHost : ""
+                        port: root.manager ? root.manager.cellularPort : 0
                     }
                     RowLayout {
                         width: parent.width
@@ -426,18 +733,47 @@ QtControls.Popup {
                             implicitWidth: root.unit * 0.35
                             implicitHeight: implicitWidth
                             radius: width / 2
-                            color: root.manager && root.manager.connected ? "#187653"
-                                 : root.switching ? root.accent : "#8b9da9"
+                            color: root.linkStatusColor
                         }
                         Text {
                             objectName: "linkConnectionStatus"
                             Layout.fillWidth: true
                             Layout.minimumWidth: 0
                             text: root.manager ? root.manager.statusText : qsTr("Link unavailable")
-                            color: root.manager && root.manager.connected ? "#187653" : root.secondaryInk
+                            color: root.linkStatusColor
                             font.family: ScreenTools.normalFontFamily
                             font.pointSize: ScreenTools.smallFontPointSize
                             wrapMode: Text.Wrap
+                        }
+                    }
+                    Rectangle {
+                        width: parent.width
+                        height: 1
+                        color: root.divider
+                    }
+                    RowLayout {
+                        width: parent.width
+                        spacing: root.unit * 0.3
+                        ChoiceLabel { id: rateLabel; text: qsTr("4G RC rate") }
+                        LinkChoice {
+                            objectName: "overrideRateHzCombo"
+                            Accessible.name: rateLabel.text
+                            model: [5, 10, 20, 50]
+                            setting: root.manager ? root.manager.overrideRateHz : 20
+                            suffix: " Hz"
+                            onActivated: function(index) { root.manager.overrideRateHz = model[index] }
+                        }
+                    }
+                    RowLayout {
+                        width: parent.width
+                        spacing: root.unit * 0.3
+                        ChoiceLabel { id: qualityLabel; text: qsTr("Video quality threshold") }
+                        LinkChoice {
+                            objectName: "qualityThresholdCombo"
+                            Accessible.name: qualityLabel.text
+                            model: Array.from({ length: 46 }, (_, i) => i - 15)
+                            setting: root.manager ? root.manager.qualityThreshold : 4
+                            onActivated: function(index) { root.manager.qualityThreshold = model[index] }
                         }
                     }
                 }

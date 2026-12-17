@@ -9,6 +9,7 @@ main-view bridge, and in-memory settings with mock map/video contents.
 Screenshots are real Qt Quick component previews, not full QGC runs.
 """
 import argparse
+import ipaddress
 from pathlib import Path
 import re
 import subprocess
@@ -81,24 +82,85 @@ class LinkProfileManager(QObject):
         super().__init__()
         self.primary_video_fact = primary_video_fact or ui.Fact("rtsp://192.168.144.25:8554/main.264")
         self.profile = "local"
+        self.open_profile = ""
+        self.pending_profile = ""
+        self.endpoints = {"local": ("192.168.144.125", 14550), "cellular": ("119.45.168.211", 62154)}
         self.busy = False
+        self.failure = ""
+        self.prompt = False
+        self.rate = 20
+        self.threshold = 4
         self.online = False
         self.actions = []
 
     selectedProfile = Property(str, lambda self: self.profile, notify=stateChanged)
+    openProfile = Property(str, lambda self: self.open_profile, notify=stateChanged)
+    pendingProfile = Property(str, lambda self: self.pending_profile, notify=stateChanged)
+    localHost = Property(str, lambda self: self.endpoints["local"][0], notify=stateChanged)
+    localPort = Property(int, lambda self: self.endpoints["local"][1], notify=stateChanged)
+    cellularHost = Property(str, lambda self: self.endpoints["cellular"][0], notify=stateChanged)
+    cellularPort = Property(int, lambda self: self.endpoints["cellular"][1], notify=stateChanged)
     switching = Property(bool, lambda self: self.busy, notify=stateChanged)
+    switchFailed = Property(bool, lambda self: bool(self.failure), notify=stateChanged)
     connected = Property(bool, lambda self: self.online, notify=stateChanged)
-    statusText = Property(str, lambda self: "Switching…" if self.busy else "Connected" if self.online else "Not connected", notify=stateChanged)
+    statusText = Property(str, lambda self: self.failure or QGuiApplication.translate(
+        "FlyViewLinkController", "Switching link" if self.busy else "Connected" if self.online else "Not connected"),
+        notify=stateChanged)
     videoUrl = Property(str, lambda self: self.primary_video_fact.rawValue, notify=stateChanged)
+    weakSignalPromptVisible = Property(bool, lambda self: self.prompt, notify=stateChanged)
+
+    def set_rate(self, value):
+        self.rate = value
+        self.stateChanged.emit()
+
+    def set_threshold(self, value):
+        self.threshold = value
+        self.stateChanged.emit()
+
+    overrideRateHz = Property(int, lambda self: self.rate, set_rate, notify=stateChanged)
+    qualityThreshold = Property(int, lambda self: self.threshold, set_threshold, notify=stateChanged)
+
+    @Slot(bool)
+    def respondToWeakSignal(self, confirmed):
+        self.prompt = False
+        if confirmed:
+            self.selectProfile("cellular")
+        else:
+            self.stateChanged.emit()
 
     @Slot(str)
     def selectProfile(self, profile):
         self.actions.append(profile)
+        self.pending_profile = profile if self.open_profile and self.open_profile != profile else ""
         self.busy = True
-        self.online = False
+        self.failure = ""
+        self.stateChanged.emit()
+
+    @Slot(str, str, int, result=bool)
+    def setEndpoint(self, profile, address, port):
+        if profile == self.open_profile or self.busy or not 1 <= port <= 65535:
+            return False
+        try:
+            ipaddress.IPv4Address(address)
+        except ValueError:
+            return False
+        self.endpoints[profile] = (address, port)
+        self.stateChanged.emit()
+        return True
+
+    @Slot(str)
+    def disconnectProfile(self, profile):
+        if profile == self.pending_profile:
+            self.pending_profile = ""
+        elif not self.pending_profile and profile == self.open_profile:
+            self.open_profile, self.online = "", False
+        else:
+            return
+        self.busy = False
         self.stateChanged.emit()
 
     def finish(self, profile, online=True):
+        self.open_profile, self.pending_profile = profile, ""
         self.profile, self.busy, self.online = profile, False, online
         self.primary_video_fact.rawValue = ("rtsp://119.45.168.211:52154/main.264" if profile == "cellular"
                                            else "rtsp://192.168.144.25:8554/main.264")
@@ -228,6 +290,7 @@ def main():
     for name in ("PiP", "pipHide", "pipResize"):
         ElementTree.SubElement(assets, "file", alias=f"qmlimages/{name}.svg").text = str(ROOT / f"src/FlightMap/Images/{name}.svg")
     ElementTree.SubElement(assets, "file", alias="res/buttonRight.svg").text = str(ROOT / "resources/buttonRight.svg")
+    ElementTree.SubElement(assets, "file", alias="res/pencil.svg").text = str(ROOT / "resources/pencil.svg")
     icons = output / "native-icons.qrc"
     ElementTree.ElementTree(tree).write(icons, encoding="utf-8")
     subprocess.run([str(rcc), "--binary", str(icons), "-o", str(output / "native-icons.rcc")], check=True)
@@ -278,6 +341,7 @@ def main():
     assert bounds_binding and bounds_item, "Use FlyView's actual safe-area bridge in the preview host"
     harness.write_text('''
 import QtQuick
+import QGroundControl
 import QGroundControl.Controls
 import Custom.FlightDisplay as CustomFlightDisplay
 Rectangle {
@@ -464,6 +528,8 @@ Rectangle {
     def assert_equal_panel_widths(record_name):
         selector = ancestor_with_property(named("selectA8"), "selectedCamera")
         panel = ancestor_with_property(named(record_name), "recordingSeconds")
+        if record_name == "recordButton":
+            rouke.assert_rouke_action_rows(panel, named)
         assert abs(selector.width() - panel.width()) <= 1, ("Selector and actions must have one width", selector.width(), panel.width())
         assert abs(selector.mapToScene(QPointF()).x() - panel.mapToScene(QPointF()).x()) <= 1
         # The former rail was 134 px at the fixture's 20 px base font.
@@ -580,10 +646,39 @@ Rectangle {
     collapsed_top = named("cameraPanelToggle").mapToScene(QPointF()).y()
     assert abs(named("cameraControlDock").height() - named("cameraSettingsEntries").height()) <= 1
     assert named("linkPanelToggle").mapToScene(QPointF()).y() >= named("cameraPanelToggle").mapToScene(QPointF(0, named("cameraPanelToggle").height())).y()
-    # The gear opens the popup directly; no intermediate two-button panel.
+    # The link icon opens the popup directly.
     host.setProperty("settingsStage", True)
     view.resize(1000, 700)
     QTest.qWait(100)
+    assert named("activeLinkLabel").property("text") == "Local"
+    assert named("linkPanelToggle").property("iconName") == "communication"
+    assert named("activeLinkLabel").property("color").name() == "#63717d"
+    core.links.finish("local")
+    assert named("activeLinkLabel").property("color").name() == "#187653"
+
+    def check_prompt_placement():
+        prompt = named("weakSignalPrompt")
+        assert prompt.property("visible") and not prompt.property("modal")
+        origin = prompt.property("contentItem").mapToScene(QPointF(-prompt.property("leftPadding"),
+                                                                  -prompt.property("topPadding")))
+        dock = named("cameraControlDock").mapToScene(QPointF())
+        assert abs(origin.y() - dock.y()) <= 2 and origin.x() + prompt.property("width") <= dock.x()
+        assert origin.x() >= 0 and origin.y() + prompt.property("height") < view.height()
+        assert origin.x() >= view.width() / 2 or origin.y() + prompt.property("height") < view.height() / 2
+
+    for confirm in (False, True):
+        core.links.prompt = True
+        core.links.stateChanged.emit()
+        QTest.qWait(80)
+        check_prompt_placement()
+        if confirm:
+            capture("link-weak-signal")
+        click("confirmWeakSignal" if confirm else "cancelWeakSignal")
+        assert not named("weakSignalPrompt").property("visible")
+        assert core.links.actions == (["cellular"] if confirm else [])
+        assert named("activeLinkLabel").property("text") == "Local"
+    core.links.finish("local")
+    core.links.actions.clear()
     click("linkPanelToggle")
     assert column.property("_linkSettingsExpanded") and not column.property("_cameraControlsExpanded")
     link_popup = named("linkSettingsPopup")
@@ -595,6 +690,70 @@ Rectangle {
     assert abs(column.width() - collapsed_width) <= 1, "Only the popup expands, not an intermediate rail"
     assert link_popup.property("primaryVideoFact") == core.primaryVideoFact
     assert link_popup.property("secondaryVideoFact") == core.secondaryVideoFact
+    for name, size, original, changed in (("overrideRateHzCombo", 4, "20 Hz", 50),
+                                           ("qualityThresholdCombo", 46, "4", 5)):
+        combo = named(name)
+        assert combo.property("count") == size
+        assert combo.property("displayText") == original
+        click(name)
+        assert named(name + "Popup").property("visible")
+        if size == 46:
+            capture("link-quality-threshold")
+        QTest.keyClick(view, Qt.Key_Down)
+        QTest.keyClick(view, Qt.Key_Return)
+        QTest.qWait(100)
+        assert not named(name + "Popup").property("visible")
+        assert (core.links.rate if size == 4 else core.links.threshold) == changed
+    core.links.set_rate(20)
+    core.links.set_threshold(4)
+
+    def video_urls():
+        return core.primaryVideoFact.rawValue, core.secondaryVideoFact.rawValue
+
+    def check_cancel_and_disconnect(current, candidate):
+        before = video_urls()
+        label = named("activeLinkLabel")
+        current_label = label.property("text")
+        current_stop = named(current + "Disconnect")
+        candidate_stop = named(candidate + "Disconnect")
+        click(candidate + "LinkProfile")
+        assert core.links.pending_profile == candidate and core.links.open_profile == current
+        assert named(current + "LinkProfile").property("selected")
+        assert not named(candidate + "LinkProfile").property("selected")
+        assert not current_stop.isEnabled() and candidate_stop.isEnabled()
+        assert candidate_stop.property("text") == QGuiApplication.translate("FlyViewLinkSettings", "Cancel connection")
+        assert label.property("text") == current_label and label.property("color").name() == "#187653"
+        assert video_urls() == before
+        click(candidate + "Disconnect")
+        assert not core.links.pending_profile and core.links.open_profile == current
+        assert current_stop.isEnabled() and not candidate_stop.isEnabled()
+        assert label.property("text") == current_label and label.property("color").name() == "#187653"
+        assert video_urls() == before
+        click(current + "Disconnect")
+        assert not core.links.open_profile and label.property("color").name() == "#63717d"
+        assert not current_stop.isEnabled() and not candidate_stop.isEnabled()
+        assert video_urls() == before
+
+    capture("link-local")
+    assert not named("localEditEndpoint").isEnabled() and named("localDisconnect").isEnabled()
+    click("cellularEditEndpoint")
+    named("cellularHostEditor").setProperty("text", "999.1.2.3")
+    click("cellularSaveEndpoint")
+    assert named("cellularHostEditor").isVisible()
+    click("cellularCancelEndpoint")
+    assert core.links.endpoints["cellular"] == ("119.45.168.211", 62154)
+    check_cancel_and_disconnect("local", "cellular")
+    assert core.links.actions == ["cellular"]
+    core.links.actions.clear()
+    capture("link-disconnected")
+    click("localEditEndpoint")
+    capture("link-edit-local")
+    named("localHostEditor").setProperty("text", "192.168.144.126")
+    named("localPortEditor").setProperty("text", "14551")
+    click("localSaveEndpoint")
+    assert core.links.endpoints["local"] == ("192.168.144.126", 14551)
+    assert core.links.setEndpoint("local", "192.168.144.125", 14550)
+    core.links.finish("local")
 
     # Outside-press closing must not swallow/reopen the gear's own release.
     click("linkPanelToggle")
@@ -624,11 +783,28 @@ Rectangle {
         named("cellularLinkProfile").mapToScene(QPointF()), named("cellularLinkProfile").size())
     assert not named("localLinkProfile").isEnabled() and not named("cellularLinkProfile").isEnabled()
     original_secondary = core.secondaryVideoFact.rawValue
+    assert not named("localDisconnect").isEnabled() and named("cellularDisconnect").isEnabled()
+    core.links.busy, core.links.online, core.links.pending_profile = False, True, ""
+    core.links.failure = "切换失败"
+    core.links.stateChanged.emit()
+    QTest.qWait(80)
+    assert named("localLinkProfile").property("selected")
+    assert named("linkConnectionStatus").property("color").name() == "#984516"
+    assert named("linkConnectionStatus").property("text") == "切换失败"
+    assert core.primaryVideoFact.rawValue == "rtsp://192.168.144.25:8554/main.264"
+    click("cellularLinkProfile")
     core.links.finish("cellular")
     QTest.qWait(80)
     assert named("cellularLinkProfile").property("selected")
+    assert named("activeLinkLabel").property("text") == "4G"
+    assert named("activeLinkIcon").property("color").name() == "#187653"
+    capture("link-cellular")
     assert_selection_outline(named("cellularLinkProfile"), profile=True)
     assert_selection_outline(named("localLinkProfile"), profile=True)
+    check_cancel_and_disconnect("cellular", "local")
+    assert core.links.actions == ["cellular", "cellular", "local"]
+    core.links.actions.clear()
+    core.links.finish("cellular")
     click("videoLinkButton")
     assert link_popup.property("visible") and link_popup.property("selectedPage") == 1
     primary_editor = named("primaryVideoUrlEditor")
@@ -685,10 +861,12 @@ Rectangle {
     core.secondaryVideoFact.rawValue = "rtsp://127.0.0.1:8557/app-settings-secondary"
     QTest.qWait(80)
     assert secondary_editor.property("text") == core.secondaryVideoFact.rawValue
-    secondary_before_switch = core.secondaryVideoFact.rawValue
+    primary_before_switch, secondary_before_switch = video_urls()
     click("communicationLinkButton")
     click("localLinkProfile")
-    assert core.links.actions == ["cellular", "local"]
+    assert core.links.actions == ["local"]
+    assert video_urls() == (primary_before_switch, secondary_before_switch)
+    assert named("activeLinkLabel").property("text") == "4G"
     core.links.finish("local")
     QTest.qWait(100)
     assert_selection_outline(named("localLinkProfile"), profile=True)
@@ -725,7 +903,15 @@ Rectangle {
         QTest.qWait(100)
         assert link_scroll.property("contentY") > 0, "Both pages remain scrollable at 150% scale"
         capture("link-" + navigation + "-731x411-150")
-    assert core.links.actions == ["cellular", "local"]
+    assert core.links.actions == ["local"]
+    click("linkPanelToggle")
+    core.links.prompt = True
+    core.links.stateChanged.emit()
+    QTest.qWait(100)
+    capture("link-weak-signal-731x411-150")
+    check_prompt_placement()
+    click("cancelWeakSignal")
+    click("linkPanelToggle")
     host.setProperty("mobileStage", False)
     style.mobile_value, style.scale_value, style.viewport_height = False, 1.0, 660
     style.changed.emit()
@@ -1028,8 +1214,20 @@ Rectangle {
             rouke_panel = rouke_panel.parentItem()
         assert abs(rouke_panel.property("radius") - frame_radius) < 1, "Payload frames share one corner radius"
         assert_equal_panel_widths("recordButton")
+        payload.update(sdCardStatusKnown=True, sdCardInserted=True,
+                       cameraParameters={"photoMode": 0, "triggerPhoto": 0})
+        assert named("focusModeButton").property("caption") == "MF" and not named("focusButton").isEnabled()
+        if args.translation:
+            assert named("focusButton").property("caption") == "对焦"
+            assert named("saveFocusValueButton").property("caption") == "存储"
         capture("02-rouke-controls")
-        photo_press_preview(payload, "focusButton", "02a-rouke")
+        payload.acknowledge("focusMode", 0)
+        capture("02-rouke-af-s")
+        payload.acknowledge("focusMode", 4)
+        payload.focusValueSaved.emit()
+        capture("02-rouke-mf-saved")
+        payload.update(sdCardStatusKnown=False, sdCardInserted=False, cameraParameters={})
+        photo_press_preview(payload, "centerButton", "02a-rouke")
         unknown_sd = exercise_sd_states(payload, rouke_panel, "02c-rouke")
         assert host.findChild(QObject, "stopButton") is None, "Rouke presents one recording toggle"
         record_icon = icon_of(named("recordButton"))
@@ -1102,14 +1300,30 @@ Rectangle {
             camera.setProperty("contentY", max(0, camera.property("contentHeight") - camera.height()) * fraction)
             capture(label)
         click("rangeTab")
-        assert not named("parameter_triggerPhoto").property("known")
-        assert not named("parameter_triggerPhoto").property("valid")
-        assert named("choice_triggerPhoto").property("currentIndex") == -1
-        assert named("choice_triggerPhoto").property("contentItem").property("text") == ""
+        for key, text in (("photoMode", "Manual capture"), ("triggerPhoto", "Off")):
+            assert not named("parameter_" + key).property("known")
+            assert named("parameter_" + key).property("valid")
+            assert named("choice_" + key).property("currentIndex") == 0
+            assert named("choice_" + key).property("displayText") == app.translate("RoukeCameraSettings", text)
+        assert payload.actions == previous_actions + [5]
         capture("07-range-default")
         ranging = named("rangeSettingsScroll")
         ranging.setProperty("contentY", max(0, ranging.property("contentHeight") - ranging.height()))
         capture("08-range-lower")
+        # Verify both surfaces in the flight-view host while the settings popup stays open.
+        previous_parameters = dict(payload.values["cameraParameters"])
+        payload.update(cameraParameters=dict(previous_parameters, photoMode=1, triggerPhoto=1))
+        assert named("tofPhotoModeButton").property("checked")
+        assert named("choice_triggerPhoto").property("currentIndex") == 1
+        capture("08-tof-active")
+        payload.update(cameraParameters=dict(previous_parameters, photoMode=1, triggerPhoto=0))
+        payload.photoCaptureCompleted.emit()
+        assert not named("tofPhotoModeButton").property("checked")
+        assert not named("manualPhotoModeButton").property("checked")
+        assert named("choice_photoMode").property("currentIndex") == 1
+        assert named("choice_triggerPhoto").property("currentIndex") == 0
+        capture("08-tof-completed")
+        payload.update(cameraParameters=previous_parameters)
         click("timeTab")
         payload.update(timeSyncStates={target: {"status": "success", "message": app.translate("RoukePayloadController", "Time synchronization confirmed by the device."),
                                                "time": QDateTime.currentDateTime().toString("yyyy-MM-dd HH:mm:ss t")}
@@ -1240,9 +1454,9 @@ Rectangle {
             QTest.qWait(60)
         reveal_field("choice_triggerPhoto")
         assert not named("parameter_triggerPhoto").property("known")
-        assert not named("parameter_triggerPhoto").property("valid")
-        assert named("choice_triggerPhoto").property("currentIndex") == -1
-        assert named("choice_triggerPhoto").property("contentItem").property("text") == ""
+        assert named("parameter_triggerPhoto").property("valid")
+        assert named("choice_triggerPhoto").property("currentIndex") == 0
+        assert named("choice_triggerPhoto").property("displayText") == app.translate("RoukeCameraSettings", "Off")
         click("choice_triggerPhoto")
         QTest.keyClick(view, Qt.Key_End)
         QTest.keyClick(view, Qt.Key_Return)
@@ -1268,7 +1482,8 @@ Rectangle {
         QTest.keyClick(view, Qt.Key_A, Qt.ControlModifier)
         QTest.keyClick(view, Qt.Key_5)
         QTest.keyClick(view, Qt.Key_0)
-        assert named("parameter_distanceThreshold").property("draftValue") == 50
+        assert named("editor_distanceThreshold").property("text") == "50"
+        assert named("parameter_distanceThreshold").property("draftValue") == 5000
         assert not named("apply_distanceThreshold").isEnabled()
         assert payload.actions == before
         click("cameraTab")
@@ -1381,8 +1596,7 @@ Rectangle {
                 payload.update(cameraParameters={"photoMode": mode, "triggerPhoto": mode})
                 QTest.mouseMove(view, QPoint(8, view.height() - 8))
                 QTest.qWait(120)
-                separator = named("photoCaptureModeSeparator")
-                assert not any(child.property("text") for child in ui.descendants(separator)), "Mode divider has no heading"
+                rouke.assert_rouke_action_rows(ancestor_with_property(center, "recordingSeconds"), named)
                 for name in ("tofPhotoModeButton", "manualPhotoModeButton"):
                     button = named(name)
                     caption = next(child for child in ui.descendants(button)
@@ -1397,7 +1611,7 @@ Rectangle {
         view.setSource(QUrl())
         QTest.qWait(60)
         rouke.assert_no_qml_warnings(warnings)
-        print("PASS: both camera rails idle/pending/recording/failure/stop geometry, readable status, SD movement without overlap, compact idle return, recording STOP reachability and compass/scroll bounds; mode divider without heading, light selected background with a distinct outline and dark icon/caption; no QML warnings")
+        print("PASS: both camera rails idle/pending/recording/failure/stop geometry, readable status, SD movement without overlap, compact idle return, recording STOP reachability and compass/scroll bounds; aligned focus and capture rows with full touch targets, light selected background with a distinct outline and dark icon/caption; no QML warnings")
         view.close()
         return
 
@@ -1419,9 +1633,11 @@ Rectangle {
         assert (entry_before - named("cameraPanelToggle").mapToScene(QPointF(named("cameraPanelToggle").width(), 0))).manhattanLength() <= 2
         for manager, selector, prefix, action_names, record_name in (
                 (a8, "selectA8", "a8", ("zoomInButton", "zoomOutButton", "photoButton", "videoButton"), "videoButton"),
-                (payload, "selectRouke", "rouke", ("viewButton", "centerButton", "focusButton", "photoButton", "recordButton", "settingsButton", "tofPhotoModeButton", "manualPhotoModeButton"), "recordButton")):
+                (payload, "selectRouke", "rouke", ("viewButton", "focusModeButton", "centerButton", "settingsButton", "photoButton", "recordButton", "focusButton", "saveFocusValueButton", "tofPhotoModeButton", "manualPhotoModeButton"), "recordButton")):
             manager.finish_recording_stop()
             manager.update(controlAvailable=True, sdkResponding=True, lastError="")
+            if prefix == "rouke":
+                manager.acknowledge("focusMode", 0)
             click_mobile(selector)
             QTest.qWait(160)
             scroll = named("cameraColumnScroll")
@@ -1431,6 +1647,9 @@ Rectangle {
             viewport_bottom = scroll.mapToScene(QPointF(0, scroll.height())).y()
             assert viewport_bottom <= compass.mapToScene(QPointF(0, 0)).y() - 7, "Camera viewport overlaps compass"
             assert scroll.property("clip") and scroll.height() > 90 * scale
+            if prefix == "rouke" and (width, height, scale) == (800, 480, 1.0):
+                assert scroll.property("contentHeight") <= scroll.height() + 1, (
+                    "The idle rail should fit above the compass", scroll.property("contentHeight"), scroll.height())
             if scroll.property("contentHeight") > scroll.height() + 1:
                 touch_scroll(scroll)
             minimum_touch = max(20, 20 * scale * 2.25)

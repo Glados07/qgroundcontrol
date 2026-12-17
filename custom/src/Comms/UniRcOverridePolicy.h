@@ -2,6 +2,7 @@
 
 #include "MAVLinkLib.h"
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <limits>
@@ -12,11 +13,27 @@ class UniRcOverridePolicy
 {
 public:
     static constexpr int ChannelCount = 16;
-    static constexpr int PeriodMs = 50;
+    static constexpr int DefaultFrameRateHz = 20;
     static constexpr int FreshnessMs = 350;
     using Input = std::array<int, ChannelCount>;
     using Channels = std::array<uint16_t, ChannelCount>;
     enum class Action { None, Channels, Release };
+
+    static constexpr bool supportsFrameRate(int hz)
+    {
+        return hz == 5 || hz == 10 || hz == 20 || hz == 50;
+    }
+
+    bool setFrameRateHz(int hz)
+    {
+        if (!supportsFrameRate(hz)) return false;
+        const int periodMs = 1000 / hz;
+        if (periodMs == _periodMs) return false;
+        _periodMs = periodMs;
+        return true;
+    }
+
+    int periodMs() const { return _periodMs; }
 
     void setEnabled(bool enabled)
     {
@@ -49,10 +66,18 @@ public:
             _active = false;
             return Action::Release;
         }
-        if (_active && nowMs - _lastSendTime < PeriodMs) return Action::None;
+        if (_active && nowMs - _lastSendTime < _periodMs) return Action::None;
         _active = true;
         _lastSendTime = nowMs;
         return Action::Channels;
+    }
+
+    // Schedule from the last output, never from the time of an intervening SDK sample.
+    int nextWakeupMs(int64_t nowMs) const
+    {
+        if (!_active) return 0;
+        const auto deadline = std::min(_lastSendTime + _periodMs, _sampleTime + FreshnessMs);
+        return int(std::max<int64_t>(1, deadline - nowMs));
     }
 
     mavlink_rc_channels_override_t packet(uint8_t targetSystem, uint8_t targetComponent, bool release) const
@@ -82,6 +107,7 @@ private:
     bool _enabled = false;
     bool _sampleValid = false;
     bool _active = false;
+    int _periodMs = 1000 / DefaultFrameRateHz;
     int64_t _sampleTime = 0;
     int64_t _lastSendTime = 0;
 };
